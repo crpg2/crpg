@@ -5,7 +5,8 @@
     - postgresql
     - role: datadog
       when: datadog_api_key is defined
-    - geoip
+    - role: geoip
+      when: maxmind_license_key is defined
     - dotnet
     - crpg-web-ui
     - role: crpg-launcher
