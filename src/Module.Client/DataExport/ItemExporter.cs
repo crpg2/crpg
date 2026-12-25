@@ -4,7 +4,6 @@ using System.Xml;
 using Crpg.Module.Api.Models;
 using Crpg.Module.Api.Models.Items;
 using Crpg.Module.Common.Models;
-using Crpg.Module.HarmonyPatches;
 using Crpg.Module.Helpers.Json;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Converters;
@@ -14,8 +13,6 @@ using TaleWorlds.Engine;
 using TaleWorlds.Library;
 using TaleWorlds.ModuleManager;
 using TaleWorlds.MountAndBlade;
-using TaleWorlds.MountAndBlade.View.Tableaus;
-using TaleWorlds.MountAndBlade.View.Tableaus.Thumbnails;
 using Path = System.IO.Path;
 
 namespace Crpg.Module.DataExport;
@@ -293,17 +290,14 @@ internal static class ItemExporter
     [CommandLineFunctionality.CommandLineArgumentFunction("export_items", "crpg")]
     internal static string ExportItems(List<string> args)
     {
-        var game = Game.CreateGame(new MultiplayerGame(), new MultiplayerGameManager());
-        game.Initialize();
-        var mbItems = game.ObjectManager.GetObjectTypeList<ItemObject>()
-            .Where(i => i.StringId.StartsWith("crpg_"))
-            .DistinctBy(i => i.StringId)
-            .OrderBy(i => i.StringId)
-            .ToArray();
-        var crpgItems = mbItems.Select(MbToCrpgItem);
-        SerializeCrpgItems(crpgItems, ModuleDataPath);
-
+        ExportItems();
         return "Done.";
+    }
+
+    internal static void ExportItems()
+    {
+        var crpgItems = LoadMbItems().Select(MbToCrpgItem);
+        SerializeCrpgItems(crpgItems, ModuleDataPath);
     }
 
     /// <summary>
@@ -333,26 +327,16 @@ internal static class ItemExporter
     [CommandLineFunctionality.CommandLineArgumentFunction("export_item_thumbnails", "crpg")]
     internal static string ExportItemThumbnails(List<string> args)
     {
-        var game = Game.CreateGame(new MultiplayerGame(), new MultiplayerGameManager());
-        game.Initialize();
-        var mbItems = game.ObjectManager.GetObjectTypeList<ItemObject>()
-            .Where(i => i.StringId.StartsWith("crpg_"))
-            .DistinctBy(i => i.StringId)
-            .OrderBy(i => i.StringId)
-            .ToArray();
-        string itemThumbnailsPath = Path.Combine(ModuleDataPath, "item-thumbnails");
-        Directory.CreateDirectory(itemThumbnailsPath);
-        RegisterRenderRequestPatch.IsEnabled = true;
-        GenerateItemsThumbnail(mbItems, itemThumbnailsPath)
-            .ContinueWith(t =>
-            {
-                RegisterRenderRequestPatch.IsEnabled = false;
-                MBDebug.EchoCommandWindow(t.IsFaulted
-                    ? "Error. Check the logs."
-                    : "Done.");
-            });
+        ExportItemThumbnails().ContinueWith(t => MBDebug.EchoCommandWindow(t.IsFaulted
+            ? "Error. Check the logs."
+            : $"Done. {t.Result} images exported."));
+        return "Exporting images...";
+    }
 
-        return $"Exporting {mbItems.Length} images...";
+    internal static Task<int> ExportItemThumbnails()
+    {
+        var baseItems = LoadMbItems().Where(i => ItemRank(i) == 0).ToArray();
+        return ItemThumbnailExporter.Start(baseItems, Path.Combine(ModuleDataPath, "item-thumbnails"));
     }
 
     /// <summary>
@@ -1233,42 +1217,14 @@ internal static class ItemExporter
         serializer.Serialize(s, items);
     }
 
-    private static Task GenerateItemsThumbnail(IEnumerable<ItemObject> mbItems, string outputPath)
+    private static ItemObject[] LoadMbItems()
     {
-        List<Task> createTextureTasks = [];
-        foreach (var mbItem in mbItems)
-        {
-            // Bannerlord generates image thumbnails by loading the 3D texture, spawning a camera and taking a screenshot
-            // from it. For each item type, a different camera angle is used. For shields and hand armors, it seems like
-            // they are placed on an agent. To do that without spawning an agent, their type is overriden by one that
-            // does not need an agent. It was observed that the bow's camera angle and the animal's camera angle were
-            // good substitute for respectively shield and hand armor.
-            if (ItemRank(mbItem) > 0)
-            {
-                continue;
-            }
-
-            mbItem.Type = mbItem.Type switch
-            {
-                ItemObject.ItemTypeEnum.Shield => ItemObject.ItemTypeEnum.Bow,
-                ItemObject.ItemTypeEnum.HandArmor => ItemObject.ItemTypeEnum.Animal,
-                ItemObject.ItemTypeEnum.Musket => ItemObject.ItemTypeEnum.Crossbow,
-                ItemObject.ItemTypeEnum.Pistol => ItemObject.ItemTypeEnum.Crossbow,
-                _ => mbItem.Type,
-            };
-
-            TaskCompletionSource<object?> createTextureTaskSource = new();
-            createTextureTasks.Add(createTextureTaskSource.Task);
-
-            // Texture.SaveToFile doesn't accept absolute paths
-            ThumbnailCacheManager.Current.CreateTexture(new ItemThumbnailCreationData(mbItem, null, texture =>
-            {
-                string baseId = mbItem.StringId.Substring(0, mbItem.StringId.Length - "_h0".Length);
-                texture.SaveToFile(Path.Combine(outputPath, baseId + ".png"), true);
-                createTextureTaskSource.SetResult(null);
-            }, null));
-        }
-
-        return Task.WhenAll(createTextureTasks);
+        var game = Game.CreateGame(new MultiplayerGame(), new MultiplayerGameManager());
+        game.Initialize();
+        return game.ObjectManager.GetObjectTypeList<ItemObject>()
+            .Where(i => i.StringId.StartsWith("crpg_"))
+            .DistinctBy(i => i.StringId)
+            .OrderBy(i => i.StringId)
+            .ToArray();
     }
 }

@@ -4,8 +4,8 @@ using TaleWorlds.Engine;
 namespace Crpg.Module.HarmonyPatches;
 
 /// <summary>
-/// Overrides thumbnail render resolution from the default 256x240 to 512x240
-/// for higher quality item exports.
+/// Overrides the thumbnail render resolution for item exports. It is four times the size of the images used by the Web
+/// UI, exporter.ps1 scales them down for sharper details.
 /// </summary>
 #if CRPG_CLIENT
 [HarmonyPatch(typeof(ThumbnailCreatorView), "RegisterRenderRequest")]
@@ -25,8 +25,8 @@ public class RegisterRenderRequestPatch
         // (CreateWithTexture requests leave Width/Height at 0).
         if (request.Width > 0)
         {
-            request.Width = 512;
-            request.Height = 240;
+            request.Width = 2048;
+            request.Height = 960;
         }
     }
 }
