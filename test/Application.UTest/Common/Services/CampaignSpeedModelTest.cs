@@ -108,6 +108,24 @@ public class CampaignSpeedModelTest
     }
 
     [Test]
+    public void SpareSlowMountsShouldNotIncreaseSpeed()
+    {
+        Party partyWithEnoughMounts = new()
+        {
+            Troops = 10,
+            Items = [PartyItemMount(150, 10)],
+        };
+        Party partyWithSpareMounts = new()
+        {
+            Troops = 10,
+            Items = [PartyItemMount(150, 1000)],
+        };
+        CampaignSpeedModel speedModel = CreateSpeedModel();
+        Assert.That(speedModel.ComputePartySpeed(partyWithSpareMounts, null).FinalSpeed,
+            Is.EqualTo(speedModel.ComputePartySpeed(partyWithEnoughMounts, null).FinalSpeed));
+    }
+
+    [Test]
     public void IdenticalTroopsWithDifferentTerrainShouldHaveDifferentSpeed()
     {
         Party party = new()
