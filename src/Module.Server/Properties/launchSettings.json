@@ -1,6 +1,16 @@
 {
   "profiles": {
-    "Battle": {
+    "Battle (beta)": {
+      "commandName": "Executable",
+      "executablePath": "%MB_SERVER_PATH%\\bin\\Win64_Shipping_Server\\DedicatedCustomServer.Starter.exe",
+      "commandLineArgs": "_MODULES_*Native*Multiplayer*cRPG*_MODULES_ /dedicatedcustomserverconfigfile ..\\cRPG\\ds_config_crpg_battle.txt /port 7210 /no_watchdog",
+      "workingDirectory": "%MB_SERVER_PATH%\\bin\\Win64_Shipping_Server",
+      "environmentVariables": {
+        "CRPG_API_BASE_URL": "https://api.namidaka.fr",
+        "CRPG_INSTANCE": "crpg99a"
+      }
+    },
+    "Battle (prod)": {
       "commandName": "Executable",
       "executablePath": "%MB_SERVER_PATH%\\bin\\Win64_Shipping_Server\\DedicatedCustomServer.Starter.exe",
       "commandLineArgs": "_MODULES_*Native*Multiplayer*cRPG*_MODULES_ /dedicatedcustomserverconfigfile ..\\cRPG\\ds_config_crpg_battle.txt /port 7210 /no_watchdog",
@@ -9,7 +19,17 @@
         "CRPG_API_BASE_URL": "https://api.c-rpg.eu"
       }
     },
-    "Conquest": {
+    "Conquest (beta)": {
+      "commandName": "Executable",
+      "executablePath": "%MB_SERVER_PATH%\\bin\\Win64_Shipping_Server\\DedicatedCustomServer.Starter.exe",
+      "commandLineArgs": "_MODULES_*Native*Multiplayer*cRPG*_MODULES_ /dedicatedcustomserverconfigfile ..\\cRPG\\ds_config_crpg_conquest.txt /port 7210 /no_watchdog",
+      "workingDirectory": "%MB_SERVER_PATH%\\bin\\Win64_Shipping_Server",
+      "environmentVariables": {
+        "CRPG_API_BASE_URL": "https://api.namidaka.fr",
+        "CRPG_INSTANCE": "crpg99b"
+      }
+    },
+    "Conquest (prod)": {
       "commandName": "Executable",
       "executablePath": "%MB_SERVER_PATH%\\bin\\Win64_Shipping_Server\\DedicatedCustomServer.Starter.exe",
       "commandLineArgs": "_MODULES_*Native*Multiplayer*cRPG*_MODULES_ /dedicatedcustomserverconfigfile ..\\cRPG\\ds_config_crpg_conquest.txt /port 7210 /no_watchdog",
@@ -18,7 +38,17 @@
         "CRPG_API_BASE_URL": "https://api.c-rpg.eu"
       }
     },
-    "Siege": {
+    "Siege (beta)": {
+      "commandName": "Executable",
+      "executablePath": "%MB_SERVER_PATH%\\bin\\Win64_Shipping_Server\\DedicatedCustomServer.Starter.exe",
+      "commandLineArgs": "_MODULES_*Native*Multiplayer*cRPG*_MODULES_ /dedicatedcustomserverconfigfile ..\\cRPG\\ds_config_crpg_siege.txt /port 7210 /no_watchdog",
+      "workingDirectory": "%MB_SERVER_PATH%\\bin\\Win64_Shipping_Server",
+      "environmentVariables": {
+        "CRPG_API_BASE_URL": "https://api.namidaka.fr",
+        "CRPG_INSTANCE": "crpg99b"
+      }
+    },
+    "Siege (prod)": {
       "commandName": "Executable",
       "executablePath": "%MB_SERVER_PATH%\\bin\\Win64_Shipping_Server\\DedicatedCustomServer.Starter.exe",
       "commandLineArgs": "_MODULES_*Native*Multiplayer*cRPG*_MODULES_ /dedicatedcustomserverconfigfile ..\\cRPG\\ds_config_crpg_siege.txt /port 7210 /no_watchdog",
@@ -27,7 +57,17 @@
         "CRPG_API_BASE_URL": "https://api.c-rpg.eu"
       }
     },
-    "TeamDeathmatch": {
+    "TeamDeathmatch (beta)": {
+      "commandName": "Executable",
+      "executablePath": "%MB_SERVER_PATH%\\bin\\Win64_Shipping_Server\\DedicatedCustomServer.Starter.exe",
+      "commandLineArgs": "_MODULES_*Native*Multiplayer*cRPG*_MODULES_ /dedicatedcustomserverconfigfile ..\\cRPG\\ds_config_crpg_teamdeathmatch.txt /port 7210 /no_watchdog",
+      "workingDirectory": "%MB_SERVER_PATH%\\bin\\Win64_Shipping_Server",
+      "environmentVariables": {
+        "CRPG_API_BASE_URL": "https://api.namidaka.fr",
+        "CRPG_INSTANCE": "crpg99f"
+      }
+    },
+    "TeamDeathmatch (prod)": {
       "commandName": "Executable",
       "executablePath": "%MB_SERVER_PATH%\\bin\\Win64_Shipping_Server\\DedicatedCustomServer.Starter.exe",
       "commandLineArgs": "_MODULES_*Native*Multiplayer*cRPG*_MODULES_ /dedicatedcustomserverconfigfile ..\\cRPG\\ds_config_crpg_teamdeathmatch.txt /port 7210 /no_watchdog",
@@ -36,7 +76,17 @@
         "CRPG_API_BASE_URL": "https://api.c-rpg.eu"
       }
     },
-    "Duel": {
+    "Duel (beta)": {
+      "commandName": "Executable",
+      "executablePath": "%MB_SERVER_PATH%\\bin\\Win64_Shipping_Server\\DedicatedCustomServer.Starter.exe",
+      "commandLineArgs": "_MODULES_*Native*Multiplayer*cRPG*_MODULES_ /dedicatedcustomserverconfigfile ..\\cRPG\\ds_config_crpg_duel.txt /port 7210 /no_watchdog",
+      "workingDirectory": "%MB_SERVER_PATH%\\bin\\Win64_Shipping_Server",
+      "environmentVariables": {
+        "CRPG_API_BASE_URL": "https://api.namidaka.fr",
+        "CRPG_INSTANCE": "crpg99c"
+      }
+    },
+    "Duel (prod)": {
       "commandName": "Executable",
       "executablePath": "%MB_SERVER_PATH%\\bin\\Win64_Shipping_Server\\DedicatedCustomServer.Starter.exe",
       "commandLineArgs": "_MODULES_*Native*Multiplayer*cRPG*_MODULES_ /dedicatedcustomserverconfigfile ..\\cRPG\\ds_config_crpg_duel.txt /port 7210 /no_watchdog",
@@ -45,17 +95,43 @@
         "CRPG_API_BASE_URL": "https://api.c-rpg.eu"
       }
     },
-    "DTV": {
+    "DTV (beta)": {
       "commandName": "Executable",
       "executablePath": "%MB_SERVER_PATH%\\bin\\Win64_Shipping_Server\\DedicatedCustomServer.Starter.exe",
       "commandLineArgs": "_MODULES_*Native*Multiplayer*cRPG*_MODULES_ /dedicatedcustomserverconfigfile ..\\cRPG\\ds_config_crpg_dtv.txt /port 7210 /no_watchdog",
-      "workingDirectory": "%MB_SERVER_PATH%\\bin\\Win64_Shipping_Server"
+      "workingDirectory": "%MB_SERVER_PATH%\\bin\\Win64_Shipping_Server",
+      "environmentVariables": {
+        "CRPG_API_BASE_URL": "https://api.namidaka.fr",
+        "CRPG_INSTANCE": "crpg99e"
+      }
     },
-    "TrainingGround": {
+    "DTV (prod)": {
+      "commandName": "Executable",
+      "executablePath": "%MB_SERVER_PATH%\\bin\\Win64_Shipping_Server\\DedicatedCustomServer.Starter.exe",
+      "commandLineArgs": "_MODULES_*Native*Multiplayer*cRPG*_MODULES_ /dedicatedcustomserverconfigfile ..\\cRPG\\ds_config_crpg_dtv.txt /port 7210 /no_watchdog",
+      "workingDirectory": "%MB_SERVER_PATH%\\bin\\Win64_Shipping_Server",
+      "environmentVariables": {
+        "CRPG_API_BASE_URL": "https://api.c-rpg.eu"
+      }
+    },
+    "TrainingGround (beta)": {
       "commandName": "Executable",
       "executablePath": "%MB_SERVER_PATH%\\bin\\Win64_Shipping_Server\\DedicatedCustomServer.Starter.exe",
       "commandLineArgs": "_MODULES_*Native*Multiplayer*cRPG*_MODULES_ /dedicatedcustomserverconfigfile ..\\cRPG\\ds_config_crpg_trainingground.txt /port 7210 /no_watchdog",
-      "workingDirectory": "%MB_SERVER_PATH%\\bin\\Win64_Shipping_Server"
+      "workingDirectory": "%MB_SERVER_PATH%\\bin\\Win64_Shipping_Server",
+      "environmentVariables": {
+        "CRPG_API_BASE_URL": "https://api.namidaka.fr",
+        "CRPG_INSTANCE": "crpg99c"
+      }
+    },
+    "TrainingGround (prod)": {
+      "commandName": "Executable",
+      "executablePath": "%MB_SERVER_PATH%\\bin\\Win64_Shipping_Server\\DedicatedCustomServer.Starter.exe",
+      "commandLineArgs": "_MODULES_*Native*Multiplayer*cRPG*_MODULES_ /dedicatedcustomserverconfigfile ..\\cRPG\\ds_config_crpg_trainingground.txt /port 7210 /no_watchdog",
+      "workingDirectory": "%MB_SERVER_PATH%\\bin\\Win64_Shipping_Server",
+      "environmentVariables": {
+        "CRPG_API_BASE_URL": "https://api.c-rpg.eu"
+      }
     }
   },
   "$schema": "http://json.schemastore.org/launchsettings.json"
