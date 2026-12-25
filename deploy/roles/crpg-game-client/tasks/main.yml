@@ -40,6 +40,18 @@
   delegate_to: localhost
   become: false
 
+- name: remove the files of the exporter, players don't need them
+  file:
+    path: "{{ crpg_game_client_local_path }}/Modules/cRPG/{{ item }}"
+    state: absent
+  loop:
+    - "bin/Win64_Shipping_Client/Magick.NET-Q8-x64.dll"
+    - "bin/Win64_Shipping_Client/Magick.NET.Core.dll"
+    - "bin/Win64_Shipping_Client/Magick.Native-Q8-x64.dll"
+    - "ModuleData/item-thumbnails"
+  delegate_to: localhost
+  become: false
+
 - name: Hashing Module
   shell: "dotnet run {{ playbook_dir }}/../script/hash.cs -- --hash '{{ crpg_game_client_local_path }}/Modules/cRPG' --output '/tmp/hash.xml'"
   delegate_to: localhost

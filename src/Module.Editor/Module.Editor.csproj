@@ -24,6 +24,7 @@
 
   <ItemGroup>
     <ContentWithTargetPath Include="SubModule.xml" Link="SubModule.xml" TargetPath="..\..\SubModule.xml" CopyToOutputDirectory="Always" />
+    <ContentWithTargetPath Include="..\Module.Client\SceneObj\**\*" TargetPath="..\..\SceneObj\%(RecursiveDir)\%(FileName)%(Extension)" CopyToOutputDirectory="Always" />
     <Compile Include="..\Module.Server\**\*$(DefaultLanguageSourceExtension)" />
     <Compile Include="..\Module.Client\**\*$(DefaultLanguageSourceExtension)" />
     <Compile Remove="..\Module.Client\obj\Debug\**" />
@@ -93,6 +94,14 @@
 
   <ItemGroup>
     <PackageReference Include="Lib.Harmony" GeneratePathProperty="true" />
+  </ItemGroup>
+
+  <!-- Only developers export thumbnails, don't make players download an image library for it. -->
+  <ItemGroup Condition="'$(Configuration)' == 'Release'">
+    <Compile Remove="..\Module.Client\DataExport\ItemThumbnailExporter.cs;..\Module.Client\DataExport\UnattendedExport.cs;..\Module.Client\DataExport\ExportGraphics.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(Configuration)' != 'Release'">
+    <PackageReference Include="Magick.NET-Q8-x64" />
   </ItemGroup>
 
   <ItemGroup>

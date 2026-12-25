@@ -24,7 +24,7 @@
     <ContentWithTargetPath Include="..\..\data\constants.json" Link="ModuleData\constants.json" TargetPath="..\..\ModuleData\constants.json" CopyToOutputDirectory="Always" />
     <ContentWithTargetPath Include="..\Module.Server\SubModule.xml" Link="SubModule.xml" TargetPath="..\..\SubModule.xml" CopyToOutputDirectory="Always" />
     <ContentWithTargetPath Include="..\Module.Server\ModuleData\**\*" TargetPath="..\..\ModuleData\%(RecursiveDir)\%(FileName)%(Extension)" CopyToOutputDirectory="Always" />
-    <ContentWithTargetPath Include="ModuleData\**\*;GUI\**\*.xml" TargetPath="..\..\%(Identity)" CopyToOutputDirectory="Always" />
+    <ContentWithTargetPath Include="ModuleData\**\*;GUI\**\*.xml;SceneObj\**\*" TargetPath="..\..\%(Identity)" CopyToOutputDirectory="Always" />
     <ContentWithTargetPath Include="..\Module.Server\Sounds\**\*" TargetPath="..\..\Sounds\%(RecursiveDir)\%(FileName)%(Extension)" CopyToOutputDirectory="Always" />
     <Compile Include="..\Module.Server\**\*$(DefaultLanguageSourceExtension)" />
     <Compile Remove="..\Module.Server\$(BaseIntermediateOutputPath)\**;..\Module.Server\$(BaseOutputPath)\**" />
@@ -88,6 +88,14 @@
 
   <ItemGroup>
     <PackageReference Include="Lib.Harmony" GeneratePathProperty="true" />
+  </ItemGroup>
+
+  <!-- Only developers export thumbnails, don't make players download an image library for it. -->
+  <ItemGroup Condition="'$(Configuration)' == 'Release'">
+    <Compile Remove="DataExport\ItemThumbnailExporter.cs;DataExport\UnattendedExport.cs;DataExport\ExportGraphics.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(Configuration)' != 'Release'">
+    <PackageReference Include="Magick.NET-Q8-x64" />
   </ItemGroup>
 
   <ItemGroup>

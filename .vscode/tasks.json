@@ -39,6 +39,16 @@
         "reveal": "always",
         "panel": "shared"
       }
+    },
+    {
+      "label": "cRPG: Export Items and Thumbnails",
+      "type": "shell",
+      "command": "powershell -ExecutionPolicy Bypass -File ${workspaceFolder}/script/exporter.ps1 -Export items,thumbnails",
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared"
+      }
     }
   ]
 }

@@ -15,6 +15,9 @@ using Debug = TaleWorlds.Library.Debug;
 #if CRPG_CLIENT
 using Crpg.Module.Common.KeyBinder;
 using Crpg.Module.HarmonyPatches;
+#if DEBUG
+using Crpg.Module.DataExport;
+#endif
 #endif
 
 #if CRPG_EDITOR
@@ -62,6 +65,20 @@ internal class CrpgSubModule : MBSubModuleBase
     }
 #endif
 
+#if CRPG_CLIENT && DEBUG
+    public override void OnInitialState()
+    {
+        base.OnInitialState();
+        UnattendedExport.OnMainMenuOpened();
+    }
+
+    protected override void OnBeforeInitialModuleScreenSetAsRoot()
+    {
+        base.OnBeforeInitialModuleScreenSetAsRoot();
+        UnattendedExport.SkipIntroVideo();
+    }
+#endif
+
     protected override void OnSubModuleLoad()
     {
         base.OnSubModuleLoad();
@@ -105,6 +122,10 @@ internal class CrpgSubModule : MBSubModuleBase
     protected override void OnApplicationTick(float delta)
     {
         base.OnApplicationTick(delta);
+#if CRPG_CLIENT && DEBUG
+        ItemThumbnailExporter.Tick(delta);
+        UnattendedExport.Tick();
+#endif
         // Uncomment to hot reload UI after changes.
 #if CRPG_CLIENT
         // UIResourceManager.ResourceDepot.CheckForChanges();
