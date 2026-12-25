@@ -244,7 +244,7 @@
     content: |
       <Tasks>
           <GetItem>
-              <ItemId Value="2878356589"/>
+              <ItemId Value="{{ crpg_workshop_item_id }}"/>
           </GetItem>
           <UpdateItem>
               <ModuleFolder Value="{{ crpg_game_client_windows_path | regex_replace('&', '&amp;') }}\Modules\cRPG" />
@@ -258,11 +258,13 @@
     dest: "{{ crpg_game_client_local_path }}/WorkshopUpdate.xml"
   delegate_to: localhost
   become: false
+  when: crpg_workshop_item_id is defined
 
 - name: Upload mod to Steam Workshop
   shell: 'script -qc "\"{{ crpg_game_client_local_path }}/bin/Win64_Shipping_Client/TaleWorlds.MountAndBlade.SteamWorkshop.exe\" \"{{ crpg_game_client_windows_path }}\\WorkshopUpdate.xml\"" /dev/null'
   delegate_to: localhost
   become: false
+  when: crpg_workshop_item_id is defined
 
 - name: Remove specified files and directories
   file:

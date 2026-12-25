@@ -39,13 +39,13 @@
 
 - name: Create cRPG UI virtual server configuration file
   template:
-    src: "nginx-{{ crpg_domain_name }}.j2"
+    src: nginx-ui.j2
     dest: "/etc/nginx/sites-enabled/{{ crpg_domain_name }}"
     mode: 0644
 
 - name: Create cRPG API virtual server configuration file
   template:
-    src: "nginx-api.{{ crpg_domain_name }}.j2"
+    src: nginx-api.j2
     dest: "/etc/nginx/sites-enabled/api.{{ crpg_domain_name }}"
     mode: 0644
 

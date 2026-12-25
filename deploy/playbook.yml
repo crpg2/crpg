@@ -3,13 +3,17 @@
   roles:
     - nginx
     - postgresql
-    - datadog
+    - role: datadog
+      when: datadog_api_key is defined
     - geoip
     - dotnet
     - crpg-web-ui
-    - crpg-launcher
-    - crpg-game-client
-    - crpg-game-server-win
+    - role: crpg-launcher
+      when: crpg_publish_mod
+    - role: crpg-game-client
+      when: crpg_publish_mod
+    - role: crpg-game-server-win
+      when: crpg_publish_mod
     - crpg-web-api
 
 - hosts: gameservers
