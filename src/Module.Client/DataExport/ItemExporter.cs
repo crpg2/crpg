@@ -19,7 +19,7 @@ namespace Crpg.Module.DataExport;
 
 internal static class ItemExporter
 {
-    private static readonly string ModuleDataPath = Path.Combine(ModuleHelper.GetModuleFullPath("cRPG"), "ModuleData");
+    internal static readonly string ModuleDataPath = Path.Combine(ModuleHelper.GetModuleFullPath("cRPG"), "ModuleData");
 
     private static readonly string[] ItemFilePaths =
     [
@@ -321,8 +321,9 @@ internal static class ItemExporter
         return "Done.";
     }
 
+#if DEBUG
     /// <summary>
-    /// Renders and saves PNG thumbnail images for all base (non-heirloom) cRPG items.
+    /// Renders and saves WebP thumbnail images for all base (non-heirloom) cRPG items.
     /// </summary>
     [CommandLineFunctionality.CommandLineArgumentFunction("export_item_thumbnails", "crpg")]
     internal static string ExportItemThumbnails(List<string> args)
@@ -338,6 +339,7 @@ internal static class ItemExporter
         var baseItems = LoadMbItems().Where(i => ItemRank(i) == 0).ToArray();
         return ItemThumbnailExporter.Start(baseItems, Path.Combine(ModuleDataPath, "item-thumbnails"));
     }
+#endif
 
     /// <summary>
     /// Applies a flat 0.9x multiplier to the <c>missile_speed</c> attribute of every Bow-type

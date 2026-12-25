@@ -2,7 +2,6 @@
 # run cRPG so they can run the export commands, and syncs files both ways:
 # - repo XMLs -> game (so the game picks up your edits)
 # - game XMLs + items.json -> repo (so you see exports/generations)
-# Item thumbnails are scaled down and converted to WebP for the Web UI.
 #
 # With -Export, the exports run without any input and the game closes by itself, e.g.
 #   .\exporter.ps1 -Export items,thumbnails
@@ -10,15 +9,6 @@
 param([string[]]$Export = @())
 
 $ErrorActionPreference = "Stop"
-
-# "powershell -File" passes a list as a single string.
-$Export = @($Export | ForEach-Object { $_ -split "," } | Where-Object { $_ })
-foreach ($name in $Export) {
-    if ($name -notin "items", "thumbnails") {
-        Write-Error "Unknown export '$name'. Expected: items, thumbnails."
-        exit 1
-    }
-}
 
 if (-not $env:MB_CLIENT_PATH) {
     Write-Error "MB_CLIENT_PATH environment variable is not set."
@@ -30,19 +20,13 @@ $repoModuleDataPath = Join-Path $repoPath "src\Module.Server\ModuleData"
 $gameModulePath = Join-Path $env:MB_CLIENT_PATH "Modules\cRPG"
 $gameModuleDataPath = Join-Path $gameModulePath "ModuleData"
 
-if ($Export -and -not (Test-Path (Join-Path $gameModulePath "bin\Win64_Shipping_Client\Crpg.Module.dll"))) {
-    Write-Error "cRPG is not in $gameModulePath. Build src\Module.Client first."
+if ($Export -and -not (Test-Path (Join-Path $gameModulePath "bin\Win64_Shipping_Client\Magick.NET-Q8-x64.dll"))) {
+    Write-Error "The mod is missing or built in Release. Build src\Module.Client in Debug first."
     exit 1
 }
-if ($Export -contains "thumbnails") {
-    if (-not (Test-Path (Join-Path $gameModulePath "AssetPackages\*.tpac"))) {
-        Write-Error "The item models are missing. Copy AssetPackages from the cRPG Steam Workshop folder to $gameModulePath."
-        exit 1
-    }
-    if (-not (Get-Command dotnet -ErrorAction SilentlyContinue) -or -not (dotnet --list-sdks | Where-Object { [int]($_ -split "\.")[0] -ge 10 })) {
-        Write-Error "The .NET 10 SDK is needed to convert the thumbnails, see https://dotnet.microsoft.com/download."
-        exit 1
-    }
+if (($Export -join ",") -match "thumbnails" -and -not (Test-Path (Join-Path $gameModulePath "AssetPackages\*.tpac"))) {
+    Write-Error "The item models are missing. Copy AssetPackages from the cRPG Steam Workshop folder to $gameModulePath."
+    exit 1
 }
 
 $xmlFiles = @(
@@ -149,61 +133,9 @@ function Sync-Files {
     }
 }
 
-# Best quality at native resolution. Temporal antialiasing (4 and 5) needs several frames but a thumbnail is a single one.
-$exportGraphics = @{
-    display_mode = 0
-    display_width = 3840
-    display_height = 2160
-    resolution_scale = 100
-    enable_dynamic_resolution_scale = 0
-    dlss_technique = 0
-    use_fsr = 0
-    antialiasing_technique = 2
-    texture_quality = 2
-    texture_budget = 3
-    texture_filtering = 5
-    shader_quality = 2
-    shadowmap_resolution = 3
-    shadowmap_type = 2
-    shadowmap_filtering = 1
-    lighting_quality = 2
-    occlusion_technique = 1
-    character_detail = 4
-    environment_detail = 4
-    animation_sampling_quality = 1
-    postfx_bloom = 0
-    postfx_chromatic_aberration = 0
-    postfx_dof = 0
-    postfx_grain = 0
-    postfx_lens_flares = 0
-    postfx_motion_blur = 0
-    postfx_vignette = 0
-}
-$engineConfigPath = Join-Path ([Environment]::GetFolderPath("MyDocuments")) "Mount and Blade II Bannerlord\Configs\engine_config.txt"
-$engineConfigBackupPath = "$engineConfigPath.exporter-backup"
-
-function Restore-EngineConfig {
-    if (Test-Path $engineConfigBackupPath) {
-        Move-Item $engineConfigBackupPath $engineConfigPath -Force
-    }
-}
-
-function Set-ExportGraphics {
-    if (-not (Test-Path $engineConfigPath)) {
-        Write-Error "$engineConfigPath was not found. Start the game once to create it."
-        exit 1
-    }
-
-    Copy-Item $engineConfigPath $engineConfigBackupPath
-    $lines = [IO.File]::ReadAllLines($engineConfigPath) | ForEach-Object {
-        $key = ($_ -split "=")[0].Trim()
-        if ($exportGraphics.ContainsKey($key)) { "$key = $($exportGraphics[$key])" } else { $_ }
-    }
-    [IO.File]::WriteAllLines($engineConfigPath, [string[]]$lines)
-}
-
 $gameExePath = Join-Path $env:MB_CLIENT_PATH "bin\Win64_Shipping_Client\Bannerlord.exe"
 $gameArgs = "_MODULES_*Native*Multiplayer*cRPG*_MODULES_"
+$exportSucceededPath = Join-Path $gameModuleDataPath "export-succeeded"
 if ($Export) {
     $gameArgs += " /crpg_export $($Export -join ",")"
     Write-Host "`nExporting $($Export -join ", "). The game closes by itself when it is done." -ForegroundColor Green
@@ -213,46 +145,29 @@ if ($Export) {
     Write-Host "Two-way sync is active. Edit repo XMLs or use in-game export commands." -ForegroundColor Green
 }
 
-# Left by a previous run that was killed.
-Restore-EngineConfig
-
-$process = $null
-try {
-    if ($Export) {
-        Set-ExportGraphics
-    }
-
-    Write-Host "Starting Bannerlord..." -ForegroundColor Green
-    $process = Start-Process -FilePath $gameExePath -ArgumentList $gameArgs -WorkingDirectory (Split-Path $gameExePath -Parent) -PassThru
-    # Without reading the handle, ExitCode is empty once the process has exited.
-    $null = $process.Handle
-    while (-not $process.HasExited) {
-        Sync-Files
-        Start-Sleep -Milliseconds 500
-    }
+Write-Host "Starting Bannerlord..." -ForegroundColor Green
+$process = Start-Process -FilePath $gameExePath -ArgumentList $gameArgs -WorkingDirectory (Split-Path $gameExePath -Parent) -PassThru
+while (-not $process.HasExited) {
     Sync-Files
-} finally {
-    if ($Export -and $process -and -not $process.HasExited) {
-        $process.Kill()
-        $process.WaitForExit()
-    }
-    Restore-EngineConfig
+    Start-Sleep -Milliseconds 500
 }
-Write-Host "`nBannerlord exited (code $($process.ExitCode))." -ForegroundColor Green
-if ($Export -and $process.ExitCode -ne 0) {
-    Write-Error "The export failed, check the game logs in $env:ProgramData\Mount and Blade II Bannerlord\logs."
-    exit 1
-}
+Sync-Files
+Write-Host "`nBannerlord exited." -ForegroundColor Green
 
-$thumbnailSrc = Join-Path $gameModuleDataPath "item-thumbnails"
-if (Test-Path (Join-Path $thumbnailSrc "*.png")) {
-    $thumbnailDst = Join-Path $repoPath "src\WebUI\public\items"
-    dotnet run (Join-Path $PSScriptRoot "convert-thumbnails.cs") -- $thumbnailSrc $thumbnailDst
-    if ($LASTEXITCODE -ne 0) {
-        Write-Error "Could not convert the thumbnails, the original images are in $thumbnailSrc."
+if ($Export) {
+    if (-not (Test-Path $exportSucceededPath)) {
+        Write-Error "The export failed, check the game logs in $env:ProgramData\Mount and Blade II Bannerlord\logs."
         exit 1
     }
-    Remove-Item (Join-Path $thumbnailSrc "*.png")
+    Remove-Item $exportSucceededPath
+}
+
+$thumbnails = Join-Path $gameModuleDataPath "item-thumbnails\*.webp"
+if (Test-Path $thumbnails) {
+    $thumbnailDst = Join-Path $repoPath "src\WebUI\public\items"
+    New-Item -ItemType Directory -Path $thumbnailDst -Force | Out-Null
+    Move-Item $thumbnails $thumbnailDst -Force
+    Write-Host "  item thumbnails"
 }
 
 Write-Host "`nDone." -ForegroundColor Green

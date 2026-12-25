@@ -14,12 +14,13 @@ using TaleWorlds.MountAndBlade;
 using Debug = TaleWorlds.Library.Debug;
 #if CRPG_CLIENT
 using Crpg.Module.Common.KeyBinder;
-using Crpg.Module.DataExport;
 using Crpg.Module.HarmonyPatches;
+#if DEBUG
+using Crpg.Module.DataExport;
+#endif
 #endif
 
 #if CRPG_EDITOR
-using Crpg.Module.DataExport;
 using Crpg.Module.HarmonyPatches;
 #endif
 
@@ -64,7 +65,7 @@ internal class CrpgSubModule : MBSubModuleBase
     }
 #endif
 
-#if CRPG_CLIENT
+#if CRPG_CLIENT && DEBUG
     public override void OnInitialState()
     {
         base.OnInitialState();
@@ -121,10 +122,8 @@ internal class CrpgSubModule : MBSubModuleBase
     protected override void OnApplicationTick(float delta)
     {
         base.OnApplicationTick(delta);
-#if CRPG_CLIENT || CRPG_EDITOR
+#if CRPG_CLIENT && DEBUG
         ItemThumbnailExporter.Tick(delta);
-#endif
-#if CRPG_CLIENT
         UnattendedExport.Tick();
 #endif
         // Uncomment to hot reload UI after changes.

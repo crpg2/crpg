@@ -1,6 +1,8 @@
 using Crpg.Module.HarmonyPatches;
+using Crpg.Module.Helpers;
+using ImageMagick;
 using TaleWorlds.Core;
-using TaleWorlds.Library;
+using TaleWorlds.Engine;
 using TaleWorlds.MountAndBlade;
 using TaleWorlds.MountAndBlade.View.Tableaus;
 using TaleWorlds.MountAndBlade.View.Tableaus.Thumbnails;
@@ -9,18 +11,35 @@ using Path = System.IO.Path;
 namespace Crpg.Module.DataExport;
 
 /// <summary>
-/// Renders item thumbnails to PNG files. The game keeps every rendered texture in memory, so items are rendered in
+/// Renders item thumbnails to WebP files. The game keeps every rendered texture in memory, so items are rendered in
 /// batches and the textures of a batch are freed once its files are written.
 /// </summary>
 internal static class ItemThumbnailExporter
 {
     private const int BatchSize = 32;
     private const float StallTimeoutSeconds = 120f;
+    private const uint WebpWidth = 512;
+    private const uint WebpHeight = 240;
+    private const uint WebpQuality = 90;
+
+    /// <summary>Index of the scene used by the game for items in <see cref="BannerlordTableauManager.TableauCharacterScenes"/>.</summary>
+    private const int ItemSceneIndex = 2;
+
+    /// <summary>Native's scn_item_tableau with white lights and wider cameras.</summary>
+    private const string SceneName = "crpg_item_tableau";
+#if CRPG_EDITOR
+    private const string SceneModuleId = "cRPG Editor";
+#else
+    private const string SceneModuleId = "cRPG";
+#endif
 
     private static readonly Queue<ItemObject> PendingItems = new();
     private static readonly HashSet<string> RenderingPaths = new();
+    private static readonly List<Task> Conversions = new();
 
     private static TaskCompletionSource<int>? _completion;
+    private static Scene? _scene;
+    private static Scene? _nativeScene;
     private static string _outputPath = string.Empty;
     private static int _itemsCount;
     private static float _secondsSinceProgress;
@@ -34,8 +53,10 @@ internal static class ItemThumbnailExporter
             throw new InvalidOperationException("Item thumbnails are already being exported");
         }
 
+        ExportGraphics.Apply();
+        _scene ??= LoadScene();
         Directory.CreateDirectory(outputPath);
-        foreach (string file in Directory.GetFiles(outputPath, "*.png"))
+        foreach (string file in Directory.GetFiles(outputPath))
         {
             File.Delete(file);
         }
@@ -49,10 +70,8 @@ internal static class ItemThumbnailExporter
             PendingItems.Enqueue(item);
         }
 
-        // Same sun as scn_item_tableau but white, its default color tints the thumbnails.
-        Vec3 sunColor = new(1f, 1f, 1f);
-        BannerlordTableauManager.TableauCharacterScenes[2].SetSun(ref sunColor, altitude: 70f, angle: 0f, intensity: 5f);
-
+        _nativeScene = BannerlordTableauManager.TableauCharacterScenes[ItemSceneIndex];
+        BannerlordTableauManager.TableauCharacterScenes[ItemSceneIndex] = _scene;
         RegisterRenderRequestPatch.IsEnabled = true;
         return _completion.Task;
     }
@@ -66,32 +85,52 @@ internal static class ItemThumbnailExporter
 
         if (RenderingPaths.Count > 0)
         {
-            _secondsSinceProgress = RenderingPaths.RemoveWhere(IsWritten) > 0 ? 0f : _secondsSinceProgress + delta;
+            string[] writtenPaths = RenderingPaths.Where(IsWritten).ToArray();
+            foreach (string path in writtenPaths)
+            {
+                RenderingPaths.Remove(path);
+                Conversions.Add(Task.Run(() => ConvertToWebp(path)));
+            }
+
+            _secondsSinceProgress = writtenPaths.Length > 0 ? 0f : _secondsSinceProgress + delta;
             if (_secondsSinceProgress > StallTimeoutSeconds)
             {
                 string missing = string.Join(", ", RenderingPaths.Select(Path.GetFileNameWithoutExtension));
                 Finish(new TimeoutException($"These thumbnails were never rendered: {missing}"));
-                return;
             }
-
-            if (RenderingPaths.Count > 0)
+            else if (RenderingPaths.Count == 0)
             {
-                return;
+                ThumbnailCacheManager.Current.ForceClearAllCache(false);
             }
 
-            ThumbnailCacheManager.Current.ForceClearAllCache(false);
-        }
-
-        if (PendingItems.Count == 0)
-        {
-            Finish(null);
             return;
         }
 
-        for (int i = 0; i < BatchSize && PendingItems.Count > 0; i++)
+        if (PendingItems.Count > 0)
         {
-            Render(PendingItems.Dequeue());
+            for (int i = 0; i < BatchSize && PendingItems.Count > 0; i++)
+            {
+                Render(PendingItems.Dequeue());
+            }
+
+            return;
         }
+
+        var conversions = Task.WhenAll(Conversions);
+        if (conversions.IsCompleted)
+        {
+            Finish(conversions.Exception);
+        }
+    }
+
+    private static Scene LoadScene()
+    {
+        var scene = Scene.CreateNewScene(enable_decals: false);
+        SceneInitializationData initData = new(true) { InitPhysicsWorld = false, DoNotUseLoadingScreen = true };
+        scene.Read(SceneName, SceneModuleId, ref initData);
+        var creatorView = (ThumbnailCreatorView)ReflectionHelper.GetField(ThumbnailCacheManager.Current, "_thumbnailCreatorView")!;
+        creatorView.RegisterScene(scene);
+        return scene;
     }
 
     private static void Render(ItemObject item)
@@ -110,7 +149,10 @@ internal static class ItemThumbnailExporter
             _ => item.Type,
         };
 
-        string baseId = item.StringId.Substring(0, item.StringId.Length - "_h0".Length);
+        // Banners don't have heirloom levels.
+        string baseId = item.StringId.EndsWith("_h0")
+            ? item.StringId.Substring(0, item.StringId.Length - "_h0".Length)
+            : item.StringId;
         string path = Path.Combine(_outputPath, baseId + ".png");
         RenderingPaths.Add(path);
 
@@ -132,11 +174,32 @@ internal static class ItemThumbnailExporter
         }
     }
 
+    private static void ConvertToWebp(string path)
+    {
+        using (MagickImage image = new(path))
+        {
+            // The game saves textures with red and blue swapped when it is not running in editor mode.
+#if !CRPG_EDITOR
+            image.ColorMatrix(new MagickColorMatrix(3, 0, 0, 1, 0, 1, 0, 1, 0, 0));
+#endif
+            image.FilterType = FilterType.Lanczos;
+            image.Resize(WebpWidth, WebpHeight);
+            image.Quality = WebpQuality;
+            image.Settings.SetDefine(MagickFormat.WebP, "method", "6");
+            image.Write(Path.ChangeExtension(path, ".webp"), MagickFormat.WebP);
+        }
+
+        File.Delete(path);
+    }
+
     private static void Finish(Exception? error)
     {
+        ExportGraphics.Restore();
         RegisterRenderRequestPatch.IsEnabled = false;
+        BannerlordTableauManager.TableauCharacterScenes[ItemSceneIndex] = _nativeScene!;
         PendingItems.Clear();
         RenderingPaths.Clear();
+        Conversions.Clear();
         if (error == null)
         {
             _completion!.SetResult(_itemsCount);

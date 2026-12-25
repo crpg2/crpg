@@ -1,12 +1,13 @@
 using Crpg.Module.Helpers;
 using TaleWorlds.Engine;
 using Debug = TaleWorlds.Library.Debug;
+using Path = System.IO.Path;
 
 namespace Crpg.Module.DataExport;
 
 /// <summary>
 /// Runs the exports listed in the launch argument <c>/crpg_export items,thumbnails</c> without any user input, then
-/// exits the game with the code 0 if they all succeeded.
+/// quits the game. The file <c>ModuleData/export-succeeded</c> is created if they all succeeded.
 /// </summary>
 internal static class UnattendedExport
 {
@@ -16,6 +17,7 @@ internal static class UnattendedExport
 
     private static bool _mainMenuOpened;
     private static Task? _exportTask;
+    private static bool _quitting;
 
     public static void SkipIntroVideo()
     {
@@ -32,7 +34,7 @@ internal static class UnattendedExport
 
     public static void Tick()
     {
-        if (Exports.Length == 0 || !_mainMenuOpened || LoadingWindow.IsLoadingWindowActive)
+        if (Exports.Length == 0 || !_mainMenuOpened || _quitting || LoadingWindow.IsLoadingWindowActive)
         {
             return;
         }
@@ -47,8 +49,14 @@ internal static class UnattendedExport
         {
             Debug.Print($"cRPG export failed: {_exportTask.Exception}", color: Debug.DebugColor.Red);
         }
+        else
+        {
+            // The exit code can't be used because the game doesn't return 0 when it quits normally.
+            File.WriteAllText(Path.Combine(ItemExporter.ModuleDataPath, "export-succeeded"), string.Empty);
+        }
 
-        Utilities.ExitProcess(_exportTask.IsFaulted ? 1 : 0);
+        _quitting = true;
+        Utilities.QuitGame();
     }
 
     private static async Task RunExports()

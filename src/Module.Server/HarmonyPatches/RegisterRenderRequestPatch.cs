@@ -4,8 +4,8 @@ using TaleWorlds.Engine;
 namespace Crpg.Module.HarmonyPatches;
 
 /// <summary>
-/// Overrides the thumbnail render resolution for item exports. It is four times the size of the images used by the Web
-/// UI, exporter.ps1 scales them down for sharper details.
+/// Overrides the thumbnail render resolution for item exports. It is four times the size of the exported images, which
+/// are scaled down for sharper details.
 /// </summary>
 #if CRPG_CLIENT
 [HarmonyPatch(typeof(ThumbnailCreatorView), "RegisterRenderRequest")]
