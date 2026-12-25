@@ -1,5 +1,7 @@
 using Crpg.Module.HarmonyPatches;
 using TaleWorlds.Core;
+using TaleWorlds.Library;
+using TaleWorlds.MountAndBlade;
 using TaleWorlds.MountAndBlade.View.Tableaus;
 using TaleWorlds.MountAndBlade.View.Tableaus.Thumbnails;
 using Path = System.IO.Path;
@@ -46,6 +48,10 @@ internal static class ItemThumbnailExporter
         {
             PendingItems.Enqueue(item);
         }
+
+        // Same sun as scn_item_tableau but white, its default color tints the thumbnails.
+        Vec3 sunColor = new(1f, 1f, 1f);
+        BannerlordTableauManager.TableauCharacterScenes[2].SetSun(ref sunColor, altitude: 70f, angle: 0f, intensity: 5f);
 
         RegisterRenderRequestPatch.IsEnabled = true;
         return _completion.Task;
