@@ -344,8 +344,9 @@ public partial class MainViewModel : ObservableObject
         }
     }
 
-    private void ExtractAndDeleteFile(string inputPath, string outputPath)
+    private bool ExtractAndDeleteFile(string inputPath, string outputPath)
     {
+        bool extracted = true;
         using (var stream = new FileStream(inputPath, FileMode.Open, FileAccess.Read, FileShare.None, bufferSize: 4096, useAsync: true))
         {
             using (var gzipStream = new GZipStream(stream, CompressionMode.Decompress))
@@ -361,6 +362,7 @@ public partial class MainViewModel : ObservableObject
                 }
                 catch (Exception e)
                 {
+                    extracted = false;
                     WriteToConsole("Error while trying to extract download file");
                     WriteToConsole(e.Message);
                 }
@@ -374,6 +376,8 @@ public partial class MainViewModel : ObservableObject
         catch
         {
         }
+
+        return extracted;
     }
 
     private async Task HandleGameLocationChange(Platform platform)
@@ -599,6 +603,7 @@ public partial class MainViewModel : ObservableObject
 
         if (autoRequested)
         {
+            IsUpdating = false;
             return;
         }
 
@@ -677,7 +682,7 @@ public partial class MainViewModel : ObservableObject
             }
         }
 
-        List<Task> allTasks = new();
+        List<Task<bool>> allTasks = new();
         bool updateSuccessful = true;
         using (var client = new HttpClient())
         {
@@ -746,7 +751,10 @@ public partial class MainViewModel : ObservableObject
                         });
 
                         await chunkedRequest.DownloadAsync(tempPath, progressReporter);
-                        await Task.Run(() => ExtractAndDeleteFile(tempPath, Path.Combine(GameLocation.InstallationPath, "Modules/cRPG/SceneObj/")));
+                        if (!await Task.Run(() => ExtractAndDeleteFile(tempPath, Path.Combine(GameLocation.InstallationPath, "Modules/cRPG/SceneObj/"))))
+                        {
+                            updateSuccessful = false;
+                        }
                     }
                     catch (Exception ex)
                     {
@@ -796,8 +804,8 @@ public partial class MainViewModel : ObservableObject
 
         Progress = 100;
 
-        await Task.WhenAll(allTasks);
-        if (updateSuccessful)
+        bool[] extractionResults = await Task.WhenAll(allTasks);
+        if (updateSuccessful && extractionResults.All(extracted => extracted))
         {
             doc.Save(Path.Combine(ProgramDataPath, HashFileName));
             WriteToConsole("Update Finished");
