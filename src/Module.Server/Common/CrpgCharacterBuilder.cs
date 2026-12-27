@@ -71,7 +71,22 @@ internal static class CrpgCharacterBuilder
             AddBotEquipment(equipment, index, equippedItem.UserItem.ItemId);
         }
 
+        MoveExtraWeaponToFreeSlot(equipment);
         return equipment;
+    }
+
+    /// <summary>Bots of a player using one of these bows would spawn without it.</summary>
+    public static void LogBowsWithoutBotVersion()
+    {
+        foreach (ItemObject item in MBObjectManager.Instance.GetObjectTypeList<ItemObject>())
+        {
+            if (item.ItemType == ItemObject.ItemTypeEnum.Bow
+                && item.StringId.StartsWith("crpg_")
+                && MBObjectManager.Instance.GetObject<ItemObject>(GetBotBowId(item.StringId)) == null)
+            {
+                Debug.Print($"Bow '{item.StringId}' has no bot version in crpg_captain_weapons.xml", color: Debug.DebugColor.Red);
+            }
+        }
     }
 
     public static void AssignArmorsToTroopOrigin(CrpgBattleAgentOrigin origin, List<CrpgEquippedItem> items)
@@ -109,6 +124,9 @@ internal static class CrpgCharacterBuilder
         }
     }
 
+    /// <summary>Bots can't reload bows manually, so each bow has a version for them that always reloads automatically.</summary>
+    private static string GetBotBowId(string bowId) => bowId.Replace("crpg_", "captain_");
+
     private static void AddEquipment(Equipment equipments, EquipmentIndex idx, string itemId)
     {
         var itemObject = MBObjectManager.Instance.GetObject<ItemObject>(itemId);
@@ -128,6 +146,26 @@ internal static class CrpgCharacterBuilder
         equipments.AddEquipmentToSlotWithoutAgent(idx, equipmentElement);
     }
 
+    /// <summary>Bots never use the weapon of the extra slot (e.g. pikes).</summary>
+    private static void MoveExtraWeaponToFreeSlot(Equipment equipment)
+    {
+        EquipmentElement extraWeapon = equipment[EquipmentIndex.ExtraWeaponSlot];
+        if (extraWeapon.Item == null || extraWeapon.Item.ItemType == ItemObject.ItemTypeEnum.Banner)
+        {
+            return;
+        }
+
+        for (EquipmentIndex i = EquipmentIndex.Weapon0; i <= EquipmentIndex.Weapon3; i += 1)
+        {
+            if (equipment[i].IsEmpty)
+            {
+                equipment.AddEquipmentToSlotWithoutAgent(i, extraWeapon);
+                equipment.AddEquipmentToSlotWithoutAgent(EquipmentIndex.ExtraWeaponSlot, EquipmentElement.Invalid);
+                return;
+            }
+        }
+    }
+
     private static void AddBotEquipment(Equipment equipments, EquipmentIndex idx, string itemId)
     {
         var itemObject = MBObjectManager.Instance.GetObject<ItemObject>(itemId);
@@ -145,7 +183,7 @@ internal static class CrpgCharacterBuilder
 
         if (itemObject.ItemType == ItemObject.ItemTypeEnum.Bow)
         {
-            itemObject = MBObjectManager.Instance.GetObject<ItemObject>(itemId.Replace("crpg", "dtv"));
+            itemObject = MBObjectManager.Instance.GetObject<ItemObject>(GetBotBowId(itemId));
             if (itemObject == null)
             {
                 Debug.Print($"Cannot find appropriate bot item for '{itemId}'");

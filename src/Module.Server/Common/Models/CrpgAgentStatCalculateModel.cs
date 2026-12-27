@@ -40,6 +40,9 @@ internal class CrpgAgentStatCalculateModel : AgentStatCalculateModel
         WeaponClass.Javelin
     ];
 
+    /// <summary>Without it, bots always prefer their sidearm to their pike.</summary>
+    private const float PikeAiFavorMultiplier = 5f;
+
     private readonly CrpgConstants _constants;
 
     public CrpgAgentStatCalculateModel(CrpgConstants constants)
@@ -314,7 +317,7 @@ internal class CrpgAgentStatCalculateModel : AgentStatCalculateModel
         // performed in InitializeHumanAgentStats but the MissionPeer is null there.
         if (GameNetwork.IsClientOrReplay) // Server-side the hacky AgentOrigin is directly passed to the AgentBuildData.
         {
-            var crpgUser = agent.MissionPeer?.GetComponent<CrpgPeer>()?.User;
+            var crpgUser = (agent.MissionPeer ?? agent.OwningAgentMissionPeer)?.GetComponent<CrpgPeer>()?.User;
             if (crpgUser != null && agent.Origin is not CrpgBattleAgentOrigin)
             {
                 var characteristics = crpgUser.Character.Characteristics;
@@ -665,7 +668,20 @@ internal class CrpgAgentStatCalculateModel : AgentStatCalculateModel
         props.SetStat(DrivenProperty.UseRealisticBlocking, agent.Controller != AgentControllerType.Player ? 1f : 0f);
         props.AiWeaponFavorMultiplierMelee = 1f;
         props.AiWeaponFavorMultiplierRanged = 1f;
-        props.AiWeaponFavorMultiplierPolearm = 1f;
+        props.AiWeaponFavorMultiplierPolearm = HasPike(agent.Equipment) ? PikeAiFavorMultiplier : 1f;
+    }
+
+    private bool HasPike(MissionEquipment equipment)
+    {
+        for (EquipmentIndex i = EquipmentIndex.Weapon0; i <= EquipmentIndex.Weapon3; i += 1)
+        {
+            if (!equipment[i].IsEmpty && !Equipment.IsItemFitsToSlot(i, equipment[i].Item))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private float ImpactOfStrAndWeaponLengthOnCombatMaxSpeedMultiplier(int weaponLength, int strengthSkill)

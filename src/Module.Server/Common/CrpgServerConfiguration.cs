@@ -144,23 +144,10 @@ internal static class CrpgServerConfiguration
     }
 
     [UsedImplicitly]
-    [ConsoleCommandMethod("crpg_base_naked_equipment_value", "Sets the equipment value of a naked character. used to combat dagger builds in captain.")]
-    private static void SetBaseNakedEquipmentValue(string? baseNakedEquipmentValueStr)
-    {
-        if (baseNakedEquipmentValueStr == null || !int.TryParse(baseNakedEquipmentValueStr, out int baseNakedEquipmentValue))
-        {
-            Debug.Print($"Invalid Controlled Bots Count: {baseNakedEquipmentValueStr}");
-            return;
-        }
-
-        ControlledBotsCount = baseNakedEquipmentValue;
-        Debug.Print($"Sets baseNakedEquipmentValue to {baseNakedEquipmentValue}");
-    }
-
-    [ConsoleCommandMethod("crpg_controlled_bots_count", "Sets ControlledBotsCount in captain  and battle.")]
+    [ConsoleCommandMethod("crpg_controlled_bots_count", "Sets the total number of bots shared between all captains in captain mode.")]
     private static void SetControlledBotsCount(string? botsCountStr)
     {
-        if (botsCountStr == null || !int.TryParse(botsCountStr, out int botsCount))
+        if (botsCountStr == null || !int.TryParse(botsCountStr, out int botsCount) || botsCount < 0)
         {
             Debug.Print($"Invalid Controlled Bots Count: {botsCountStr}");
             return;

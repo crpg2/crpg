@@ -37,6 +37,7 @@ internal class CrpgRewardServer : MissionLogic
     private readonly bool _isRatingEnabled;
     private readonly bool _isLowPopulationUpkeepEnabled;
     private readonly CrpgGameMode _gameMode;
+    private readonly float _goldMultiplier;
 
     private bool _lastRewardDuringHappyHours;
 
@@ -47,7 +48,8 @@ internal class CrpgRewardServer : MissionLogic
         bool enableTeamHitCompensations,
         bool enableRating,
         CrpgGameMode gameMode,
-        bool enableLowPopulationUpkeep = false)
+        bool enableLowPopulationUpkeep = false,
+        float goldMultiplier = 1f)
     {
         _crpgClient = crpgClient;
         _constants = constants;
@@ -62,6 +64,7 @@ internal class CrpgRewardServer : MissionLogic
         _isRatingEnabled = enableRating;
         _isLowPopulationUpkeepEnabled = enableLowPopulationUpkeep;
         _gameMode = gameMode;
+        _goldMultiplier = goldMultiplier;
     }
 
     public override MissionBehaviorType BehaviorType => MissionBehaviorType.Other;
@@ -531,7 +534,7 @@ internal class CrpgRewardServer : MissionLogic
         {
             Experience = (int)(serverXpMultiplier * durationRewarded * (_constants.BaseExperienceGainPerSecond
                 + crpgPeer.RewardMultiplier * _constants.MultipliedExperienceGainPerSecond)),
-            Gold = (int)(durationRewarded * (_constants.BaseGoldGainPerSecond
+            Gold = (int)(_goldMultiplier * durationRewarded * (_constants.BaseGoldGainPerSecond
                 + crpgPeer.RewardMultiplier * _constants.MultipliedGoldGainPerSecond)
                 + compensationAmount),
         };

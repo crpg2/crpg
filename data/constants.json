@@ -80,6 +80,27 @@
   "campaignMercenaryMaxWage": 100000,
   "campaignMercenaryNoteMaxLength": 64,
   "campaignBattleSideBriefingNoteMaxLength": 500,
+  "captainBotsMultiplierWithoutCaptain": 1.15, /* Bots without a captain only charge, so their team gets more of them. */
+  "captainGoldMultiplier": 0.5, /* There is no upkeep in captain mode. */
+  "captainBotStrengthPerArmor": 0.0015, /* Strengths are e^(sum). Per point of armor, all body parts together. */
+  "captainMainWeaponMinWorth": 0.85, /* A weapon counts as the main one of a captain's bots only if they get this share of its strength out of it. Otherwise it's a backup. */
+  "captainWeaponWorthWithoutDamageSkill": 0.82, /* That share is this without the skill that adds to the damage of the weapon (Power Strike, Power Draw or Power Throw), */
+  "captainWeaponFullDamageSkill": 7, /* 1 from this level of the skill, */
+  "captainWeaponWorthWithoutProficiency": 0.87, /* multiplied by this without proficiency, */
+  "captainWeaponFullProficiency": 100, /* and by 1 from this proficiency. */
+  "captainBotStrengthAverage": 1.42, /* Average strength of the class bots, which fight for a team without captains. Only used to display a multiplier. */
+  "captainBotStrengthByFightingStyle": { /* Kinds of troops a bot can be: it's the strongest one its weapons allow. Base, then what is added by a main weapon of tier 5 and 10, and by a backup weapon of tier 5 and 10. */
+    "OneHanded": [ -0.42, 0.55, 0.60, 0.00, 0.00 ],
+    "Shield": [ -0.44, 0.57, 0.65, 0.00, 0.00 ],
+    "TwoHanded": [ 0.00, 0.21, 0.26, 0.00, 0.00 ],
+    "Polearm": [ 0.17, 0.04, 0.09, 0.00, 0.00 ],
+    "Spear": [ -0.67, 0.71, 0.71, 0.00, 0.00 ],
+    "SpearShield": [ -0.20, 0.00, 0.04, 0.00, 0.00 ],
+    "Pike": [ -0.44, 0.01, 0.02, 0.49, 0.54 ],
+    "Bow": [ -0.48, 0.15, 0.15, 0.21, 0.37 ],
+    "Crossbow": [ -0.28, 0.03, 0.17, 0.12, 0.15 ],
+    "Throwing": [ 0.00, 0.01, 0.09, 0.00, 0.00 ]
+  },
   "marketplaceListingDurationDays": 7,
   "marketplaceActiveListingLimit": 10,
   "marketplaceListingFeePerDay": 50,
