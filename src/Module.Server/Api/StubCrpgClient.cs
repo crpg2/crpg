@@ -152,7 +152,7 @@ internal class StubCrpgClient : ICrpgClient
     {
         return MBObjectManager.Instance
             .GetObjectTypeList<ItemObject>()
-            .GetRandomElementWithPredicate(i => i.StringId.StartsWith("mp_", StringComparison.Ordinal) && i.Type == itemType)
+            .GetRandomElementWithPredicate(i => i.StringId.StartsWith("crpg_", StringComparison.Ordinal) && i.StringId.EndsWith("_h0", StringComparison.Ordinal) && !i.StringId.Contains("disabled") && i.Type == itemType)
             .StringId;
     }
 }
