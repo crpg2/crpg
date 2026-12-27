@@ -131,4 +131,51 @@ public class FileItemsSourceTest
             // dtvCharactersDoc.Save(dtvCharactersFilePath);
         });
     }
+
+    /// <summary>Bots can't reload bows manually, so each bow needs a version for them in crpg_captain_weapons.xml.</summary>
+    [Test]
+    public async Task CheckBowsHaveABotVersion()
+    {
+        static string GetFilePath([CallerFilePath] string path = "")
+        {
+            return path;
+        }
+
+        string moduleDataPath = Path.Combine(GetFilePath(), "../../../../../src/Module.Server/ModuleData");
+        var itemElements = XDocument.Load(Path.Combine(moduleDataPath, "items/weapons.xml"))
+            .Descendants("Item")
+            .ToDictionary(el => el.Attribute("id")!.Value);
+        var botItemElements = XDocument.Load(Path.Combine(moduleDataPath, "crpg_captain_weapons.xml"))
+            .Descendants("Item")
+            .ToDictionary(el => el.Attribute("id")!.Value);
+        var bows = (await new FileItemsSource().LoadItems()).Where(i => i.Type == ItemType.Bow);
+
+        Assert.Multiple(() =>
+        {
+            foreach (var bow in bows)
+            {
+                string botBowId = bow.Id.Replace("crpg_", "captain_");
+                if (!botItemElements.TryGetValue(botBowId, out XElement? botBowElement))
+                {
+                    Assert.Fail($"Bow {bow.Id} has no bot version: the bots of a player using it would spawn without a bow. Run tools/generate_captain_bows.py");
+                    continue;
+                }
+
+                if (!itemElements.TryGetValue(bow.Id, out XElement? bowElement))
+                {
+                    Assert.Fail($"Bow {bow.Id} was not found in weapons.xml");
+                    continue;
+                }
+
+                XElement expectedElement = new(bowElement);
+                expectedElement.SetAttributeValue("id", botBowId);
+                expectedElement
+                    .Descendants("Weapon")
+                    .Where(el => el.Element("WeaponFlags")?.Attribute("AutoReload")?.Value != "true")
+                    .Remove();
+                Assert.That(XNode.DeepEquals(botBowElement, expectedElement), Is.True,
+                    $"{botBowId} is not the same bow as {bow.Id}. Run tools/generate_captain_bows.py");
+            }
+        });
+    }
 }
