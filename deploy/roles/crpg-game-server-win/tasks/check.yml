@@ -1,0 +1,9 @@
+---
+
+- import_role:
+    name: crpg-module-check
+  vars:
+    crpg_check_game_path: "{{ crpg_game_server_local_path }}"
+    crpg_check_bin: Win64_Shipping_Server
+    crpg_check_files: [DsAssetPackages]
+    crpg_check_map_lists: "{{ crpg_game_server_local_path }}/Modules/cRPG"

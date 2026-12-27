@@ -1,0 +1,98 @@
+---
+# Checks a local build of the mod. Parameters:
+# - crpg_check_game_path: installation path of the game
+# - crpg_check_bin: folder of the binaries in bin
+# - crpg_check_files: other files and folders the module needs
+# - crpg_check_map_lists: folder of the *_maps.txt files
+
+- name: assert Bannerlord installation path is defined
+  assert:
+    that: crpg_check_game_path | length > 0
+    fail_msg: "MB_CLIENT_PATH or MB_SERVER_PATH is not set"
+  delegate_to: localhost
+  become: false
+
+- name: check module files
+  stat:
+    path: "{{ crpg_check_game_path }}/Modules/cRPG/{{ item }}"
+  loop: "{{ ['SceneObj', 'ModuleData', 'SubModule.xml', 'bin/' + crpg_check_bin + '/Crpg.Module.dll'] + crpg_check_files }}"
+  register: file_stats
+  delegate_to: localhost
+  become: false
+
+- name: assert module files are present
+  assert:
+    that: item.stat.exists
+    fail_msg: "{{ item.item }} was not found in {{ crpg_check_game_path }}/Modules/cRPG"
+  loop: "{{ file_stats.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+  delegate_to: localhost
+  become: false
+
+- name: read the build configuration, version and commit of the module
+  shell: |
+    grep -qaP '\x01\x00\x07Release\x00\x00' "bin/$BIN/Crpg.Module.dll" && echo Release || echo Debug
+    grep -aoP '\d+\.\d+\.\d+\.\d+\+[0-9a-f]{8,40}(-dirty)?' "bin/$BIN/Crpg.Module.dll" | head -1
+    grep -oP 'Version value="v\K[^"]+' SubModule.xml
+  args:
+    chdir: "{{ crpg_check_game_path }}/Modules/cRPG"
+  environment:
+    LC_ALL: C
+    BIN: "{{ crpg_check_bin }}"
+  register: crpg_build_result
+  changed_when: false
+  delegate_to: localhost
+  become: false
+
+- name: assert that the module is built in Release
+  assert:
+    that: crpg_build_result.stdout_lines[0] == 'Release'
+    fail_msg: "bin/{{ crpg_check_bin }}/Crpg.Module.dll is not a Release build"
+  delegate_to: localhost
+  become: false
+
+- name: get the commit to deploy
+  command: "git -C {{ playbook_dir | quote }} rev-parse HEAD"
+  register: crpg_commit_result
+  changed_when: false
+  delegate_to: localhost
+  become: false
+
+# All the worktrees build in the same game folders.
+- name: assert that the module is built from the commit to deploy
+  assert:
+    that:
+      - crpg_build_result.stdout_lines | length == 3
+      - crpg_build_result.stdout_lines[1].split('+')[0] == crpg_build_result.stdout_lines[2]
+      - crpg_commit_result.stdout.startswith(crpg_build_result.stdout_lines[1].split('+')[1])
+    fail_msg: >-
+      bin/{{ crpg_check_bin }}/Crpg.Module.dll is {{ crpg_build_result.stdout_lines[1] | default('unknown') }},
+      SubModule.xml is {{ crpg_build_result.stdout_lines[2] | default('unknown') }}
+      and the commit to deploy is {{ crpg_commit_result.stdout[:8] }}. Rebuild the mod without uncommitted changes.
+  delegate_to: localhost
+  become: false
+
+# ls because the Windows drives are case-insensitive in WSL, but not the Linux servers.
+- name: find the maps of the rotations that are missing
+  shell: |
+    maps=$(grep -ohE 'crpg_[A-Za-z0-9_]+' "$MAP_LISTS"/*_maps.txt | sort -u)
+    [ -n "$maps" ] || { echo "no map found in $MAP_LISTS" >&2; exit 1; }
+    ls SceneObj | sort | comm -23 <(echo "$maps") -
+  args:
+    chdir: "{{ crpg_check_game_path }}/Modules/cRPG"
+    executable: /bin/bash
+  environment:
+    LC_ALL: C
+    MAP_LISTS: "{{ crpg_check_map_lists }}"
+  register: crpg_missing_maps_result
+  changed_when: false
+  delegate_to: localhost
+  become: false
+
+- name: assert that no map of the rotations is missing
+  assert:
+    that: crpg_missing_maps_result.stdout_lines | length == 0
+    fail_msg: "Missing from SceneObj: {{ crpg_missing_maps_result.stdout_lines | join(', ') }}"
+  delegate_to: localhost
+  become: false

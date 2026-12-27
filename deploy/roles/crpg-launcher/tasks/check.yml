@@ -1,0 +1,19 @@
+---
+
+- name: check launcher files
+  stat:
+    path: "{{ playbook_dir | dirname }}/src/Launcher/{{ item }}"
+  loop:
+    - "bin/Release/net10.0-windows/win-x64/publish/Launcher.exe"
+    - "LauncherVersion.txt"
+  register: file_stats
+  delegate_to: localhost
+  become: false
+
+- name: assert launcher files are present
+  assert:
+    that: item.stat.exists
+    fail_msg: "{{ item.item }} was not found"
+  loop: "{{ file_stats.results }}"
+  delegate_to: localhost
+  become: false

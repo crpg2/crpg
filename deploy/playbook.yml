@@ -1,24 +1,77 @@
+# Fails before any server is touched when a file to deploy is missing or wrong.
+- hosts: all
+  gather_facts: false
+  any_errors_fatal: true
+  tasks:
+    - import_role:
+        name: crpg-web-ui
+        tasks_from: check
+      when: "'centralservers' in group_names"
+      tags: crpg-web-ui
+    - import_role:
+        name: crpg-launcher
+        tasks_from: check
+      when: "'centralservers' in group_names and crpg_publish_mod | bool"
+      tags: crpg-launcher
+    - import_role:
+        name: crpg-game-client
+        tasks_from: check
+      when: "'centralservers' in group_names and crpg_publish_mod | bool"
+      tags: crpg-game-client
+    - import_role:
+        name: crpg-game-server-win
+        tasks_from: check
+      when: "'centralservers' in group_names and crpg_publish_mod | bool"
+      tags: crpg-game-server-win
+    - import_role:
+        name: crpg-game-server-linux
+        tasks_from: check
+      when: "'gameservers' in group_names"
+      tags: crpg-game-server-linux
+
 - hosts: centralservers
   become: yes
   roles:
-    - nginx
-    - postgresql
+    - role: nginx
+      tags: nginx
+    - role: postgresql
+      tags: postgresql
     - role: datadog
       when: datadog_api_key is defined
+      tags: datadog
     - role: geoip
       when: maxmind_license_key is defined
-    - dotnet
-    - crpg-web-ui
+      tags: geoip
+    - role: dotnet
+      tags: dotnet
+    - role: crpg-web-ui
+      tags: crpg-web-ui
     - role: crpg-launcher
-      when: crpg_publish_mod
+      when: crpg_publish_mod | bool
+      tags: crpg-launcher
     - role: crpg-game-client
-      when: crpg_publish_mod
+      when: crpg_publish_mod | bool
+      tags: crpg-game-client
     - role: crpg-game-server-win
-      when: crpg_publish_mod
-    - crpg-web-api
+      when: crpg_publish_mod | bool
+      tags: crpg-game-server-win
+    - role: crpg-web-api
+      tags: crpg-web-api
 
 - hosts: gameservers
   become: yes
   roles:
-    - datadog
-    - crpg-game-server-linux
+    - role: datadog
+      tags: datadog
+    - role: crpg-game-server-linux
+      tags: crpg-game-server-linux
+
+# Last, so that a failed upload doesn't leave the rest half deployed.
+- hosts: centralservers
+  gather_facts: false
+  tasks:
+    - import_role:
+        name: crpg-game-client
+        tasks_from: workshop
+      when: crpg_publish_mod | bool and crpg_workshop_item_id is defined
+      tags: [crpg-game-client, crpg-workshop]

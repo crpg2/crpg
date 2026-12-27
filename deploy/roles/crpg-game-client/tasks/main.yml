@@ -1,13 +1,5 @@
 ---
 
-- name: get Bannerlord installation path
-  set_fact:
-    crpg_game_client_local_path: "{{ lookup('env', 'MB_CLIENT_PATH') }}"
-
-- name: assert Bannerlord installation path is defined
-  assert:
-    that: crpg_game_client_local_path | length > 0
-
 - name: Manually remove specified files and directories with shell command
   shell:
     cmd: "rm -rf {{ item }}"
@@ -21,36 +13,7 @@
   delegate_to: localhost
   become: false
 
-- name: check game client files
-  stat:
-    path: "{{ crpg_game_client_local_path }}/Modules/cRPG/{{ item }}"
-  loop:
-    - "AssetPackages/pack0.tpac" # The only tpac that meow does not provide
-    - "SceneObj"
-    - "bin/Win64_Shipping_Client/Crpg.Module.dll"
-  register: file_stats
-  delegate_to: localhost
-  become: false
-
-- name: assert game client files are present
-  assert:
-    that: item.stat.exists
-    fail_msg: "{{ item.item }} was not found"
-  loop: "{{ file_stats.results }}"
-  delegate_to: localhost
-  become: false
-
-- name: remove the files of the exporter, players don't need them
-  file:
-    path: "{{ crpg_game_client_local_path }}/Modules/cRPG/{{ item }}"
-    state: absent
-  loop:
-    - "bin/Win64_Shipping_Client/Magick.NET-Q8-x64.dll"
-    - "bin/Win64_Shipping_Client/Magick.NET.Core.dll"
-    - "bin/Win64_Shipping_Client/Magick.Native-Q8-x64.dll"
-    - "ModuleData/item-thumbnails"
-  delegate_to: localhost
-  become: false
+- import_tasks: prepare.yml
 
 - name: Hashing Module
   shell: "dotnet run {{ playbook_dir }}/../script/hash.cs -- --hash '{{ crpg_game_client_local_path }}/Modules/cRPG' --output '/tmp/hash.xml'"
@@ -195,13 +158,6 @@
     owner: nginx
     group: nginx
 
-- name: Copy hash to destination
-  copy:
-    src: /tmp/hash.xml
-    dest: "{{ crpg_ui_path }}"
-    owner: nginx
-    group: nginx
-
 - name: Copy changed SceneObj maps to destination
   copy:
     src: "/tmp/SceneObj/{{ item }}.tar.gz"
@@ -218,53 +174,13 @@
     group: nginx
   loop: "{{ crpg_changed_assets }}"
 
-- name: Read mod version from SubModule.xml
-  shell: "grep -oP 'Version value=\"v\\K[^\"]+' '{{ crpg_game_client_local_path }}/Modules/cRPG/SubModule.xml'"
-  delegate_to: localhost
-  become: false
-  register: mod_version_result
-
-- name: Set version facts
-  set_fact:
-    crpg_version: "{{ mod_version_result.stdout }}"
-    crpg_bannerlord_version: "{{ mod_version_result.stdout | regex_replace('\\.[^.]+$', '') }}"
-
-- name: Convert WSL path to Windows path
-  shell: "wslpath -w '{{ crpg_game_client_local_path }}'"
-  register: windows_path_result
-  delegate_to: localhost
-  become: false
-
-- name: Set Windows path facts
-  set_fact:
-    crpg_game_client_windows_path: "{{ windows_path_result.stdout }}"
-
-- name: Generate WorkshopUpdate.xml
+# The launcher downloads what hash.xml lists, so everything else has to be uploaded before.
+- name: Copy hash to destination
   copy:
-    content: |
-      <Tasks>
-          <GetItem>
-              <ItemId Value="{{ crpg_workshop_item_id }}"/>
-          </GetItem>
-          <UpdateItem>
-              <ModuleFolder Value="{{ crpg_game_client_windows_path | regex_replace('&', '&amp;') }}\Modules\cRPG" />
-              <ChangeNotes Value="{{ crpg_version }}" />
-              <Tags>
-                  <Tag Value="Multiplayer" />
-                  <Tag Value="v{{ crpg_bannerlord_version }}" />
-              </Tags>
-          </UpdateItem>
-      </Tasks>
-    dest: "{{ crpg_game_client_local_path }}/WorkshopUpdate.xml"
-  delegate_to: localhost
-  become: false
-  when: crpg_workshop_item_id is defined
-
-- name: Upload mod to Steam Workshop
-  shell: 'script -qc "\"{{ crpg_game_client_local_path }}/bin/Win64_Shipping_Client/TaleWorlds.MountAndBlade.SteamWorkshop.exe\" \"{{ crpg_game_client_windows_path }}\\WorkshopUpdate.xml\"" /dev/null'
-  delegate_to: localhost
-  become: false
-  when: crpg_workshop_item_id is defined
+    src: /tmp/hash.xml
+    dest: "{{ crpg_ui_path }}"
+    owner: nginx
+    group: nginx
 
 - name: Remove specified files and directories
   file:
@@ -276,13 +192,6 @@
     - /tmp/AssetPackages
     - /tmp/SceneObj
     - /tmp/hash.xml
-
-- name: Remove local WorkshopUpdate.xml
-  file:
-    path: "{{ crpg_game_client_local_path }}/WorkshopUpdate.xml"
-    state: absent
-  delegate_to: localhost
-  become: false
 
 - name: Remove local hash_old.xml
   file:

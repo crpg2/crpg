@@ -18,6 +18,15 @@ This deploys the checked out code to production (c-rpg.eu). To deploy it to beta
 
 `ANSIBLE_CONFIG=./ansible.cfg ANSIBLE_VAULT_PASSWORD_FILE=secret-beta ansible-playbook -i inventories/beta playbook.yml`
 
+This leaves the mod out. Add `-e crpg_publish_mod=true` to also publish it for the Beta checkbox of the launcher. It never
+goes to the Steam Workshop.
+
+To deploy only a part, add the roles to run, e.g. `--tags crpg-web-ui,crpg-web-api`, or the ones to skip, e.g.
+`--skip-tags crpg-launcher`. The Steam Workshop upload runs last. To retry it alone, use `--tags crpg-workshop`.
+
+Publishing the mod needs `MB_CLIENT_PATH` and `MB_SERVER_PATH`, as WSL paths (`/mnt/c/...`), and a clone rather than a
+git worktree, that git can't read from WSL.
+
 The settings of each environment are in `inventories`, what they have in common is in `group_vars`. Each one has its own
 vault password: `secret` for production and `secret-beta` for beta.
 

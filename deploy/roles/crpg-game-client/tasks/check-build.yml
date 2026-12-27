@@ -1,0 +1,9 @@
+---
+
+- import_role:
+    name: crpg-module-check
+  vars:
+    crpg_check_game_path: "{{ crpg_game_client_local_path }}"
+    crpg_check_bin: Win64_Shipping_Client
+    crpg_check_files: [AssetPackages/pack0.tpac, GUI, ModuleSounds, Sounds]
+    crpg_check_map_lists: "{{ playbook_dir | dirname }}/src/Module.Server/MapRotation"

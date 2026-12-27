@@ -1,32 +1,5 @@
 ---
 
-- name: get Bannerlord installation path
-  set_fact:
-    crpg_game_server_local_path: "{{ lookup('env', 'MB_SERVER_PATH') }}"
-
-- name: assert Bannerlord installation path is defined
-  assert:
-    that: crpg_game_server_local_path | length > 0
-
-- name: check game server files
-  stat:
-    path: "{{ crpg_game_server_local_path  }}/Modules/cRPG/{{ item }}"
-  loop:
-    - "DsAssetPackages"
-    - "SceneObj"
-    - "bin/Win64_Shipping_Server/Crpg.Module.dll"
-  register: file_stats
-  delegate_to: localhost
-  become: false
-
-- name: assert game server files are present
-  assert:
-    that: item.stat.exists
-    fail_msg: "{{ item.item }} was not found"
-  loop: "{{ file_stats.results }}"
-  delegate_to: localhost
-  become: false
-
 - name: compress locally game server
   archive:
     path: "{{ crpg_game_server_local_path }}/Modules/cRPG/*"
