@@ -642,6 +642,12 @@ character:
       desc: '
         <p>在战斗中不影响移动速度的最大武器长度。</p>
         <p>受<strong>力量（STR）</strong>属性点数的影响</p>'
+    captainBots:
+      title: 队长模式机器人
+      desc: '
+        <p>与没有玩家的队伍的机器人相比，你在队长模式中率领的机器人数量。</p>
+        <p>机器人拥有你的装备和技能。它们按你所携带的武器中你受过训练的最强兵种计算。它们越弱，数量就越多。</p>
+        <p>坐骑不计算在内。具体数量还取决于其他队长。</p>'
     movementSpeedPenaltyWhenAttacking:
       title: 移动速度惩罚
       desc: '
