@@ -84,6 +84,9 @@
       <XmlName id="Items" path="dtv/dtv_weapons"/>
     </XmlNode>
     <XmlNode>
+      <XmlName id="Items" path="crpg_captain_weapons"/>
+    </XmlNode>
+    <XmlNode>
       <XmlName id="Monsters" path="monsters"/>
     </XmlNode>
   </Xmls>
