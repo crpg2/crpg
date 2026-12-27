@@ -14,6 +14,20 @@ internal class CrpgCaptainSpawningBehavior : CrpgBattleSpawningBehavior
 {
     private const string BotClassDivisionId = "crpg_captain_bot_division_1";
 
+#if DEBUG
+    private const int BotsPerSkippedFormation = 3;
+
+    /// <summary>
+    /// When the server is launched with <c>/crpg_captain_first_formation 11</c>, the formations below this index are not
+    /// given to captains and get a few bots instead. A single player then sees what the ninth captain of a team sees: a
+    /// formation added to the 8 native ones, next to the formations of other captains.
+    /// </summary>
+    private static readonly int FirstFormationIndex = int.Parse(
+        Environment.GetCommandLineArgs().SkipWhile(a => a != "/crpg_captain_first_formation").Skip(1).FirstOrDefault() ?? "0");
+#else
+    private const int FirstFormationIndex = 0;
+#endif
+
     /// <summary>
     /// Armies decided at the start of the round. The character is kept with the bots count because that count was
     /// computed from its equipment.
@@ -49,6 +63,21 @@ internal class CrpgCaptainSpawningBehavior : CrpgBattleSpawningBehavior
 
             formation.SetMovementOrder(MovementOrder.MovementOrderCharge);
         }
+
+#if DEBUG
+        foreach (Team team in _armies.Keys.Select(p => p.Team).Distinct())
+        {
+            foreach (Formation formation in team.FormationsIncludingEmpty.Where(f => f.Index < FirstFormationIndex))
+            {
+                for (int i = 0; i < BotsPerSkippedFormation; i += 1)
+                {
+                    SpawnTroop(CreateClassTroop(GetRandomBotClassDivisionId()), team, formation: formation);
+                }
+
+                formation.SetMovementOrder(MovementOrder.MovementOrderStop);
+            }
+        }
+#endif
     }
 
     protected override Formation? GetPlayerFormation(MissionPeer missionPeer)
@@ -59,7 +88,7 @@ internal class CrpgCaptainSpawningBehavior : CrpgBattleSpawningBehavior
         }
 
         Formation? formation = missionPeer.Team.FormationsIncludingEmpty
-            .FirstOrDefault(f => f.PlayerOwner == null && f.CountOfUnits == 0);
+            .FirstOrDefault(f => f.PlayerOwner == null && f.CountOfUnits == 0 && f.Index >= FirstFormationIndex);
         if (formation == null)
         {
             Debug.Print($"No formation left for captain {missionPeer.Name}");
