@@ -13,6 +13,9 @@ crpg_ui_path: "/var/www/{{ crpg_domain_name }}"
 crpg_db_service_name: crpg-db
 crpg_db: crpg
 crpg_db_user: crpg
+crpg_db_backup_path: /var/backups/crpg
+crpg_db_backup_count: 3
+crpg_db_backup_min_age_days: 7
 
 datadog_db_user: dd-agent # Same username as Datadog agent so ident authentication can be used
 
