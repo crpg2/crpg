@@ -1,0 +1,664 @@
+using System.Globalization;
+using Crpg.Module.Api.Models.Items;
+using Crpg.Module.Common;
+using Crpg.Module.Common.TeamSelect;
+using Crpg.Module.Helpers;
+using Crpg.Module.Modes.Captain;
+using Crpg.Module.Modes.Warmup;
+using Newtonsoft.Json.Linq;
+using TaleWorlds.Core;
+using TaleWorlds.Engine;
+using TaleWorlds.Library;
+using TaleWorlds.MountAndBlade;
+using TaleWorlds.MountAndBlade.DedicatedCustomServer;
+using TaleWorlds.MountAndBlade.Diamond;
+using TaleWorlds.MountAndBlade.ListedServer;
+using TaleWorlds.PlayerServices;
+using Debug = TaleWorlds.Library.Debug;
+
+namespace Crpg.Module.SelfTest;
+
+/// <summary>
+/// Plays captain mode with fake players when the server is launched with <c>/crpg_captain_test section port results.txt</c>,
+/// writes what works to that file, then quits. Sections: orders, weapons, load, cavalry, solo. Doesn't need a token,
+/// the cRPG API or any client.
+/// </summary>
+internal static class CaptainSelfTest
+{
+    private const string LaunchArgument = "/crpg_captain_test";
+    private const int WeaponTestBots = 480;
+    private const int LoadTestBots = 800;
+
+    private static readonly (string name, string[] weapons)[] Loadouts =
+    {
+        ("one handed sword", new[] { "crpg_decorated_broadsword_v1_h0" }),
+        ("long bow", new[] { "crpg_noble_long_bow_v2_h0", "crpg_arrows_v3_h0" }),
+        ("sword and shield", new[] { "crpg_decorated_broadsword_v1_h0", "crpg_adarga_v4_h0" }),
+        ("short bow", new[] { "crpg_noble_short_bow_v2_h0", "crpg_arrows_v3_h0" }),
+        ("dagger", new[] { "crpg_pugio_v3_h0" }),
+        ("yumi", new[] { "crpg_yumi_v1_h0", "crpg_arrows_v3_h0" }),
+        ("mace", new[] { "crpg_warhammer_v3_h0" }),
+        ("light crossbow", new[] { "crpg_crossbow_k_v4_h0", "crpg_bolt_g_v4_h0" }),
+        ("one handed axe", new[] { "crpg_shepherd_axe_v4_h0" }),
+        ("heavy crossbow", new[] { "crpg_crossbow_j_v4_h0", "crpg_bolt_g_v4_h0" }),
+        ("two handed sword", new[] { "crpg_claymore_v1_h0" }),
+        ("handgonne", new[] { "crpg_handgonne_h0", "crpg_cla_musket_ammo_h0" }),
+        ("two handed axe", new[] { "crpg_greataxe_v3_h0" }),
+        ("wheellock", new[] { "crpg_wheellock_v2_h0", "crpg_cla_musket_ammo_h0" }),
+        ("two handed mace", new[] { "crpg_mallet_v2_h0" }),
+        ("throwing stone", new[] { "crpg_throwing_stone_v4_h0" }),
+        ("polearm", new[] { "crpg_french_voulge_v3_h0" }),
+        ("throwing knife", new[] { "crpg_highland_throwing_dagger_v5_h0" }),
+        ("pike", new[] { "crpg_pike_v2_h0", "crpg_decorated_broadsword_v1_h0" }),
+        ("throwing axe", new[] { "crpg_francesca_v4_h0" }),
+        ("spear", new[] { "crpg_fine_steel_leaf_spear_v2_h0" }),
+        ("javelin", new[] { "crpg_jereed_v4_h0" }),
+        ("katana", new[] { "crpg_black_katana_v4_h0" }),
+        ("half sword", new[] { "crpg_zweihander_v2_h0" }),
+    };
+
+    private static readonly string[] Arguments = ParseLaunchArguments();
+    private static readonly string Section = Arguments.FirstOrDefault()?.TrimEnd('0', '1', '2', '3', '4', '5', '6', '7', '8', '9') ?? string.Empty;
+    private static readonly string Scene = Environment.GetEnvironmentVariable("CRPG_TEST_SCENE") ?? Section switch
+    {
+        "orders" => "crpg_captain_howlingmeadow",
+        "solo" => "crpg_captain_chauxforest",
+        _ => "mp_battle_map_001",
+    };
+    private static readonly string? ResultsPath = Arguments.Length == 3 ? Arguments[2] : null;
+    private static readonly List<NetworkCommunicator> Captains = new();
+    private static readonly CombatRecorder Combat = new();
+    private static IEnumerator<bool>? _test;
+    private static bool _finished;
+    private static float _tickSum;
+    private static float _tickMax;
+    private static int _tickCount;
+    private static DateTime _lastHeartbeat;
+
+    public static void Tick(float dt)
+    {
+        if (ResultsPath == null || _finished)
+        {
+            return;
+        }
+
+        _tickSum += dt;
+        _tickMax = Math.Max(_tickMax, dt);
+        _tickCount += 1;
+
+        // Lets the script that launched the server know that it's not frozen.
+        if (File.Exists(ResultsPath) && DateTime.UtcNow - _lastHeartbeat > TimeSpan.FromSeconds(3))
+        {
+            _lastHeartbeat = DateTime.UtcNow;
+            File.SetLastWriteTimeUtc(ResultsPath, _lastHeartbeat);
+        }
+
+        FakeNetwork.Tick();
+
+        // The server shuts itself down when it can't log in to the TaleWorlds services.
+        ReflectionHelper.SetField(TaleWorlds.MountAndBlade.Module.CurrentModule, "_isShuttingDown", true);
+        try
+        {
+            _test ??= Run().GetEnumerator();
+            if (_test.MoveNext())
+            {
+                return;
+            }
+        }
+        catch (Exception e)
+        {
+            Report(false, "no exception", e.ToString());
+        }
+
+        // The engine crashes when it's asked to quit in the middle of a fight.
+        if (Mission.Current != null)
+        {
+            if (!Mission.Current.MissionEnded)
+            {
+                Mission.Current.EndMission();
+            }
+
+            _test = Enumerable.Repeat(true, 1).GetEnumerator();
+            return;
+        }
+
+        Write("DONE");
+        _finished = true;
+        Utilities.QuitGame();
+    }
+
+    private static IEnumerable<bool> Run()
+    {
+        File.WriteAllText(ResultsPath!, string.Empty);
+        FakeNetwork.Install();
+        foreach (bool wait in WaitUntil("server ready", 120, () => GameStateManager.Current?.ActiveState is InitialListedGameServerState))
+        {
+            yield return wait;
+        }
+
+        TestCommands();
+
+        var server = DedicatedCustomServerSubModule.Instance.DedicatedCustomGameServer;
+        ReflectionHelper.SetProperty(server, "Port", int.Parse(Arguments[1]));
+        var lobbyState = GameStateManager.Current.CreateState<LobbyGameStateDedicatedCustomServer>();
+        lobbyState.SetStartingParameters(server);
+        GameStateManager.Current.PushState(lobbyState);
+        yield return true;
+
+        foreach (string command in new[]
+                 {
+                     "GameType cRPGCaptain", $"Map {Scene}", "CultureTeam1 vlandia", "CultureTeam2 battania",
+                     "MaxNumberOfPlayers 120", "MinNumberOfPlayersForMatchStart 1", "WarmupTimeLimitInSeconds 3600",
+                     "RoundPreparationTimeLimit 2", "RoundTimeLimit 600", "RoundTotal 20", "MapTimeLimit 60",
+                     "AutoTeamBalanceThreshold 30", "NumberOfBotsTeam1 0", "NumberOfBotsTeam2 0", "NumberOfBotsPerFormation 0",
+                     $"crpg_controlled_bots_count {WeaponTestBots}", "crpg_apply_harmony_patches",
+                 })
+        {
+            GameNetwork.HandleConsoleCommand(command);
+        }
+
+        TaleWorlds.MountAndBlade.Module.CurrentModule.StartMultiplayerGame("cRPGCaptain", Scene);
+        foreach (bool wait in WaitUntil("mission started", 180, () => Mission.Current?.CurrentState == Mission.State.Continuing))
+        {
+            yield return wait;
+        }
+
+        Mission mission = Mission.Current;
+        mission.RemoveMissionBehavior(mission.GetMissionBehavior<KickInactiveBehavior>());
+        mission.AddMissionBehavior(Combat);
+        Report(MultiplayerOptions.OptionType.NumberOfBotsPerFormation.GetIntValue() > 0, "order menu option forced on");
+        foreach (bool wait in Wait(2))
+        {
+            yield return wait;
+        }
+
+        for (int i = 0; i < Loadouts.Length; i += 1)
+        {
+            Captains.Add(AddPlayer(i));
+        }
+
+        foreach (bool wait in WaitUntil("fake players loaded", 20, () => Captains.All(c => c.GetComponent<CrpgPeer>()?.User != null)))
+        {
+            yield return wait;
+        }
+
+        for (int i = 0; i < Captains.Count; i += 1)
+        {
+            Equip(Captains[i], Loadouts[i].weapons);
+            SetTeam(Captains[i], i % 4 < 2 ? mission.AttackerTeam : mission.DefenderTeam);
+        }
+
+        ReflectionHelper.InvokeMethod(mission.GetMissionBehavior<CrpgWarmupComponent>(), "EndWarmup", Array.Empty<object>());
+        foreach (bool wait in TestArmies(mission))
+        {
+            yield return wait;
+        }
+
+        IEnumerable<bool> section = Section switch
+        {
+            "orders" => TestOrders(mission).Concat(TestDeathAndDisconnect(mission)),
+            "weapons" => TestWeapons(mission),
+            "load" => TestLoad(mission, mounted: false),
+            "cavalry" => TestLoad(mission, mounted: true),
+            "solo" => TestTeamWithoutCaptain(mission),
+            _ => throw new ArgumentException($"Unknown section {Section}"),
+        };
+        foreach (bool wait in section)
+        {
+            yield return wait;
+        }
+    }
+
+    private static void TestCommands()
+    {
+        GameNetwork.HandleConsoleCommand("crpg_controlled_bots_count 123");
+        Report(CrpgServerConfiguration.ControlledBotsCount == 123, "command sets the bots count");
+        foreach (string invalidValue in new[] { "abc", "-5" })
+        {
+            GameNetwork.HandleConsoleCommand($"crpg_controlled_bots_count {invalidValue}");
+        }
+
+        Report(CrpgServerConfiguration.ControlledBotsCount == 123, "command rejects bad values");
+    }
+
+    private static IEnumerable<bool> TestArmies(Mission mission)
+    {
+        foreach (bool wait in WaitUntil("captains spawned", 60, () => Captains.All(c => c.ControlledAgent != null)))
+        {
+            yield return wait;
+        }
+
+        var peers = Captains.Select(c => c.GetComponent<MissionPeer>()).ToArray();
+        int bots = mission.Agents.Count(a => a.IsHuman && a.IsAIControlled);
+        Report(bots == WeaponTestBots, "all bots spawned", $"{bots}/{WeaponTestBots}");
+        Report(peers.All(p => p.ControlledFormation != null), "every captain has a formation");
+        Report(peers.GroupBy(p => p.Team).All(t => t.Select(p => p.ControlledFormation.Index).Distinct().Count() == t.Count()),
+            "no shared formation", string.Join(" ", peers.Select(p => p.ControlledFormation.Index)));
+        Report(peers.Any(p => p.ControlledFormation.Index > 10), "formations above 10 are used");
+        Report(peers.All(p => GetBots(p).Count == p.BotsUnderControlTotal && GetBots(p).All(b => b.Formation == p.ControlledFormation)),
+            "bots are in their captain's formation");
+        for (int i = 0; i < peers.Length; i += 1)
+        {
+            var captainWeapons = GetWeaponClasses(peers[i].ControlledAgent);
+            bool sameWeapons = GetBots(peers[i]).All(b => GetWeaponClasses(b).OrderBy(c => c).SequenceEqual(captainWeapons.OrderBy(c => c)));
+            Report(sameWeapons && captainWeapons.Count == Loadouts[i].weapons.Length, $"bots carry their weapons: {Loadouts[i].name}",
+                $"{GetBots(peers[i]).Count} bots with {string.Join("+", captainWeapons)}");
+        }
+    }
+
+    private static IEnumerable<bool> TestOrders(Mission mission)
+    {
+        foreach (MissionPeer peer in new[] { false, true }
+                     .Select(above => Captains.Select(c => c.GetComponent<MissionPeer>())
+                         .First(p => p.ControlledFormation.Index > 10 == above && p.ControlledAgent != null)))
+        {
+            Formation formation = peer.ControlledFormation;
+            string name = $"formation {formation.Index}";
+            var orders = peer.Team.GetOrderControllerOf(peer.ControlledAgent);
+            orders.SelectAllFormations();
+            Report(orders.SelectedFormations.Count == 1 && orders.SelectedFormations[0] == formation, $"{name} is selected by its captain only");
+
+            Vec2 start = GetAveragePosition(peer);
+            Vec2 enemies = mission.GetAverageOf(peer.Team == mission.AttackerTeam ? mission.DefenderTeam : mission.AttackerTeam);
+            Vec2 target = start + (enemies - start).Normalized() * 30f;
+            Vec3 target3 = target.ToVec3(mission.Scene.GetGroundHeightAtPosition(target.ToVec3(1000f)));
+            orders.SetOrderWithPosition(OrderType.Move, new WorldPosition(mission.Scene, UIntPtr.Zero, target3, false));
+            foreach (bool wait in Wait(25))
+            {
+                yield return wait;
+            }
+
+            Vec2 arrived = GetAveragePosition(peer);
+            Report(arrived.Distance(target) < 10f, $"{name} moves where ordered", $"{arrived.Distance(target):0.0}m from target after walking {start.Distance(arrived):0.0}m");
+
+            orders.SetOrder(OrderType.StandYourGround);
+            foreach (bool wait in Wait(3))
+            {
+                yield return wait;
+            }
+
+            Vec2 held = GetAveragePosition(peer);
+            foreach (bool wait in Wait(6))
+            {
+                yield return wait;
+            }
+
+            Report(GetAveragePosition(peer).Distance(held) < 2f, $"{name} holds", $"moved {GetAveragePosition(peer).Distance(held):0.0}m");
+
+            orders.SetOrderWithAgent(OrderType.FollowMe, peer.ControlledAgent);
+            float before = GetAveragePosition(peer).Distance(peer.ControlledAgent.Position.AsVec2);
+            foreach (bool wait in Wait(20))
+            {
+                yield return wait;
+            }
+
+            float after = GetAveragePosition(peer).Distance(peer.ControlledAgent.Position.AsVec2);
+            Report(after < 12f && after < before, $"{name} follows its captain", $"from {before:0.0}m to {after:0.0}m");
+        }
+    }
+
+    private static IEnumerable<bool> TestDeathAndDisconnect(Mission mission)
+    {
+        NetworkCommunicator dying = Captains.First(c => c.GetComponent<MissionPeer>().ControlledFormation.Index > 10);
+        MissionPeer dyingPeer = dying.GetComponent<MissionPeer>();
+        Formation formation = dyingPeer.ControlledFormation;
+        int botsBefore = GetBots(dyingPeer).Count;
+        Agent deadAgent = dying.ControlledAgent;
+        mission.KillAgentCheat(deadAgent);
+        foreach (bool wait in Wait(8))
+        {
+            yield return wait;
+        }
+
+        Agent? newAgent = dying.ControlledAgent;
+        Report(newAgent != null && newAgent != deadAgent && newAgent.IsActive() && newAgent.Formation == formation, "dead captain continues as one of their bots");
+        Report(GetBots(dyingPeer).Count == botsBefore - 1 && dyingPeer.BotsUnderControlAlive == botsBefore - 1, "bot count after taking over",
+            $"{botsBefore} -> {dyingPeer.BotsUnderControlAlive}");
+        Report(newAgent != null && formation.PlayerOwner == newAgent, "still commands the formation");
+
+        // A late player, on a team that already has its bots.
+        NetworkCommunicator late = AddPlayer(100);
+        foreach (bool wait in WaitUntil("late player loaded", 10, () => late.GetComponent<CrpgPeer>()?.User != null))
+        {
+            yield return wait;
+        }
+
+        Equip(late, Loadouts[0].weapons);
+        SetTeam(late, mission.AttackerTeam);
+        foreach (bool wait in Wait(2))
+        {
+            yield return wait;
+        }
+
+        Report(GetBots(late.GetComponent<MissionPeer>()).Count == 0, "late player has no bots this round");
+        GameNetwork.AddNetworkPeerToDisconnectAsServer(late);
+
+        NetworkCommunicator leaving = Captains[0];
+        MissionPeer leavingPeer = leaving.GetComponent<MissionPeer>();
+        Formation leftFormation = leavingPeer.ControlledFormation;
+        int leftUnits = leftFormation.CountOfUnits;
+        GameNetwork.AddNetworkPeerToDisconnectAsServer(leaving);
+        foreach (bool wait in Wait(2))
+        {
+            yield return wait;
+        }
+
+        Report(!GameNetwork.NetworkPeers.Contains(leaving), "captain disconnected");
+        Report(leftFormation.GetReadonlyMovementOrderReference().OrderType == OrderType.Charge && leftFormation.CountOfUnits >= leftUnits - 2,
+            "bots of a captain who left charge", $"{leftFormation.GetReadonlyMovementOrderReference().OrderType}, {leftFormation.CountOfUnits} units");
+        Captains.Remove(leaving);
+    }
+
+    private static IEnumerable<bool> TestWeapons(Mission mission)
+    {
+        var round = mission.GetMissionBehavior<MultiplayerRoundController>();
+
+        // Now, because the round can end, and be logged, before the next one is asked for.
+        string log = CaptainRoundReport.GetFilePath() + ".jsonl";
+        int loggedRounds = File.Exists(log) ? File.ReadLines(log).Count() : 0;
+        foreach (Team team in new[] { mission.AttackerTeam, mission.DefenderTeam })
+        {
+            foreach (Formation formation in team.FormationsIncludingEmpty.Where(f => f.CountOfUnits > 0))
+            {
+                formation.SetMovementOrder(MovementOrder.MovementOrderCharge);
+            }
+        }
+
+        Combat.Reset();
+        foreach (bool wait in Wait(15))
+        {
+            yield return wait;
+        }
+
+        var wieldedWeapons = mission.Agents.Where(a => a.IsHuman && a.IsAIControlled)
+            .GroupBy(a => a.OwningAgentMissionPeer)
+            .ToDictionary(g => g.Key, g => string.Join(" ", g
+                .GroupBy(a => a.WieldedWeapon.CurrentUsageItem?.WeaponClass.ToString() ?? "nothing")
+                .Select(w => $"{w.Count()} {w.Key}")));
+        DateTime end = DateTime.UtcNow.AddSeconds(95);
+        while (round.IsRoundInProgress && DateTime.UtcNow < end)
+        {
+            yield return true;
+        }
+
+        for (int i = 0; i < Loadouts.Length; i += 1)
+        {
+            var (name, weapons) = Loadouts[i];
+            wieldedWeapons.TryGetValue(Captains[i].GetComponent<MissionPeer>(), out string? wielded);
+            // Bots have the weapon in their spawn equipment, so this still works once they are dead or have no owner.
+            var stats = Combat.GetStats(weapons);
+            bool ranged = MBGetItem(weapons[0]).PrimaryWeapon.IsRangedWeapon;
+            Report(stats.hits > 0 && (!ranged || stats.shots > 0), $"bots fight with: {name}",
+                $"{stats.shots} shots, {stats.hits} hits, {stats.blocked} blocked, {stats.kills} kills. Wielding {wielded}");
+        }
+
+        foreach (bool wait in StartNewRound(mission))
+        {
+            yield return wait;
+        }
+
+        string? loggedRound = File.Exists(log) ? File.ReadLines(log).Skip(loggedRounds).LastOrDefault() : null;
+        if (loggedRound == null)
+        {
+            Report(false, "round is logged with its fights", $"no new line in {log}");
+            yield break;
+        }
+
+        var armies = JObject.Parse(loggedRound)["Armies"]!;
+        Report(armies.Sum(a => (int)a["Shots"]!) > 0
+            && armies.Sum(a => (int)a["MissileHits"]!) > 0
+            && armies.Sum(a => (float)a["Damage"]!) > 0
+            && Math.Abs(armies.Sum(a => (float)a["Damage"]!) - armies.Sum(a => (float)a["DamageTaken"]!)) < armies.Count(),
+            "round is logged with its fights",
+            $"{armies.Sum(a => (int)a["Shots"]!)} shots, {armies.Sum(a => (float)a["Damage"]!)} damage dealt, {armies.Sum(a => (float)a["DamageTaken"]!)} taken");
+    }
+
+    private static IEnumerable<bool> TestLoad(Mission mission, bool mounted)
+    {
+        string name = mounted ? $"{LoadTestBots} mounted bots" : $"{LoadTestBots} bots";
+        GameNetwork.HandleConsoleCommand($"crpg_controlled_bots_count {LoadTestBots}");
+        string horse = MBObjectManagerItems().First(i => i.StringId.StartsWith("crpg_") && i.HorseComponent is { IsRideable: true }).StringId;
+        foreach (NetworkCommunicator captain in Captains)
+        {
+            Equip(captain, new[] { "crpg_fine_steel_leaf_spear_v2_h0", "crpg_adarga_v4_h0" }, mounted ? horse : null);
+        }
+
+        foreach (bool wait in StartNewRound(mission))
+        {
+            yield return wait;
+        }
+
+        foreach (bool wait in WaitUntil($"{name} spawned", 60, () => Captains.All(c => c.ControlledAgent != null)))
+        {
+            yield return wait;
+        }
+
+        int bots = mission.Agents.Count(a => a.IsHuman && a.IsAIControlled);
+        int ridingBots = mission.Agents.Count(a => a.IsHuman && a.IsAIControlled && a.HasMount);
+        Report(bots == LoadTestBots && ridingBots == (mounted ? LoadTestBots : 0), $"{name}: all there", $"{bots} bots, {ridingBots} mounted, {mission.AllAgents.Count} agents");
+        foreach (Formation formation in mission.Teams.SelectMany(t => t.FormationsIncludingEmpty).Where(f => f.CountOfUnits > 0))
+        {
+            formation.SetMovementOrder(MovementOrder.MovementOrderCharge);
+        }
+
+        _tickSum = _tickMax = _tickCount = 0;
+        foreach (bool wait in Wait(40))
+        {
+            yield return wait;
+        }
+
+        Report(_tickCount / _tickSum > 30f, $"{name}: server speed", $"{_tickCount / _tickSum:0} ticks/s on average, slowest tick {_tickMax * 1000f:0}ms");
+    }
+
+    private static IEnumerable<bool> TestTeamWithoutCaptain(Mission mission)
+    {
+        GameNetwork.HandleConsoleCommand($"crpg_controlled_bots_count {WeaponTestBots}");
+        foreach (NetworkCommunicator captain in Captains)
+        {
+            Equip(captain, new[] { "crpg_decorated_broadsword_v1_h0" });
+            if (captain != Captains[0])
+            {
+                SetTeam(captain, mission.SpectatorTeam);
+            }
+        }
+
+        foreach (bool wait in StartNewRound(mission))
+        {
+            yield return wait;
+        }
+
+        foreach (bool wait in Wait(5))
+        {
+            yield return wait;
+        }
+
+        int attackers = mission.AttackerTeam.ActiveAgents.Count(a => a.IsHuman && a.IsAIControlled);
+        int defenders = mission.DefenderTeam.ActiveAgents.Count(a => a.IsHuman && a.IsAIControlled);
+        Report(attackers > 0 && GetBots(Captains[0].GetComponent<MissionPeer>()).Count == attackers, "a single player leads all the bots of their team", $"{attackers}");
+        Report(Math.Abs(attackers + defenders / 1.15f - WeaponTestBots) < 1.5f, "team without captain gets 15% more bots", $"{attackers} against {defenders}");
+        Vec2 start = mission.GetAverageOf(mission.DefenderTeam);
+        foreach (bool wait in Wait(10))
+        {
+            yield return wait;
+        }
+
+        Report(mission.GetAverageOf(mission.DefenderTeam).Distance(start) > 10f, "team without captain charges");
+    }
+
+    private static IEnumerable<bool> StartNewRound(Mission mission)
+    {
+        var round = mission.GetMissionBehavior<MultiplayerRoundController>();
+        int roundCount = round.RoundCount;
+        foreach (Agent agent in mission.Agents.Where(a => a.IsHuman && a.Team == mission.DefenderTeam).ToArray())
+        {
+            mission.KillAgentCheat(agent);
+        }
+
+        foreach (bool wait in WaitUntil($"round {roundCount + 1} started", 90, () => round.RoundCount > roundCount && round.IsRoundInProgress))
+        {
+            yield return wait;
+        }
+    }
+
+    private static NetworkCommunicator AddPlayer(int i)
+    {
+        PlayerId id = new((byte)PlayerIdProvidedTypes.Steam, 0, 76561190000000000UL + (ulong)i);
+        // Any height accepted by CrpgUserManagerServer.
+        BodyProperties body = new(new DynamicBodyProperties(30f, 0.5f, 0.5f), new StaticBodyProperties(0, 0, 0, 0, 0, 0, 0, 30UL << 19));
+        PlayerData data = new();
+        data.FillWith(id, id, body, false, string.Empty, 0, string.Empty, $"FakeCaptain{i}", i, string.Empty, Array.Empty<string>(), null, 0, string.Empty, 0, Array.Empty<PlayerStatsBase>(), false, false);
+        PlayerConnectionInfo connection = new(id) { Name = $"FakeCaptain{i}" };
+        connection.AddParameter("PlayerData", data);
+        connection.AddParameter("UsedCosmetics", new Dictionary<int, List<int>>());
+        var peer = (NetworkCommunicator)GameNetwork.AddNewPlayerOnServer(connection, false, false, false);
+        peer.VirtualPlayer.BodyProperties = body;
+        GameNetwork.ClientFinishedLoading(peer);
+        return peer;
+    }
+
+    private static void SetTeam(NetworkCommunicator peer, Team team)
+    {
+        Mission.Current.GetMissionBehavior<CrpgTeamSelectServerComponent>().ChangeTeamServer(peer, team);
+    }
+
+    private static void Equip(NetworkCommunicator peer, string[] weapons, string? horse = null)
+    {
+        List<CrpgEquippedItem> items = weapons
+            .Select((w, i) => CreateItem(Equipment.IsItemFitsToSlot(EquipmentIndex.Weapon0, MBGetItem(w)) ? CrpgItemSlot.Weapon0 + i : CrpgItemSlot.WeaponExtra, w))
+            .ToList();
+        if (horse != null)
+        {
+            items.Add(CreateItem(CrpgItemSlot.Mount, horse));
+        }
+
+        peer.GetComponent<CrpgPeer>().User!.Character.EquippedItems = items;
+    }
+
+    private static CrpgEquippedItem CreateItem(CrpgItemSlot slot, string itemId)
+    {
+        return new CrpgEquippedItem { Slot = slot, UserItem = new CrpgUserItem { Id = 1, ItemId = itemId } };
+    }
+
+    private static IEnumerable<ItemObject> MBObjectManagerItems() => TaleWorlds.ObjectSystem.MBObjectManager.Instance.GetObjectTypeList<ItemObject>();
+
+    private static ItemObject MBGetItem(string id) => TaleWorlds.ObjectSystem.MBObjectManager.Instance.GetObject<ItemObject>(id);
+
+    private static List<Agent> GetBots(MissionPeer peer) => Mission.Current.Agents.Where(a => a.OwningAgentMissionPeer == peer && a.IsActive()).ToList();
+
+    private static List<WeaponClass> GetWeaponClasses(Agent agent)
+    {
+        return Enumerable.Range(0, 5)
+            .Select(i => agent.SpawnEquipment[(EquipmentIndex)i].Item?.PrimaryWeapon.WeaponClass ?? WeaponClass.Undefined)
+            .Where(c => c != WeaponClass.Undefined)
+            .ToList();
+    }
+
+    private static Vec2 GetAveragePosition(MissionPeer peer) => Average(GetBots(peer));
+
+    private static Vec2 GetAverageOf(this Mission mission, Team team) => Average(mission.Agents.Where(a => a.IsHuman && a.Team == team).ToList());
+
+    private static Vec2 Average(List<Agent> agents)
+    {
+        Vec2 sum = Vec2.Zero;
+        foreach (Agent agent in agents)
+        {
+            sum += agent.Position.AsVec2;
+        }
+
+        return sum * (1f / Math.Max(agents.Count, 1));
+    }
+
+    private static IEnumerable<bool> Wait(float seconds)
+    {
+        // Not the mission time because it's stopped while the server is empty.
+        DateTime end = DateTime.UtcNow.AddSeconds(seconds);
+        while (DateTime.UtcNow < end)
+        {
+            yield return true;
+        }
+    }
+
+    private static IEnumerable<bool> WaitUntil(string name, float timeout, Func<bool> condition)
+    {
+        DateTime end = DateTime.UtcNow.AddSeconds(timeout);
+        while (!condition())
+        {
+            if (DateTime.UtcNow > end)
+            {
+                throw new TimeoutException($"{name}: not after {timeout}s");
+            }
+
+            yield return true;
+        }
+
+        Report(true, name);
+    }
+
+    private static void Report(bool success, string name, string details = "") => Write($"{(success ? "PASS" : "FAIL")} {name}{(details.Length == 0 ? "" : ": " + details)}");
+
+    private static void Write(string line)
+    {
+        Debug.Print($"[captain test] {line}", color: Debug.DebugColor.Green);
+        File.AppendAllText(ResultsPath!, string.Format(CultureInfo.InvariantCulture, "{0}\n", line));
+    }
+
+    private static string[] ParseLaunchArguments()
+    {
+        return Environment.GetCommandLineArgs().SkipWhile(a => a != LaunchArgument).Skip(1).Take(3).ToArray();
+    }
+
+    private class CombatRecorder : MissionLogic
+    {
+        private readonly Dictionary<string, (int shots, int hits, int blocked, int kills)> _statsByWeapon = new();
+
+        public void Reset() => _statsByWeapon.Clear();
+
+        public (int shots, int hits, int blocked, int kills) GetStats(string[] weapons)
+        {
+            return _statsByWeapon.TryGetValue(GetKey(weapons), out var stats) ? stats : default;
+        }
+
+        public override void OnAgentShootMissile(Agent shooterAgent, EquipmentIndex weaponIndex, Vec3 position, Vec3 velocity, Mat3 orientation, bool hasRigidBody, int forcedMissileIndex)
+        {
+            Record(shooterAgent, shots: 1);
+        }
+
+        public override void OnScoreHit(Agent affectedAgent, Agent affectorAgent, WeaponComponentData attackerWeapon, bool isBlocked, bool isSiegeEngineHit, in Blow blow, in AttackCollisionData collisionData, float damagedHp, float hitDistance, float shotDifficulty)
+        {
+            if (attackerWeapon != null)
+            {
+                Record(affectorAgent, hits: isBlocked ? 0 : 1, blocked: isBlocked ? 1 : 0, usage: attackerWeapon);
+            }
+        }
+
+        public override void OnAgentRemoved(Agent affectedAgent, Agent affectorAgent, AgentState agentState, KillingBlow blow)
+        {
+            Record(affectorAgent, kills: 1);
+        }
+
+        private static string GetKey(IEnumerable<string> weapons) => string.Join("+", weapons.OrderBy(w => w));
+
+        /// <summary>Only counts what is done with the first weapon of the loadout, not with a sidearm or a fist.</summary>
+        private void Record(Agent? agent, int shots = 0, int hits = 0, int blocked = 0, int kills = 0, WeaponComponentData? usage = null)
+        {
+            if (agent == null || !agent.IsHuman || !agent.IsAIControlled)
+            {
+                return;
+            }
+
+            string[] weapons = Enumerable.Range(0, 5)
+                .Select(i => agent.SpawnEquipment[(EquipmentIndex)i].Item?.StringId.Replace("captain_", "crpg_"))
+                .OfType<string>()
+                .ToArray();
+            string key = GetKey(weapons);
+            string? tested = Loadouts.Select(l => l.weapons).FirstOrDefault(w => GetKey(w) == key)?[0];
+            if (tested == null || (usage != null && MBGetItem(tested).WeaponComponent.Weapons.All(w => w.WeaponClass != usage.WeaponClass && w.AmmoClass != usage.WeaponClass)))
+            {
+                return;
+            }
+
+            _statsByWeapon.TryGetValue(key, out var stats);
+            _statsByWeapon[key] = (stats.shots + shots, stats.hits + hits, stats.blocked + blocked, stats.kills + kills);
+        }
+    }
+}

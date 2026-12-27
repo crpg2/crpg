@@ -33,6 +33,7 @@
     <Compile Remove="..\Module.Server\Common\Commander\CommanderBehaviorServer.cs" />
     <Compile Remove="..\Module.Server\Common\KickInactiveBehavior.cs" />
     <Compile Remove="..\Module.Server\Modes\Battle\CrpgBattleServer.cs" />
+    <Compile Remove="..\Module.Server\SelfTest\**" />
     <Compile Remove="..\Module.Server\Modes\Captain\CaptainBotAllocator.cs" />
     <Compile Remove="..\Module.Server\Modes\Captain\CaptainBotStrength.cs" />
     <Compile Remove="..\Module.Server\Modes\Captain\CaptainRoundReport.cs" />
