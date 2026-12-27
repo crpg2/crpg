@@ -20,7 +20,6 @@ internal class CrpgDtvSpawningBehavior : CrpgSpawningBehaviorBase
         : base(constants)
     {
         _notifiedPlayersAboutSpawnRestriction = new HashSet<PlayerId>();
-        CurrentGameMode = MultiplayerGameType.Battle;
     }
 
     public override void OnTick(float dt)

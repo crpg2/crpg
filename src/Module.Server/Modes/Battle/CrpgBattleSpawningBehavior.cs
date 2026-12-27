@@ -15,12 +15,11 @@ internal class CrpgBattleSpawningBehavior : CrpgSpawningBehaviorBase
     private MissionTimer? _cavalrySpawnDelayTimer;
     private bool _botsSpawned;
     private bool _cavalrySpawned;
-    public CrpgBattleSpawningBehavior(CrpgConstants constants, MultiplayerRoundController roundController, MultiplayerGameType currentGameType)
+    public CrpgBattleSpawningBehavior(CrpgConstants constants, MultiplayerRoundController roundController)
         : base(constants)
     {
         _roundController = roundController;
         _notifiedPlayersAboutSpawnRestriction = new HashSet<PlayerId>();
-        CurrentGameMode = currentGameType;
     }
 
     public override void Initialize(SpawnComponent spawnComponent)
@@ -52,7 +51,7 @@ internal class CrpgBattleSpawningBehavior : CrpgSpawningBehaviorBase
 
         if (!_botsSpawned)
         {
-            SpawnBotAgents();
+            SpawnRoundBots();
             _botsSpawned = true;
         }
 
@@ -78,6 +77,12 @@ internal class CrpgBattleSpawningBehavior : CrpgSpawningBehaviorBase
     public bool SpawnDelayEnded()
     {
         return _cavalrySpawned;
+    }
+
+    /// <summary>Spawns the bots that don't belong to a player. Called once per round, before players spawn.</summary>
+    protected virtual void SpawnRoundBots()
+    {
+        SpawnBotAgents();
     }
 
     protected override bool IsRoundInProgress()

@@ -1,4 +1,4 @@
-﻿using System.Reflection;
+﻿using Crpg.Module.Helpers;
 using NetworkMessages.FromServer;
 using TaleWorlds.Core;
 using TaleWorlds.Engine;
@@ -48,9 +48,6 @@ internal class CrpgBattleClient : MissionMultiplayerGameModeBaseClient, ICommand
 
     public override void OnBehaviorInitialize()
     {
-        typeof(CompressionMission)
-            .GetField(nameof(CompressionMission.AgentOffsetCompressionInfo), BindingFlags.Public | BindingFlags.Static)?
-            .SetValue(null, new CompressionInfo.Integer(0, 16));
         base.OnBehaviorInitialize();
         RoundComponent.OnPreparationEnded += OnPreparationEnded;
         MissionNetworkComponent.OnMyClientSynchronized += OnMyClientSynchronized;
@@ -202,6 +199,7 @@ internal class CrpgBattleClient : MissionMultiplayerGameModeBaseClient, ICommand
     public void OnBotsControlledChanged(MissionPeer missionPeer, int botAliveCount, int botTotalCount)
     {
         missionPeer.BotsUnderControlAlive = botAliveCount;
+        ReflectionHelper.SetProperty(missionPeer, nameof(MissionPeer.BotsUnderControlTotal), botTotalCount);
     }
 
     protected override void AddRemoveMessageHandlers(

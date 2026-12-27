@@ -23,6 +23,7 @@ using Crpg.Module.Common.Commander;
 using Crpg.Module.Common.FriendlyFireReport;
 using Crpg.Module.Common.HotConstants;
 using Crpg.Module.Common.TeamSelect;
+using Crpg.Module.Modes.Captain;
 using Crpg.Module.Modes.Skirmish;
 using Crpg.Module.Modes.Warmup;
 using Crpg.Module.Notifications;
@@ -123,9 +124,9 @@ internal class CrpgBattleGameMode : MissionBasedMultiplayerGameMode
         MultiplayerRoundController roundController = new(); // starts/stops round, ends match
         SpawningBehaviorBase spawningBehavior = _gameType switch
         {
-            MultiplayerGameType.Battle => new CrpgBattleSpawningBehavior(_constants, roundController, _gameType),
+            MultiplayerGameType.Battle => new CrpgBattleSpawningBehavior(_constants, roundController),
             MultiplayerGameType.Skirmish => new CrpgSkirmishSpawningBehavior(_constants, roundController),
-            MultiplayerGameType.Captain => new CrpgBattleSpawningBehavior(_constants, roundController, _gameType),
+            MultiplayerGameType.Captain => new CrpgCaptainSpawningBehavior(_constants, roundController),
             _ => throw new ArgumentException(message: "Invalid game type", paramName: nameof(_gameType)),
         };
         CrpgWarmupComponent warmupComponent = new(_constants, () =>
@@ -138,12 +139,26 @@ internal class CrpgBattleGameMode : MissionBasedMultiplayerGameMode
             MultiplayerGameType.Captain => CrpgGameMode.CRPGCaptain,
             _ => CrpgGameMode.CRPGUnknownGameMode,
         };
-        CrpgRewardServer rewardServer = new(crpgClient, _constants, warmupComponent, enableTeamHitCompensations: true, enableRating: true, gameMode: crpgGameMode);
+        CrpgRewardServer rewardServer = new(
+            crpgClient,
+            _constants,
+            warmupComponent,
+            enableTeamHitCompensations: true,
+            enableRating: true,
+            gameMode: crpgGameMode,
+            goldMultiplier: _gameType == MultiplayerGameType.Captain ? _constants.CaptainGoldMultiplier : 1f);
 #else
         CrpgWarmupComponent warmupComponent = new(_constants, null);
         CrpgTeamSelectClientComponent teamSelectComponent = new();
 #endif
-        CrpgBattleClient battleClient = new(_gameType);
+        CrpgBattleClient battleClient = _gameType == MultiplayerGameType.Captain
+            ? new CrpgCaptainClient()
+            : new CrpgBattleClient(_gameType);
+#if CRPG_SERVER
+        CrpgBattleServer battleServer = battleClient is CrpgCaptainClient captainClient
+            ? new CrpgCaptainServer(captainClient, rewardServer, _constants)
+            : new CrpgBattleServer(battleClient, _gameType, rewardServer);
+#endif
 
         MissionState.OpenNew(
             Name,
@@ -188,7 +203,7 @@ internal class CrpgBattleGameMode : MissionBasedMultiplayerGameMode
 #if CRPG_SERVER
                     new CrpgVoiceCommandsBehaviorServer(),
                     roundController,
-                    new CrpgBattleServer(battleClient, _gameType, rewardServer),
+                    battleServer,
                     rewardServer,
                     // SpawnFrameBehaviour: where to spawn, SpawningBehaviour: when to spawn
                     new SpawnComponent(new BattleSpawnFrameBehavior(), spawningBehavior),
