@@ -680,6 +680,8 @@ internal class CrpgAgentStatCalculateModel : AgentStatCalculateModel
 
     private int MaxWeaponLengthForStrLevel(int strengthSkill)
     {
+        // Below the starting strength, which clients see for bots without a captain, the formula isn't defined.
+        strengthSkill = Math.Max(strengthSkill, 3);
         int uncappedMaxWeaponLength = (int)(22 + (strengthSkill - 3) * 7.5 + Math.Pow(Math.Min(strengthSkill - 3, 24) * 0.115f, 7.75f));
         return Math.Min(uncappedMaxWeaponLength, 650);
     }

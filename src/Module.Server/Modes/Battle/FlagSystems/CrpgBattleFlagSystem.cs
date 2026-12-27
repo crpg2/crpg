@@ -14,6 +14,12 @@ internal class CrpgBattleFlagSystem : AbstractFlagSystem
     {
     }
 
+    public override void ResetFlags()
+    {
+        base.ResetFlags();
+        _isDeadPlayerThresholdReached = false;
+    }
+
     public override void CheckForManipulationOfFlags()
     {
         if (HasFlagCountChanged())

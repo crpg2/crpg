@@ -236,7 +236,6 @@ internal abstract class CrpgSpawningBehaviorBase : SpawningBehaviorBase
             return;
         }
 
-        Mission.Current.AllowAiTicking = false;
         foreach (Team team in Mission.Teams)
         {
             if (Mission.AttackerTeam != team && Mission.DefenderTeam != team)

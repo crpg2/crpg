@@ -14,6 +14,7 @@ internal class CrpgBattleSpawningBehavior : CrpgSpawningBehaviorBase
     private MissionTimer? _spawnTimer;
     private MissionTimer? _cavalrySpawnDelayTimer;
     private bool _botsSpawned;
+    private bool _cavalrySpawned;
     public CrpgBattleSpawningBehavior(CrpgConstants constants, MultiplayerRoundController roundController, MultiplayerGameType currentGameType)
         : base(constants)
     {
@@ -45,6 +46,7 @@ internal class CrpgBattleSpawningBehavior : CrpgSpawningBehaviorBase
 
         if (_spawnTimer!.Check())
         {
+            _cavalrySpawned = true;
             return;
         }
 
@@ -54,21 +56,28 @@ internal class CrpgBattleSpawningBehavior : CrpgSpawningBehaviorBase
             _botsSpawned = true;
         }
 
+        bool cavalrySpawnDelayEnded = _cavalrySpawnDelayTimer!.Check();
         SpawnAgents();
+        _cavalrySpawned = cavalrySpawnDelayEnded;
     }
 
     public override void RequestStartSpawnSession()
     {
         base.RequestStartSpawnSession();
         _botsSpawned = false;
+        _cavalrySpawned = false;
         _spawnTimer = new MissionTimer(TotalSpawnDuration); // Limit spawning for 30 seconds.
         _cavalrySpawnDelayTimer = new MissionTimer(GetCavalrySpawnDelay()); // Cav will spawn X seconds later.
         _notifiedPlayersAboutSpawnRestriction.Clear();
     }
 
+    /// <summary>
+    /// True once cavalry had the opportunity to spawn, and not as soon as they are allowed to. Otherwise a team with only
+    /// cavalry would be considered dead in between.
+    /// </summary>
     public bool SpawnDelayEnded()
     {
-        return _cavalrySpawnDelayTimer != null && _cavalrySpawnDelayTimer!.Check();
+        return _cavalrySpawned;
     }
 
     protected override bool IsRoundInProgress()

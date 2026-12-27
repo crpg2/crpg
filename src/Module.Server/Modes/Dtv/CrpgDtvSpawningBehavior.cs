@@ -23,12 +23,6 @@ internal class CrpgDtvSpawningBehavior : CrpgSpawningBehaviorBase
         CurrentGameMode = MultiplayerGameType.Battle;
     }
 
-    public override void Initialize(SpawnComponent spawnComponent)
-    {
-        base.Initialize(spawnComponent);
-        Mission.Current.AllowAiTicking = true;
-    }
-
     public override void OnTick(float dt)
     {
         if (!IsSpawningEnabled || !IsRoundInProgress())
