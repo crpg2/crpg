@@ -10,11 +10,13 @@ const {
   itemsOverallStats,
   healthPoints,
   hiddenRows = [],
+  captainBotsMultiplier = null,
 } = defineProps<{
   characteristics: CharacterCharacteristics
   itemsOverallStats: CharacterOverallItemsStats
   hiddenRows?: Rows[]
   healthPoints: number
+  captainBotsMultiplier?: number | null
 }>()
 
 const speedStats = computed(() =>
@@ -178,6 +180,16 @@ const mountedWeaponPenalty = computed(() => {
           {{ $n(mountedWeaponPenalty - 1, 'percent') }}
         </div>
       </UiSimpleTableRow>
+
+      <UiSimpleTableRow
+        v-if="captainBotsMultiplier !== null"
+        :label="$t('character.stats.captainBots.title')"
+        :value="`×${$n(captainBotsMultiplier, 'decimal')}`"
+        :tooltip="{
+          title: $t('character.stats.captainBots.title'),
+          description: $t('character.stats.captainBots.desc'),
+        }"
+      />
     </div>
   </UCard>
 </template>

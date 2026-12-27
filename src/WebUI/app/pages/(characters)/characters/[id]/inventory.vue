@@ -18,6 +18,7 @@ import { useItemDetail } from '~/composables/item/use-item-detail'
 import { useUser } from '~/composables/user/use-user'
 import { useUserItemPresetActions } from '~/composables/user/use-user-item-presets'
 import { useUserItemsProvider } from '~/composables/user/use-user-items'
+import { computeCaptainBotsMultiplier } from '~/services/captain-service'
 import { validateItemNotMeetRequirement } from '~/services/character-service'
 
 const { user } = useUser()
@@ -28,6 +29,7 @@ useCharacterItemsProvider()
 const { mainHeaderHeight } = useMainHeader()
 
 const {
+  characterItems,
   equippedItemsBySlot,
   itemsOverallStats,
   equippedItemIds,
@@ -48,6 +50,8 @@ const {
 } = useCharacterInventory()
 
 const { characterCharacteristics, healthPoints } = useCharacterCharacteristic()
+
+const captainBotsMultiplier = computed(() => computeCaptainBotsMultiplier(characterItems.value, characterCharacteristics.value))
 
 const hasArmoryItems = computed(() => userItems.value.some(ui => Boolean(ui.clanArmoryLender)))
 
@@ -319,6 +323,7 @@ const createPreset = async () => {
         :characteristics="characterCharacteristics"
         :items-overall-stats="itemsOverallStats"
         :health-points="healthPoints"
+        :captain-bots-multiplier="captainBotsMultiplier"
       >
         <template #leading>
           <UiSimpleTableRow

@@ -643,6 +643,12 @@ character:
       desc: '
         <p>Max weapon length without a movement speed penalty when fighting.</p>
         <p>Depends on <strong>STR</strong> attribute points</p>'
+    captainBots:
+      title: Captain mode bots
+      desc: '
+        <p>How many bots you lead in captain mode, compared to the bots of a team without players.</p>
+        <p>Your bots have your equipment and your skills. They count as the strongest kind of troop you are trained for with the weapons you carry. The weaker they are, the more of them you get.</p>
+        <p>Horses don''t count. The exact number also depends on the other captains.</p>'
     movementSpeedPenaltyWhenAttacking:
       title: Mov. speed penalty
       desc: '

@@ -5,6 +5,7 @@ import { useCharacterCharacteristicBuilder } from '~/composables/character/use-c
 import { useCharacterItems, useCharacterItemsProvider } from '~/composables/character/use-character-items'
 import { useUser } from '~/composables/user/use-user'
 import { CHARACTERISTIC_CONVERSION } from '~/models/character'
+import { computeCaptainBotsMultiplier } from '~/services/captain-service'
 import { getCharacterLimitations, getRespecCapability, respecializeCharacter } from '~/services/character-service'
 
 const { user, fetchUser } = useUser()
@@ -21,7 +22,7 @@ const {
 } = useCharacterCharacteristic()
 
 useCharacterItemsProvider()
-const { itemsOverallStats } = useCharacterItems()
+const { characterItems, itemsOverallStats } = useCharacterItems()
 
 const {
   characteristics,
@@ -36,6 +37,8 @@ const {
   reset: resetCharacterCharacteristicBuilder,
   healthPoints,
 } = useCharacterCharacteristicBuilder(characterCharacteristics)
+
+const captainBotsMultiplier = computed(() => computeCaptainBotsMultiplier(characterItems.value, characteristics.value))
 
 const {
   state: characterLimitations,
@@ -90,6 +93,7 @@ const [onRespecializeCharacter] = useAsyncCallback(
         :characteristics
         :items-overall-stats="itemsOverallStats"
         :health-points="healthPoints"
+        :captain-bots-multiplier="captainBotsMultiplier"
       />
     </div>
 
