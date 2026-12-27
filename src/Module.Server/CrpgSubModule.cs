@@ -124,6 +124,7 @@ internal class CrpgSubModule : MBSubModuleBase
         base.OnApplicationTick(delta);
 #if CRPG_SERVER && DEBUG
         SelfTest.CaptainSelfTest.Tick(delta);
+        SelfTest.CaptainShow.Tick();
 #endif
 #if CRPG_CLIENT && DEBUG
         ItemThumbnailExporter.Tick(delta);

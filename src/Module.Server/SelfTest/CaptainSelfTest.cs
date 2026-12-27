@@ -20,8 +20,9 @@ namespace Crpg.Module.SelfTest;
 
 /// <summary>
 /// Plays captain mode with fake players when the server is launched with <c>/crpg_captain_test section port results.txt</c>,
-/// writes what works to that file, then quits. Sections: orders, weapons, load, cavalry, solo. Doesn't need a token,
-/// the cRPG API or any client.
+/// writes what works to that file, then quits. Sections: orders, weapons, load, cavalry, solo,
+/// and simulation, see <see cref="CaptainSimulation"/>. Doesn't need a token, the cRPG API
+/// or any client.
 /// </summary>
 internal static class CaptainSelfTest
 {
@@ -63,6 +64,7 @@ internal static class CaptainSelfTest
     {
         "orders" => "crpg_captain_howlingmeadow",
         "solo" => "crpg_captain_chauxforest",
+        "simulation" => int.Parse(Arguments[1]) % 2 == 0 ? "mp_battle_map_001" : "mp_battle_map_003",
         _ => "mp_battle_map_001",
     };
     private static readonly string? ResultsPath = Arguments.Length == 3 ? Arguments[2] : null;
@@ -170,6 +172,18 @@ internal static class CaptainSelfTest
         foreach (bool wait in Wait(2))
         {
             yield return wait;
+        }
+
+        if (Section == "simulation")
+        {
+            // Without any player, the time is stopped.
+            SetTeam(AddPlayer(0), mission.SpectatorTeam);
+            foreach (bool wait in new CaptainSimulation(mission, Write, ResultsPath + ".order").Run())
+            {
+                yield return wait;
+            }
+
+            yield break;
         }
 
         for (int i = 0; i < Loadouts.Length; i += 1)
