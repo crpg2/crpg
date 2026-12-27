@@ -1,0 +1,20 @@
+---
+
+- name: remove the files of the exporter, players don't need them
+  file:
+    path: "{{ crpg_game_client_local_path }}/Modules/cRPG/{{ item }}"
+    state: absent
+  loop:
+    - "bin/Win64_Shipping_Client/Magick.NET-Q8-x64.dll"
+    - "bin/Win64_Shipping_Client/Magick.NET.Core.dll"
+    - "bin/Win64_Shipping_Client/Magick.Native-Q8-x64.dll"
+    - "ModuleData/item-thumbnails"
+  delegate_to: localhost
+  become: false
+
+- name: copy the client binaries for Xbox players
+  shell: "rm -rf Gaming.Desktop.x64_Shipping_Client && cp -r Win64_Shipping_Client Gaming.Desktop.x64_Shipping_Client"
+  args:
+    chdir: "{{ crpg_game_client_local_path }}/Modules/cRPG/bin"
+  delegate_to: localhost
+  become: false

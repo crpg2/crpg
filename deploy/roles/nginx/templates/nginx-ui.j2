@@ -38,6 +38,11 @@ server {
         add_header Cache-Control max-age=86400; # 1 day
     }
 
+    location = /LauncherV3.exe {
+        # The filename is the same for all versions.
+        add_header Cache-Control no-cache;
+    }
+
     location / {
         # Because the static files other than /index.html and assets contain
         # fingerprints (hashes) in their filenames and they serve as the cache

@@ -25,42 +25,18 @@ Here is the step to step guide to update that file:
 
 ## Update Client/Server Mod
 
-1. Bump the mod version in `Submodule.xml` and `Directory.Build.props` ([example](https://github.com/verdie-g/crpg/commit/bf4a09944b650292d5fbb2bf9ef782109c55d8b7))
-2. Run `git commit -m 'mod: bump version to W.X.Y.Z' && git push && git tag vZ && git push --tags`
+1. If new models or items are part of the patch, get `AssetPackages` (client) and `DsAssetPackages` (server) from Meow
+2. Put the new maps in the `SceneObj` folder of both the client and the server
+3. If the items changed, export `data/items.json` and the thumbnails with the [exporter](exporter.md)
+4. Bump the version in `src/Directory.Build.props`, `src/Module.Server/SubModule.xml` and
+   `src/Module.Editor/SubModule.xml`. If Bannerlord was updated, also change `DependentVersion`
+5. Run `git commit -m 'mod: bump version vW.X.Y.Z' && git push && git tag vZ && git push --tags`
    where `W.X.Y` is the Bannerlord version and `Z` is the cRPG version
-3. Rebuild Module.Client and Module.Server in release mode
-4. Make sure that in the client folder you have the `pack0.tpac` generated with the
-   above instructions and the `pack1.tpac` containing the cRPG items. Only Meow knows how
-   to generate the latter
-5. In the client folder, copy `bin/Win64_Shipping_Client` to `bin/Gaming.Desktop.x64_Shipping_Client`
-   for Xbox players
-7. Make sure that in both the client and server folders you have the SceneObj folder containing
-   all maps
-8. Create a file `WorkshopUpdate.xml` anywhere on your disk (e.g. Desktop) with the content
-```xml
-<Tasks>
-    <GetItem>
-        <ItemId Value="2878356589"/>
-    </GetItem>
-    <UpdateItem>
-        <ModuleFolder Value="C:/PATH/TO/CLIENT/MODULE" />
-        <ChangeNotes Value="W.X.Y.Z" />
-        <Tags>
-            <Tag Value="Multiplayer" />
-            <Tag Value="vW.X.Y" />
-        </Tags>
-    </UpdateItem>
-</Tasks>
-```
-8. Replace the ModuleFolder path with `%MB_CLIENT_PATH%/Modules/cRPG`
-9. Update Bannerlord configuration files on the cRPG servers if needed
-10. Update Bannerlord server using steamcmd if needed `steamcmd +force_install_dir bannerlord +login anonymous +app_update 1863440 +exit`
-11. Replace manually the server module on all cRPG servers with `%MB_SERVER_PATH%/Modules/cRPG` and restart them
-12. While it uploads you can write the patch notes by [drafting a new release](https://github.com/verdie-g/crpg/releases/new)
-    and choosing the git tag that you have pushed earlier (`vZ`)
-13. Run `"%MB_CLIENT_PATH%/bin/Win64_Shipping_Client/TaleWorlds.MountAndBlade.SteamWorkshop.exe" %MB_CLIENT_PATH%/Modules/cRPG`
-
-## Update WebApi/WebUI
-
-1. In `deploy/playbook.yml` comment what you don't need
-2. From WSL or a Linux machine, run `ANSIBLE_CONFIG=./ansible.cfg ansible-playbook playbook.yml`
+6. Build Module.Client and Module.Server in Release from that commit, without uncommitted changes
+7. If the launcher changed, bump `src/Launcher/LauncherVersion.txt` and publish it in Release for `win-x64`
+8. With Steam running, [deploy](../deploy/README.md). It checks the files before touching any server, and uploads the mod
+   to the website and to the Steam Workshop
+9. Update Bannerlord on the game servers if needed:
+   `steamcmd +force_install_dir bannerlord +login anonymous +app_update 1863440 +exit`
+10. Write the patch notes by [drafting a new release](https://github.com/crpg2/crpg/releases/new) and choosing the tag
+    `vZ`. The website shows them

@@ -3,3 +3,6 @@ ansible_connection: ssh
 ansible_user: ansible
 
 datadog_dotnet_tracer_version: 3.39.0
+
+crpg_game_client_local_path: "{{ lookup('env', 'MB_CLIENT_PATH') }}"
+crpg_game_server_local_path: "{{ lookup('env', 'MB_SERVER_PATH') }}"

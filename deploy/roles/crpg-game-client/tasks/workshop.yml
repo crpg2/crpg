@@ -1,0 +1,62 @@
+---
+
+- import_tasks: check-build.yml
+
+- import_tasks: prepare.yml
+
+- name: Read mod version from SubModule.xml
+  shell: "grep -oP 'Version value=\"v\\K[^\"]+' '{{ crpg_game_client_local_path }}/Modules/cRPG/SubModule.xml'"
+  delegate_to: localhost
+  become: false
+  register: mod_version_result
+
+- name: Set version facts
+  set_fact:
+    crpg_version: "{{ mod_version_result.stdout }}"
+    crpg_bannerlord_version: "{{ mod_version_result.stdout | regex_replace('\\.[^.]+$', '') }}"
+
+- name: Convert WSL path to Windows path
+  shell: "wslpath -w '{{ crpg_game_client_local_path }}'"
+  register: windows_path_result
+  delegate_to: localhost
+  become: false
+
+- name: Set Windows path facts
+  set_fact:
+    crpg_game_client_windows_path: "{{ windows_path_result.stdout }}"
+
+- block:
+    - name: Generate WorkshopUpdate.xml
+      copy:
+        content: |
+          <Tasks>
+              <GetItem>
+                  <ItemId Value="{{ crpg_workshop_item_id }}"/>
+              </GetItem>
+              <UpdateItem>
+                  <ModuleFolder Value="{{ crpg_game_client_windows_path | regex_replace('&', '&amp;') }}\Modules\cRPG" />
+                  <ChangeNotes Value="{{ crpg_version }}" />
+                  <Tags>
+                      <Tag Value="Multiplayer" />
+                      <Tag Value="v{{ crpg_bannerlord_version }}" />
+                  </Tags>
+              </UpdateItem>
+          </Tasks>
+        dest: "{{ crpg_game_client_local_path }}/WorkshopUpdate.xml"
+      delegate_to: localhost
+      become: false
+
+    # The uploader exits with 0 even when it fails.
+    - name: Upload mod to Steam Workshop
+      shell: 'script -qc "\"{{ crpg_game_client_local_path }}/bin/Win64_Shipping_Client/TaleWorlds.MountAndBlade.SteamWorkshop.exe\" \"{{ crpg_game_client_windows_path }}\\WorkshopUpdate.xml\"" /dev/null'
+      delegate_to: localhost
+      become: false
+      register: crpg_workshop_result
+      failed_when: "'Uploading done!' not in crpg_workshop_result.stdout"
+  always:
+    - name: Remove local WorkshopUpdate.xml
+      file:
+        path: "{{ crpg_game_client_local_path }}/WorkshopUpdate.xml"
+        state: absent
+      delegate_to: localhost
+      become: false
