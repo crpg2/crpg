@@ -54,6 +54,32 @@
     group: "{{ crpg_api_user }}"
     owner: "{{ crpg_api_user }}"
 
+- name: Create database backup folder
+  file:
+    path: "{{ crpg_db_backup_path }}"
+    state: directory
+    mode: 0700
+    owner: postgres
+    group: postgres
+
+# The new version migrates the database when it starts.
+- name: Back up cRPG database
+  become_user: postgres
+  shell: |
+    pg_dump --format=custom --file=new.tmp {{ crpg_db }} && mv new.tmp "{{ crpg_db }}-$(date +%Y%m%dT%H%M%S).dump"
+  args:
+    chdir: "{{ crpg_db_backup_path }}"
+
+- name: Remove old cRPG database backups
+  become_user: postgres
+  shell: |
+    set -o pipefail
+    find . -maxdepth 1 -type f -name '{{ crpg_db }}-*.dump' -print0 | sort -z | head -z -n -{{ crpg_db_backup_count }} |
+      xargs -0 -I{} find {} -maxdepth 0 ! -newermt '{{ crpg_db_backup_min_age_days }} days ago' -delete
+  args:
+    chdir: "{{ crpg_db_backup_path }}"
+    executable: /bin/bash
+
 - name: Stop cRPG Web API
   service:
     name: "{{ crpg_api_service_name }}"
