@@ -26,8 +26,7 @@ public partial class MainViewModel : ObservableObject
     }
 
     public static readonly string ProgramDataPath =
-        Environment.GetCommandLineArgs().SkipWhile(a => a != "--data-folder").Skip(1).FirstOrDefault()
-        ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "Crpg Launcher");
+        App.DataFolder ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "Crpg Launcher");
 
     private static readonly string HashFileName = "CrpgHash.xml";
     private static readonly string ConfigFileName = "config.json";
@@ -169,6 +168,15 @@ public partial class MainViewModel : ObservableObject
 
         if (GameLocation == null || force)
         {
+            if (App.DataFolder != null)
+            {
+                WriteToConsole("The installed Bannerlord is not used with --data-folder");
+                Config.LastPlatform = platform;
+                WriteConfig();
+                NotifyUI();
+                return;
+            }
+
             WriteToConsole("Trying to Auto Resolve Bannerlord Location");
             if (platform == Platform.Epic)
             {
