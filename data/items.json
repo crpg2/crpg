@@ -97110,8 +97110,6 @@
           "RangedWeapon",
           "FirearmAmmo",
           "NotUsableWithOneHand",
-          "HasString",
-          "StringHeldByHand",
           "CanPenetrateShield",
           "CantReloadOnHorseback",
           "TwoHandIdleOnMount"
@@ -97152,8 +97150,6 @@
           "RangedWeapon",
           "FirearmAmmo",
           "NotUsableWithOneHand",
-          "HasString",
-          "StringHeldByHand",
           "CanPenetrateShield",
           "CantReloadOnHorseback",
           "TwoHandIdleOnMount"
@@ -97194,8 +97190,6 @@
           "RangedWeapon",
           "FirearmAmmo",
           "NotUsableWithOneHand",
-          "HasString",
-          "StringHeldByHand",
           "CanPenetrateShield",
           "CantReloadOnHorseback",
           "TwoHandIdleOnMount"
@@ -97236,8 +97230,6 @@
           "RangedWeapon",
           "FirearmAmmo",
           "NotUsableWithOneHand",
-          "HasString",
-          "StringHeldByHand",
           "CanPenetrateShield",
           "CantReloadOnHorseback",
           "TwoHandIdleOnMount"
@@ -221958,8 +221950,6 @@
           "RangedWeapon",
           "FirearmAmmo",
           "NotUsableWithOneHand",
-          "HasString",
-          "StringHeldByHand",
           "CanPenetrateShield",
           "CantReloadOnHorseback",
           "TwoHandIdleOnMount"
@@ -222000,8 +221990,6 @@
           "RangedWeapon",
           "FirearmAmmo",
           "NotUsableWithOneHand",
-          "HasString",
-          "StringHeldByHand",
           "CanPenetrateShield",
           "CantReloadOnHorseback",
           "TwoHandIdleOnMount"
@@ -222042,8 +222030,6 @@
           "RangedWeapon",
           "FirearmAmmo",
           "NotUsableWithOneHand",
-          "HasString",
-          "StringHeldByHand",
           "CanPenetrateShield",
           "CantReloadOnHorseback",
           "TwoHandIdleOnMount"
@@ -222084,8 +222070,6 @@
           "RangedWeapon",
           "FirearmAmmo",
           "NotUsableWithOneHand",
-          "HasString",
-          "StringHeldByHand",
           "CanPenetrateShield",
           "CantReloadOnHorseback",
           "TwoHandIdleOnMount"
