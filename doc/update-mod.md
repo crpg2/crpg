@@ -28,18 +28,17 @@ Here is the step to step guide to update that file:
 1. Put the new or changed `AssetPackages` (client) and `DsAssetPackages` (server) from Meow in the cRPG folders. The
    deployment gets the missing ones from the last patch
 2. Put the new or changed maps in the `SceneObj` folder of the client. The deployment copies them to the server
-3. Bump the version in `src/Directory.Build.props`, `src/Module.Server/SubModule.xml` and
-   `src/Module.Editor/SubModule.xml`. If Bannerlord was updated, also change `DependentVersion`
-4. Run `git commit -am 'mod: bump version vW.X.Y.Z' && git push && git tag vZ && git push --tags`
-   where `W.X.Y` is the Bannerlord version and `Z` is the cRPG version
-5. With Steam running, run `.\script\patch.ps1 -Beta`. It exports the items and thumbnails, builds that
+3. Run `.\script\bump.ps1 W.X.Y.Z`, where `W.X.Y` is the Bannerlord version and `Z` is the cRPG version. It gets the latest
+   master, updates `src/Directory.Build.props`, `src/Module.Server/SubModule.xml` and `src/Module.Editor/SubModule.xml`,
+   commits, tags `vZ` and pushes both. Master is protected, so only admins can push it
+4. With Steam running, run `.\script\patch.ps1 -Beta`. It exports the items and thumbnails, builds that
    version in Release and [deploys](../deploy/README.md) it to beta
-6. Test it with the Beta checkbox of the launcher. To fix something, start again from step 3 with a new version
-7. With Steam running, run `.\script\patch.ps1 -Production`. It deploys the same version, also to the Steam Workshop. If
+5. Test it with the Beta checkbox of the launcher. To fix something, start again from step 3 with a new version
+6. With Steam running, run `.\script\patch.ps1 -Production`. It deploys the same version, also to the Steam Workshop. If
    master moved on since, run `git checkout vZ` first
-8. Update Bannerlord on the game servers if needed:
+7. Update Bannerlord on the game servers if needed:
    `steamcmd +force_install_dir bannerlord +login anonymous +app_update 1863440 +exit`
-9. Write the patch notes by [drafting a new release](https://github.com/crpg2/crpg/releases/new) and choosing the tag
+8. Write the patch notes by [drafting a new release](https://github.com/crpg2/crpg/releases/new) and choosing the tag
    `vZ`. The website shows them
 
 `data/items.json` is updated with the [exporter](exporter.md) in the same pull request as the item XMLs. The script stops
