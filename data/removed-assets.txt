@@ -1,0 +1,2 @@
+# Asset packages and maps removed from the mod, one per line, e.g. old.tpac or crpg_battle_old.
+# The ones missing locally are downloaded from the last patch, except those. Delete them from the cRPG folders too.

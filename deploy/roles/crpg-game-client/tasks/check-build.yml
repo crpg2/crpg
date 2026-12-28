@@ -8,12 +8,16 @@
       - client
       - "{{ crpg_game_client_local_path }}"
       - --url={{ crpg_assets_url }}
-      - --removed={{ crpg_removed_files | default('') }}
   register: crpg_fetch_result
   changed_when: "'fetched' in crpg_fetch_result.stdout"
   when: crpg_game_client_local_path | length > 0
   delegate_to: localhost
   become: false
+
+- name: show the client files taken from the last patch
+  debug:
+    msg: "{{ crpg_fetch_result.stdout_lines }}"
+  when: crpg_fetch_result is changed
 
 - import_role:
     name: crpg-module-check

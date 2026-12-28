@@ -20,6 +20,10 @@ import zipfile
 from concurrent.futures import ThreadPoolExecutor
 
 
+# Committed with the version that removes them, so that beta, production and every PC agree.
+REMOVED_ASSETS_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "removed-assets.txt")
+
+
 class RemoteFile(io.RawIOBase):
     """Reads parts of a remote file, to extract a few files of a zip without downloading all of it."""
 
@@ -56,6 +60,12 @@ class RemoteFile(io.RawIOBase):
         return len(data)
 
 
+def read_removed_names():
+    with open(REMOVED_ASSETS_PATH, encoding="utf-8-sig") as file:
+        lines = (line.strip() for line in file)
+        return {line for line in lines if line and not line.startswith("#")}
+
+
 def local_names(folder):
     return set(os.listdir(folder)) if os.path.isdir(folder) else set()
 
@@ -63,7 +73,7 @@ def local_names(folder):
 def missing_names(module, folder, live, removed):
     local = local_names(os.path.join(module, folder))
     if local & removed:
-        sys.exit(f"Listed as removed but still in {folder}: {', '.join(sorted(local & removed))}")
+        sys.exit(f"In data/removed-assets.txt but still in {folder}: {', '.join(sorted(local & removed))}")
     return sorted(live - local - removed)
 
 
@@ -123,13 +133,12 @@ def main():
     parser.add_argument("game_path")
     parser.add_argument("--client", help="Bannerlord folder, to take the maps missing from the server")
     parser.add_argument("--url", default="https://c-rpg.eu")
-    parser.add_argument("--removed", default="", help="comma-separated packages and maps that the next patch removes")
     args = parser.parse_args()
 
     module = os.path.join(args.game_path, "Modules", "cRPG")
     if not os.path.isdir(module):
         sys.exit(f"{module} doesn't exist, build the mod first")
-    removed = {name.strip() for name in args.removed.split(",") if name.strip()}
+    removed = read_removed_names()
 
     # In the game folder to be on the same disk, and out of the module so that it is never deployed.
     with tempfile.TemporaryDirectory(prefix=".crpg-fetch-", dir=args.game_path) as temp:
