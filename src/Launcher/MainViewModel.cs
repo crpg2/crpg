@@ -28,6 +28,7 @@ public partial class MainViewModel : ObservableObject
     public static readonly string ProgramDataPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "Crpg Launcher");
 
     private static readonly string HashFileName = "CrpgHash.xml";
+    private static readonly string SteamProcessKey = @"Software\Valve\Steam\ActiveProcess";
     private static readonly string ConfigFileName = "config.json";
 
     private readonly ConcurrentQueue<string> _messageQueue = new();
@@ -58,12 +59,6 @@ public partial class MainViewModel : ObservableObject
 
     [ObservableProperty]
     private bool _isCrpgInstalled;
-
-    [ObservableProperty]
-    private bool _isSteamInitialized;
-
-    [ObservableProperty]
-    private bool _isSteamLoggedIn;
 
     public MainViewModel()
     {
@@ -242,45 +237,36 @@ public partial class MainViewModel : ObservableObject
         return canUpdate;
     }
 
-    private async Task IsSteamRunning()
+    private bool IsSteamReady()
     {
-        while (!IsSteamInitialized)
-        {
-            using RegistryKey? key = Registry.CurrentUser.OpenSubKey(@"Software\Valve\Steam\ActiveProcess");
-            if (key == null)
-            {
-                await Task.Delay(50);
-                continue;
-            }
+        using RegistryKey? key = Registry.CurrentUser.OpenSubKey(SteamProcessKey);
+        return IsSteamRunning() && key?.GetValue("ActiveUser") is int activeUser && activeUser != 0;
+    }
 
-            object? pidObj = key.GetValue("pid");
-            if (pidObj != null && (int)pidObj > 0)
-            {
-                Process steamProc = Process.GetProcessById((int)pidObj);
-                // Ensure that steam pid are steam (causes by reuse pid after steam crashes)
-                IsSteamInitialized = steamProc.ProcessName.Contains("steam", StringComparison.CurrentCultureIgnoreCase);
-            }
-
-            await Task.Delay(50);
-        }
-
-        while (!IsSteamLoggedIn)
-        {
-            using RegistryKey? key = Registry.CurrentUser.OpenSubKey(@"Software\Valve\Steam\ActiveProcess");
-            if (key == null)
-            {
-                continue;
-            }
-
-            object? activeUser = key.GetValue("ActiveUser");
-            IsSteamLoggedIn = activeUser != null && (int)activeUser > 0;
-        }
+    private bool IsSteamRunning()
+    {
+        using RegistryKey? key = Registry.CurrentUser.OpenSubKey(SteamProcessKey);
+        // After a crash of Steam, the pid stays in the registry and can belong to no process or to another one.
+        return key?.GetValue("pid") is int pid && Process.GetProcessesByName("steam").Any(p => p.Id == pid);
     }
 
     private async Task EnsureSteamReadyAsync()
     {
-        WriteToConsole("Waiting for Steam to be ready...");
-        await IsSteamRunning();
+        if (!IsSteamRunning())
+        {
+            WriteToConsole("Steam is not running. Starting Steam...");
+            Process.Start(new ProcessStartInfo { FileName = "steam://main/open", UseShellExecute = true, });
+        }
+
+        if (!IsSteamReady())
+        {
+            WriteToConsole("Waiting for Steam to be ready...");
+            while (!IsSteamReady())
+            {
+                await Task.Delay(500);
+            }
+        }
+
         WriteToConsole("Steam is ready.");
     }
 
@@ -501,14 +487,6 @@ public partial class MainViewModel : ObservableObject
 
         if (SelectedPlatform == Platform.Steam)
         {
-            // For Steam platform, ensure Steam is ready before launching
-            if (!IsSteamInitialized)
-            {
-                WriteToConsole("Steam is not running. Starting Steam...");
-                // Start Steam if not initialized
-                Process.Start(new ProcessStartInfo { FileName = "steam://main/open", UseShellExecute = true, });
-            }
-
             await EnsureSteamReadyAsync();
         }
 
