@@ -28,16 +28,21 @@ Here is the step to step guide to update that file:
 1. Put the new or changed `AssetPackages` (client) and `DsAssetPackages` (server) from Meow in the cRPG folders. The
    deployment gets the missing ones from the last patch
 2. Put the new or changed maps in the `SceneObj` folder of the client. The deployment copies them to the server
-3. If the items changed, export `data/items.json` and the thumbnails with the [exporter](exporter.md)
-4. Bump the version in `src/Directory.Build.props`, `src/Module.Server/SubModule.xml` and
+3. Bump the version in `src/Directory.Build.props`, `src/Module.Server/SubModule.xml` and
    `src/Module.Editor/SubModule.xml`. If Bannerlord was updated, also change `DependentVersion`
-5. Run `git commit -m 'mod: bump version vW.X.Y.Z' && git push && git tag vZ && git push --tags`
+4. Run `git commit -am 'mod: bump version vW.X.Y.Z' && git push && git tag vZ && git push --tags`
    where `W.X.Y` is the Bannerlord version and `Z` is the cRPG version
-6. Build Module.Client and Module.Server in Release from that commit, without uncommitted changes
-7. If the launcher changed, bump `src/Launcher/LauncherVersion.txt` and publish it in Release for `win-x64`
-8. With Steam running, [deploy](../deploy/README.md). It checks the files before touching any server, and uploads the mod
-   to the website and to the Steam Workshop
-9. Update Bannerlord on the game servers if needed:
+5. With Steam running, run `.\script\patch.ps1 -Beta`. It exports the thumbnails if the items or asset packages changed,
+   builds that version in Release and [deploys](../deploy/README.md) it to beta
+6. Test it with the Beta checkbox of the launcher. To fix something, start again from step 3 with a new version
+7. With Steam running, run `.\script\patch.ps1 -Production`. It deploys the same version, also to the Steam Workshop. If
+   master moved on since, run `git checkout vZ` first
+8. Update Bannerlord on the game servers if needed:
    `steamcmd +force_install_dir bannerlord +login anonymous +app_update 1863440 +exit`
-10. Write the patch notes by [drafting a new release](https://github.com/crpg2/crpg/releases/new) and choosing the tag
-    `vZ`. The website shows them
+9. Write the patch notes by [drafting a new release](https://github.com/crpg2/crpg/releases/new) and choosing the tag
+   `vZ`. The website shows them
+
+`data/items.json` is updated with the [exporter](exporter.md) in the same pull request as the item XMLs. The script stops
+if it was forgotten.
+
+If the launcher changed, `src/Launcher/LauncherVersion.txt` has to be bumped for the script to publish it.
