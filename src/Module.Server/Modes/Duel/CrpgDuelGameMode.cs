@@ -1,6 +1,7 @@
 ﻿#if CRPG_SERVER
 using Crpg.Module.Api;
 using Crpg.Module.Api.Models;
+using Crpg.Module.Common.Chambers;
 using Crpg.Module.Common.ChatCommands;
 using Crpg.Module.Rewards;
 #else
@@ -12,6 +13,7 @@ using TaleWorlds.MountAndBlade.View;
 using TaleWorlds.MountAndBlade.View.MissionViews;
 #endif
 using Crpg.Module.Common;
+using Crpg.Module.Common.HotConstants;
 using Crpg.Module.Common.VoiceCommands;
 using Crpg.Module.Common.AmmoQuiverChange;
 using Crpg.Module.Notifications;
@@ -123,6 +125,7 @@ internal class CrpgDuelGameMode : MissionBasedMultiplayerGameMode
                     new EquipmentControllerLeaveLogic(),
                     new CrpgUserManagerServer(crpgClient, _constants, CrpgGameMode.CRPGDuel),
                     new CrpgActivityLogsBehavior(null, chatBox, crpgClient),
+                    new CrpgChamberBehaviorServer(),
                     new ServerMetricsBehavior(),
                     new NotAllPlayersReadyComponent(),
                     new PopulationBasedEntityVisibilityBehavior(lobbyComponent),
@@ -130,6 +133,7 @@ internal class CrpgDuelGameMode : MissionBasedMultiplayerGameMode
                     new MultiplayerAchievementComponent(),
                     MissionMatchHistoryComponent.CreateIfConditionsAreMet(),
                     new MissionRecentPlayersComponent(),
+                    new HotConstantsClient(),
 #endif
                 });
     }

@@ -108,6 +108,7 @@ python script/fetch_assets.py server --client "$env:MB_CLIENT_PATH"
 ## More documentation
 
 - [AGENTS.md](AGENTS.md): what each project contains
+- [Chambers](doc/chambers.md): rules, live settings and log of the chamber blocks
 - [Exporter](doc/exporter.md): update `data/items.json` and the item thumbnails after changing the item XMLs
 - [Game events](doc/game_events.md): what the game server sends for the quests
 - [Update Mod](doc/update-mod.md) and [Deployment](deploy/README.md): release a patch or a beta
