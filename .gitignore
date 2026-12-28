@@ -451,6 +451,7 @@ stats.html
 *.ttf
 
 !src/WebUI/public/*.png
+!src/WebUI/public/*.ico
 !src/WebUI/public/*.webp
 !src/WebUI/public/images/**/*.webp
 src/WebUI/public/items/
