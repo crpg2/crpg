@@ -481,7 +481,13 @@ public partial class MainViewModel : ObservableObject
         Close();
     }
 
+    // Without a parameter: the button passes none, and a command with a bool parameter is disabled without it.
     [RelayCommand(CanExecute = nameof(CanUpdate))]
+    private Task UpdateGameFiles()
+    {
+        return UpdateGameFilesAsync();
+    }
+
     private async Task UpdateGameFilesAsync(bool autoRequested = false)
     {
         IsUpdating = true;
