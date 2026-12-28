@@ -14,9 +14,6 @@
     <InvariantGlobalization>false</InvariantGlobalization>
     <NoWarn>$(NoWarn);NU1701</NoWarn>
     <RootNamespace>LauncherV3</RootNamespace>
-  </PropertyGroup>
-
-  <PropertyGroup Condition="Exists('crpg_launcher_icon.ico')">
     <ApplicationIcon>crpg_launcher_icon.ico</ApplicationIcon>
   </PropertyGroup>
 
@@ -28,11 +25,11 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Resource Include="background.png" Condition="Exists('background.png')" />
-    <Resource Include="discord.png" Condition="Exists('discord.png')" />
-    <Resource Include="website.png" Condition="Exists('website.png')" />
+    <Resource Include="background.png" />
+    <Resource Include="discord.png" />
+    <Resource Include="website.png" />
     <Resource Include="LauncherVersion.txt" />
-    <Resource Include="Catwalzhari.ttf" Condition="Exists('Catwalzhari.ttf')" />
+    <Resource Include="Catwalzhari.ttf" />
   </ItemGroup>
 
 </Project>

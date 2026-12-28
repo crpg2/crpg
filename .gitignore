@@ -456,6 +456,9 @@ stats.html
 src/WebUI/public/items/
 
 # cRPG Launcher
+!src/Launcher/*.png
+!src/Launcher/*.ico
+!src/Launcher/*.ttf
 !src/cRPGUpdater/Properties/PublishProfiles/FolderProfile.pubxml
 
 .mono
