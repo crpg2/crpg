@@ -25,7 +25,9 @@ public partial class MainViewModel : ObservableObject
         Epic,
     }
 
-    public static readonly string ProgramDataPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "Crpg Launcher");
+    public static readonly string ProgramDataPath =
+        Environment.GetCommandLineArgs().SkipWhile(a => a != "--data-folder").Skip(1).FirstOrDefault()
+        ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "Crpg Launcher");
 
     private static readonly string HashFileName = "CrpgHash.xml";
     private static readonly string ConfigFileName = "config.json";
