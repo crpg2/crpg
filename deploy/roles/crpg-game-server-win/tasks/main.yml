@@ -1,10 +1,15 @@
 ---
 
+- import_role:
+    name: crpg-module-check
+    tasks_from: server-files
+
 - name: compress locally game server
   archive:
     path: "{{ crpg_game_server_local_path }}/Modules/cRPG/*"
     dest: /tmp/crpg-server.zip
     format: zip
+    exclusion_patterns: "{{ crpg_server_exclusions }}"
   delegate_to: localhost
   become: false
 
