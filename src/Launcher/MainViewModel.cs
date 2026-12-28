@@ -171,6 +171,9 @@ public partial class MainViewModel : ObservableObject
             if (App.DataFolder != null)
             {
                 WriteToConsole("The installed Bannerlord is not used with --data-folder");
+                Config.LastPlatform = platform;
+                WriteConfig();
+                NotifyUI();
                 return;
             }
 
