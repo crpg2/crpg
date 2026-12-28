@@ -1,6 +1,6 @@
 ---
 
-- name: get the server assets and maps missing locally from the last patch
+- name: get the maps of the client and the server assets missing locally
   command:
     argv:
       - python3
@@ -15,7 +15,7 @@
   delegate_to: localhost
   become: false
 
-- name: show the server files taken from the last patch
+- name: show the server files that were missing or outdated
   debug:
     msg: "{{ crpg_fetch_result.stdout_lines }}"
   when: crpg_fetch_result is changed

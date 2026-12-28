@@ -31,6 +31,8 @@ The asset packages, maps and `ModuleSounds` missing from the cRPG folders of the
 c-rpg.eu, i.e. the last patch. The ones already there are deployed as they are, so delete the outdated ones first. To
 remove some from the mod, delete them and add them to `data/removed-assets.txt`.
 
+The maps of the client replace the ones of the server, so change them in the client folder only.
+
 The settings of each environment are in `inventories`, what they have in common is in `group_vars`. Each one has its own
 vault password: `secret` for production and `secret-beta` for beta.
 

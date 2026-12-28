@@ -1,12 +1,14 @@
 """Completes the cRPG folder of the game client or server with the assets of the last patch.
 
-Only what is missing is downloaded: the files already in the folder are the ones of the next patch.
+Only what is missing is downloaded: the files already in the folder are the ones of the next patch. The maps of the client
+are copied to the server, so a new or changed map only has to be in the client.
 
   python fetch_assets.py client "<Bannerlord folder>"
   python fetch_assets.py server "<dedicated server folder>" --client "<Bannerlord folder>"
 """
 
 import argparse
+import filecmp
 import io
 import os
 import shutil
@@ -107,8 +109,38 @@ def fetch_client(module, url, removed, temp):
         list(pool.map(lambda job: fetch_tar(*job), jobs))
 
 
+def map_files(folder):
+    return {
+        os.path.relpath(os.path.join(root, name), folder) for root, _, names in os.walk(folder) for name in names
+    }
+
+
+def is_same_map(first, second):
+    files = map_files(first)
+    return files == map_files(second) and all(
+        filecmp.cmp(os.path.join(first, name), os.path.join(second, name)) for name in files
+    )
+
+
+def copy_client_maps(module, client_module, removed, temp):
+    source = os.path.join(client_module, "SceneObj")
+    target = os.path.join(module, "SceneObj")
+    names = sorted(local_names(source) - removed)
+    with ThreadPoolExecutor(4) as pool:
+        same = pool.map(lambda name: is_same_map(os.path.join(source, name), os.path.join(target, name)), names)
+        changed = [name for name, is_same in zip(names, same) if not is_same]
+    for name in changed:
+        copy = os.path.join(temp, "client", name)
+        shutil.copytree(os.path.join(source, name), copy)
+        if os.path.isdir(os.path.join(target, name)):
+            os.makedirs(os.path.join(temp, "replaced"), exist_ok=True)
+            os.replace(os.path.join(target, name), os.path.join(temp, "replaced", name))
+        install(copy, module, "SceneObj", name)
+
+
 def fetch_server(module, url, removed, temp, client_module):
-    client_maps = local_names(os.path.join(client_module, "SceneObj")) if client_module else set()
+    if client_module:
+        copy_client_maps(module, client_module, removed, temp)
     with zipfile.ZipFile(io.BufferedReader(RemoteFile(f"{url}/cRPGServer.zip"), 8 * 1024 * 1024)) as archive:
         for folder in ("DsAssetPackages", "SceneObj"):
             members = {}
@@ -119,19 +151,15 @@ def fetch_server(module, url, removed, temp, client_module):
             if not members:
                 sys.exit(f"{url}/cRPGServer.zip has no {folder}")
             for name in missing_names(module, folder, set(members), removed):
-                source = os.path.join(temp, folder, name)
-                if folder == "SceneObj" and name in client_maps:
-                    shutil.copytree(os.path.join(client_module, folder, name), source)
-                else:
-                    archive.extractall(temp, members[name])
-                install(source, module, folder, name)
+                archive.extractall(temp, members[name])
+                install(os.path.join(temp, folder, name), module, folder, name)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("target", choices=["client", "server"])
     parser.add_argument("game_path")
-    parser.add_argument("--client", help="Bannerlord folder, to take the maps missing from the server")
+    parser.add_argument("--client", help="Bannerlord folder, whose maps replace the ones of the server")
     parser.add_argument("--url", default="https://c-rpg.eu")
     args = parser.parse_args()
 
