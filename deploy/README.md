@@ -8,6 +8,22 @@
 - [node.js](https://nodejs.org)
 - OPT: `pip install datadog pyyaml packaging`
 
+## Release a patch
+
+From Windows, on a commit that bumps the version and is tagged, `.\script\patch.ps1 -Beta` builds the mod and deploys it to
+beta. Then `.\script\patch.ps1 -Production` deploys the same version to production. It needs the vault passwords in this
+folder and the requirements below in a WSL distro named `crpg`. The steps before it are in
+[Update Mod](../doc/update-mod.md).
+
+To deploy from a new PC:
+
+- set `MB_CLIENT_PATH` and `MB_SERVER_PATH` in Windows to the folders of Bannerlord and its dedicated server
+- have a Steam account that can update the Workshop item
+- get the vault passwords, and have your SSH public key added to the hosts
+- if the WSL distro has another name than `crpg`, add `-WslDistro <name>`
+
+`-CheckOnly` does everything except deploying: it exports, builds, gets the missing assets and runs the checks.
+
 ## Run
 
 - upload your SSH public key to all hosts

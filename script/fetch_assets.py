@@ -5,6 +5,8 @@ are copied to the server, so a new or changed map only has to be in the client.
 
   python fetch_assets.py client "<Bannerlord folder>"
   python fetch_assets.py server "<dedicated server folder>" --client "<Bannerlord folder>"
+
+The folder is MB_CLIENT_PATH or MB_SERVER_PATH by default.
 """
 
 import argparse
@@ -158,18 +160,21 @@ def fetch_server(module, url, removed, temp, client_module):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("target", choices=["client", "server"])
-    parser.add_argument("game_path")
+    parser.add_argument("game_path", nargs="?")
     parser.add_argument("--client", help="Bannerlord folder, whose maps replace the ones of the server")
     parser.add_argument("--url", default="https://c-rpg.eu")
     args = parser.parse_args()
 
-    module = os.path.join(args.game_path, "Modules", "cRPG")
+    game_path = args.game_path or os.environ.get(f"MB_{args.target.upper()}_PATH")
+    if not game_path:
+        sys.exit(f"MB_{args.target.upper()}_PATH is not set")
+    module = os.path.join(game_path, "Modules", "cRPG")
     if not os.path.isdir(module):
         sys.exit(f"{module} doesn't exist, build the mod first")
     removed = read_removed_names()
 
     # In the game folder to be on the same disk, and out of the module so that it is never deployed.
-    with tempfile.TemporaryDirectory(prefix=".crpg-fetch-", dir=args.game_path) as temp:
+    with tempfile.TemporaryDirectory(prefix=".crpg-fetch-", dir=game_path) as temp:
         if args.target == "client":
             fetch_client(module, args.url, removed, temp)
         else:
