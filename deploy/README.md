@@ -27,6 +27,10 @@ To deploy only a part, add the roles to run, e.g. `--tags crpg-web-ui,crpg-web-a
 Publishing the mod needs `MB_CLIENT_PATH` and `MB_SERVER_PATH`, as WSL paths (`/mnt/c/...`), and a clone rather than a
 git worktree, that git can't read from WSL.
 
+The asset packages, maps and `ModuleSounds` missing from the cRPG folders of the client and server are taken from
+c-rpg.eu, i.e. the last patch. The ones already there are deployed as they are, so delete the outdated ones first. To
+remove some from the mod, delete them and add `-e crpg_removed_files=old.tpac,crpg_battle_old`.
+
 The settings of each environment are in `inventories`, what they have in common is in `group_vars`. Each one has its own
 vault password: `secret` for production and `secret-beta` for beta.
 

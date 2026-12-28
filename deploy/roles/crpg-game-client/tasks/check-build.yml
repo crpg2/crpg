@@ -1,5 +1,20 @@
 ---
 
+- name: get the assets and maps missing locally from the last patch
+  command:
+    argv:
+      - python3
+      - "{{ playbook_dir | dirname }}/script/fetch_assets.py"
+      - client
+      - "{{ crpg_game_client_local_path }}"
+      - --url={{ crpg_assets_url }}
+      - --removed={{ crpg_removed_files | default('') }}
+  register: crpg_fetch_result
+  changed_when: "'fetched' in crpg_fetch_result.stdout"
+  when: crpg_game_client_local_path | length > 0
+  delegate_to: localhost
+  become: false
+
 - import_role:
     name: crpg-module-check
   vars:
