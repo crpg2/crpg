@@ -28,7 +28,6 @@ public partial class MainViewModel : ObservableObject
     public static readonly string ProgramDataPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "Crpg Launcher");
 
     private static readonly string HashFileName = "CrpgHash.xml";
-    private static readonly string SteamProcessKey = @"Software\Valve\Steam\ActiveProcess";
     private static readonly string ConfigFileName = "config.json";
 
     private readonly ConcurrentQueue<string> _messageQueue = new();
@@ -239,35 +238,11 @@ public partial class MainViewModel : ObservableObject
 
     private bool IsSteamReady()
     {
-        using RegistryKey? key = Registry.CurrentUser.OpenSubKey(SteamProcessKey);
-        return IsSteamRunning() && key?.GetValue("ActiveUser") is int activeUser && activeUser != 0;
-    }
-
-    private bool IsSteamRunning()
-    {
-        using RegistryKey? key = Registry.CurrentUser.OpenSubKey(SteamProcessKey);
+        using RegistryKey? key = Registry.CurrentUser.OpenSubKey(@"Software\Valve\Steam\ActiveProcess");
         // After a crash of Steam, the pid stays in the registry and can belong to no process or to another one.
-        return key?.GetValue("pid") is int pid && Process.GetProcessesByName("steam").Any(p => p.Id == pid);
-    }
-
-    private async Task EnsureSteamReadyAsync()
-    {
-        if (!IsSteamRunning())
-        {
-            WriteToConsole("Steam is not running. Starting Steam...");
-            Process.Start(new ProcessStartInfo { FileName = "steam://main/open", UseShellExecute = true, });
-        }
-
-        if (!IsSteamReady())
-        {
-            WriteToConsole("Waiting for Steam to be ready...");
-            while (!IsSteamReady())
-            {
-                await Task.Delay(500);
-            }
-        }
-
-        WriteToConsole("Steam is ready.");
+        bool isRunning = key?.GetValue("pid") is int pid && Process.GetProcessesByName("steam").Any(p => p.Id == pid);
+        // 0 when nobody is logged in. Proton doesn't set it.
+        return isRunning && key?.GetValue("ActiveUser") is not 0;
     }
 
     private async Task CheckNewVersion()
@@ -477,7 +452,7 @@ public partial class MainViewModel : ObservableObject
     }
 
     [RelayCommand(CanExecute = nameof(CanStartCrpg))]
-    private async Task StartCrpg()
+    private void StartCrpg()
     {
         if (GameLocation == null)
         {
@@ -485,9 +460,14 @@ public partial class MainViewModel : ObservableObject
             return;
         }
 
-        if (SelectedPlatform == Platform.Steam)
+        if (SelectedPlatform == Platform.Steam && !IsSteamReady())
         {
-            await EnsureSteamReadyAsync();
+            MessageBox.Show(
+                "Open Steam and log in, then start cRPG again.",
+                "Steam is not ready",
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
+            return;
         }
 
         WriteToConsole("Launching Bannerlord...");
