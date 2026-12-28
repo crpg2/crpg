@@ -1,0 +1,20 @@
+---
+
+# Running a server locally leaves logs and configurations, sometimes with passwords, and cRPGServer.zip is public.
+- name: find the server files that are only local
+  shell: |
+    ls -1 "{{ playbook_dir | dirname }}/src/Module.Server/MapRotation" | sort > /tmp/crpg-map-rotation.txt
+    ls -1 | grep '\.txt$' | sort | comm -23 - /tmp/crpg-map-rotation.txt
+    rm /tmp/crpg-map-rotation.txt
+  args:
+    chdir: "{{ crpg_game_server_local_path }}/Modules/cRPG"
+  environment:
+    LC_ALL: C
+  register: crpg_local_server_files_result
+  changed_when: false
+  delegate_to: localhost
+  become: false
+
+- name: set the server files to leave out
+  set_fact:
+    crpg_server_exclusions: "{{ ['*cRPG/Logs', '*cRPG/Logs/*'] + (crpg_local_server_files_result.stdout_lines | map('regex_replace', '^', '*cRPG/') | list) }}"
