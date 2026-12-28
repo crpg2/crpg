@@ -59,12 +59,6 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty]
     private bool _isCrpgInstalled;
 
-    [ObservableProperty]
-    private bool _isSteamInitialized;
-
-    [ObservableProperty]
-    private bool _isSteamLoggedIn;
-
     public MainViewModel()
     {
         PlatformOptions = Enum.GetValues(typeof(Platform)).Cast<Platform>().ToList();
@@ -242,46 +236,13 @@ public partial class MainViewModel : ObservableObject
         return canUpdate;
     }
 
-    private async Task IsSteamRunning()
+    private bool IsSteamReady()
     {
-        while (!IsSteamInitialized)
-        {
-            using RegistryKey? key = Registry.CurrentUser.OpenSubKey(@"Software\Valve\Steam\ActiveProcess");
-            if (key == null)
-            {
-                await Task.Delay(50);
-                continue;
-            }
-
-            object? pidObj = key.GetValue("pid");
-            if (pidObj != null && (int)pidObj > 0)
-            {
-                Process steamProc = Process.GetProcessById((int)pidObj);
-                // Ensure that steam pid are steam (causes by reuse pid after steam crashes)
-                IsSteamInitialized = steamProc.ProcessName.Contains("steam", StringComparison.CurrentCultureIgnoreCase);
-            }
-
-            await Task.Delay(50);
-        }
-
-        while (!IsSteamLoggedIn)
-        {
-            using RegistryKey? key = Registry.CurrentUser.OpenSubKey(@"Software\Valve\Steam\ActiveProcess");
-            if (key == null)
-            {
-                continue;
-            }
-
-            object? activeUser = key.GetValue("ActiveUser");
-            IsSteamLoggedIn = activeUser != null && (int)activeUser > 0;
-        }
-    }
-
-    private async Task EnsureSteamReadyAsync()
-    {
-        WriteToConsole("Waiting for Steam to be ready...");
-        await IsSteamRunning();
-        WriteToConsole("Steam is ready.");
+        using RegistryKey? key = Registry.CurrentUser.OpenSubKey(@"Software\Valve\Steam\ActiveProcess");
+        // After a crash of Steam, the pid stays in the registry and can belong to no process or to another one.
+        bool isRunning = key?.GetValue("pid") is int pid && Process.GetProcessesByName("steam").Any(p => p.Id == pid);
+        // 0 when nobody is logged in. Proton doesn't set it.
+        return isRunning && key?.GetValue("ActiveUser") is not 0;
     }
 
     private async Task CheckNewVersion()
@@ -491,7 +452,7 @@ public partial class MainViewModel : ObservableObject
     }
 
     [RelayCommand(CanExecute = nameof(CanStartCrpg))]
-    private async Task StartCrpg()
+    private void StartCrpg()
     {
         if (GameLocation == null)
         {
@@ -499,17 +460,14 @@ public partial class MainViewModel : ObservableObject
             return;
         }
 
-        if (SelectedPlatform == Platform.Steam)
+        if (SelectedPlatform == Platform.Steam && !IsSteamReady())
         {
-            // For Steam platform, ensure Steam is ready before launching
-            if (!IsSteamInitialized)
-            {
-                WriteToConsole("Steam is not running. Starting Steam...");
-                // Start Steam if not initialized
-                Process.Start(new ProcessStartInfo { FileName = "steam://main/open", UseShellExecute = true, });
-            }
-
-            await EnsureSteamReadyAsync();
+            MessageBox.Show(
+                "Open Steam and log in, then start cRPG again.",
+                "Steam is not ready",
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
+            return;
         }
 
         WriteToConsole("Launching Bannerlord...");
@@ -523,7 +481,13 @@ public partial class MainViewModel : ObservableObject
         Close();
     }
 
+    // Without a parameter: the button passes none, and a command with a bool parameter is disabled without it.
     [RelayCommand(CanExecute = nameof(CanUpdate))]
+    private Task UpdateGameFiles()
+    {
+        return UpdateGameFilesAsync();
+    }
+
     private async Task UpdateGameFilesAsync(bool autoRequested = false)
     {
         IsUpdating = true;
