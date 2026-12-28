@@ -86,8 +86,9 @@ The client relies on the server so you have to run both.
 By default, the game server is not connected to the main cRPG server so you don't get
 your characters when joining a server but a character is created with random items and
 characteristics. To connect it to a Web API you need to set the environment variables
-`CRPG_API_BASE_URL`, which the launch profiles set to beta or production, and `CRPG_API_KEY`. For a local Web API, they
-are `https://localhost:8000` and the `ClientSecret` of `crpg-game-server` in `src/WebApi/appsettings.Development.json`.
+`CRPG_API_BASE_URL` and `CRPG_API_KEY`. Set the first one in the launch profile: each profile has its own value, beta or
+production, which replaces the one of Windows. For a local Web API, they are `https://localhost:8000` and the
+`ClientSecret` of `crpg-game-server` in `src/WebApi/appsettings.Development.json`.
 
 Custom cRPG items, maps and sounds are not stored in the git repository. If you need them for development, build the mod
 then download the ones of the last patch, several GB, with [Python](https://www.python.org/downloads) 3.12 or later.

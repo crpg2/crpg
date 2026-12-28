@@ -78,7 +78,7 @@ To run it without typing the passphrase of your SSH key, for example from a scri
 pass its socket:
 
 ```powershell
-$env:SSH_AUTH_SOCK = "/root/.ssh/agent.sock"
+$env:SSH_AUTH_SOCK = "/home/<user>/.ssh/agent.sock"
 $env:WSLENV = "SSH_AUTH_SOCK"
 .\script\patch.ps1 -Beta
 ```
@@ -99,8 +99,9 @@ This leaves the mod out. Add `-e crpg_publish_mod=true` to also publish it for t
 goes to the Steam Workshop.
 
 `script/deploy.sh` runs the same command with what is not in git, i.e. the item thumbnails, the launcher and the vault
-passwords, taken from the Windows checkout. To deploy only the website and the API of the latest master to beta, run it
-in the clone that `patch.ps1` creates:
+passwords, taken from the Windows checkout. If master has new items since the last export, run the
+[exporter](../doc/exporter.md) first to get their thumbnails. To deploy only the website and the API of the latest master
+to beta, run it in the clone that `patch.ps1` creates:
 
 ```bash
 cd ~/crpg-deploy
