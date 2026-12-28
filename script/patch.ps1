@@ -4,9 +4,9 @@ Builds a tagged version of the mod in Release and deploys it from WSL.
 
 .DESCRIPTION
 The version has to be bumped, committed, tagged v<cRPG version> and pushed before. Only a tagged commit is deployed, so
-that production gets what was tested on beta. If master moved on since, check out the tag.
+that a version is always the same build. If master moved on since, check out the tag.
 
-Put the new or changed asset packages and maps in the cRPG folders of the client and server before running it.
+Put the new or changed assets in the cRPG folders of the client and server before running it, see doc/update-mod.md.
 
 It exports the items and thumbnails first, by building the mod in Debug and starting the game, which needs Steam. It stops
 if items.json is not up to date.
