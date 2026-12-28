@@ -22,6 +22,15 @@ To deploy from a new PC:
 - get the vault passwords, and have your SSH public key added to the hosts
 - if the WSL distro has another name than `crpg`, add `-WslDistro <name>`
 
+To run it without typing the passphrase of your SSH key, for example from a script, load the key into an agent in WSL and
+pass its socket:
+
+```powershell
+$env:SSH_AUTH_SOCK = "/root/.ssh/agent.sock"
+$env:WSLENV = "SSH_AUTH_SOCK"
+.\script\patch.ps1 -Beta
+```
+
 `-CheckOnly` does everything except deploying: it exports, builds, gets the missing assets and runs the checks.
 
 ## Run
