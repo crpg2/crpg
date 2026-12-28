@@ -10,10 +10,10 @@
 
 ## Release a patch
 
-From Windows, `.\script\bump.ps1 <version>` bumps the version, tags it and pushes. Then `.\script\patch.ps1 -Beta`
-builds that version of the mod and deploys it to beta, and `.\script\patch.ps1 -Production` deploys the same version to
-production. The deployment needs the vault passwords in this folder and the requirements below in a WSL distro named
-`crpg`. The other steps are in [Update Mod](../doc/update-mod.md).
+From Windows, `.\script\bump.ps1 <version>` bumps the version, tags it and pushes. Then `.\script\patch.ps1 -Production`
+builds that version of the mod and deploys it to production, or `.\script\patch.ps1 -Beta` to beta. The deployment
+needs the vault passwords in this folder and the requirements below in a WSL distro named `crpg`. The other steps are in
+[Update Mod](../doc/update-mod.md).
 
 To deploy from a new PC:
 

@@ -23,25 +23,60 @@ Here is the step to step guide to update that file:
 16. Click `Publish` and select a random location such as `Desktop`
 17. In the generated files, you'll get the `AssetPackages/pack0.tpac`. All the rest can be trashed
 
-## Update Client/Server Mod
+## Release a Patch
 
-1. Put the new or changed `AssetPackages` (client) and `DsAssetPackages` (server) from Meow in the cRPG folders. The
-   deployment gets the missing ones from the last patch
-2. Put the new or changed maps in the `SceneObj` folder of the client. The deployment copies them to the server
-3. Run `.\script\bump.ps1 W.X.Y.Z`, where `W.X.Y` is the Bannerlord version and `Z` is the cRPG version. It gets the latest
+A regular patch goes to all the players, through c-rpg.eu and the Steam Workshop. A beta only goes to namidaka.fr, for the
+Beta checkbox of the launcher. They are two separate processes: a regular patch doesn't need a beta first.
+
+Both are run from the main checkout, with Steam running. The PC needs what is listed in
+[Deployment](../deploy/README.md).
+
+### Before Any Patch
+
+Put the new or changed assets in `Modules/cRPG`:
+
+| Assets                       | Folder            | Where                                          |
+| ---------------------------- | ----------------- | ---------------------------------------------- |
+| Client packages, from Meow   | `AssetPackages`   | `%MB_CLIENT_PATH%`                             |
+| Server packages, from Meow   | `DsAssetPackages` | `%MB_SERVER_PATH%`                             |
+| Maps                         | `SceneObj`        | `%MB_CLIENT_PATH%`, copied to the server later |
+| Module sounds                | `ModuleSounds`    | `%MB_CLIENT_PATH%`                             |
+
+- The deployment gets the missing packages and maps from the last regular patch, also for a beta. It deploys the ones
+  already there as they are, so replace the outdated ones
+- It only gets `ModuleSounds` if the whole folder is missing, so add new sounds to the existing folder
+
+These changes have to be on master before the version is bumped:
+
+- `data/items.json`, updated with the [exporter](exporter.md) in the same pull request as the item XMLs. `patch.ps1` stops
+  if it was forgotten
+- `src/Module.Server/ModuleData/module_sounds.xml`, with an entry for each new module sound
+- `data/removed-assets.txt`, with the packages and maps to remove from the mod. Delete them from the cRPG folders of the
+  client and server too
+- `src/Launcher/LauncherVersion.txt`, bumped if the launcher changed. Otherwise `patch.ps1` doesn't publish it
+
+### Regular Patch
+
+1. Optionally, run `.\script\patch.ps1 -Production -CheckOnly`. It exports, builds and checks everything without
+   deploying, and doesn't need the version to be bumped
+2. Run `.\script\bump.ps1 W.X.Y.Z`, where `W.X.Y` is the Bannerlord version and `Z` is the cRPG version. It gets the latest
    master, updates `src/Directory.Build.props`, `src/Module.Server/SubModule.xml` and `src/Module.Editor/SubModule.xml`,
    commits, tags `vZ` and pushes both. Master is protected, so only admins can push it
-4. With Steam running, run `.\script\patch.ps1 -Beta`. It exports the items and thumbnails, builds that
-   version in Release and [deploys](../deploy/README.md) it to beta
-5. Test it with the Beta checkbox of the launcher. To fix something, start again from step 3 with a new version
-6. With Steam running, run `.\script\patch.ps1 -Production`. It deploys the same version, also to the Steam Workshop. If
-   master moved on since, run `git checkout vZ` first
-7. Update Bannerlord on the game servers if needed:
+3. Run `.\script\patch.ps1 -Production`. It exports the items and thumbnails, builds that version in Release and deploys
+   the website, the API, the mod and, if it changed, the launcher to c-rpg.eu, then the mod to the Steam Workshop. If
+   master moved on since the bump, run `git checkout vZ` first
+4. Update Bannerlord on the game servers if needed:
    `steamcmd +force_install_dir bannerlord +login anonymous +app_update 1863440 +exit`
-8. Write the patch notes by [drafting a new release](https://github.com/crpg2/crpg/releases/new) and choosing the tag
+5. Write the patch notes by [drafting a new release](https://github.com/crpg2/crpg/releases/new) and choosing the tag
    `vZ`. The website shows them
 
-`data/items.json` is updated with the [exporter](exporter.md) in the same pull request as the item XMLs. The script stops
-if it was forgotten.
+### Beta
 
-If the launcher changed, `src/Launcher/LauncherVersion.txt` has to be bumped for the script to publish it.
+1. Run `.\script\bump.ps1 W.X.Y.Z`, as for a regular patch. Only a tagged version can be deployed, so each beta takes a
+   cRPG version
+2. Run `.\script\patch.ps1 -Beta`. It does the same as for a regular patch, but deploys to namidaka.fr and never to the
+   Steam Workshop
+3. Test it with the Beta checkbox of the launcher. To fix something, start again from step 1 with a new version
+
+To deploy only the website and the API to beta, no version is needed: copy `src/WebUI/public/items` to the WSL clone and
+run the beta command of [Deployment](../deploy/README.md#run) there.

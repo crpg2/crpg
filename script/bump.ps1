@@ -81,7 +81,7 @@ try {
         throw
     }
 
-    Write-Host "`nv$Version is tagged $tag and pushed. Deploy it with .\script\patch.ps1 -Beta" -ForegroundColor Green
+    Write-Host "`nv$Version is tagged $tag and pushed. Deploy it with .\script\patch.ps1 -Production, or -Beta for beta" -ForegroundColor Green
 } finally {
     Pop-Location
 }
