@@ -52,7 +52,11 @@ They are hot constants: a moderator or an admin changes them in the chat, and th
 | 11 | 0 | Tell the attempts to both players in the chat (1) |
 
 - The window has the same width at any ping only if its latest start (2) is at least the maximum ping compensated (4).
-- The engine never stuns the attacker for less than `stun_period_bounce` (0.338 s). A swing has a base stun of 0.1 s, so setting 8 has no effect on it below 0.24.
+- Setting 8 is added to a base stun of 0.1 s for a swing and 0.67 s for a thrust. The total stays between `stun_period_bounce` (0.338 s) and `StunPeriodMax` (0.8 s), like for a native chamber. So below 0.24 it changes nothing for a swing, and above 0.13 it changes nothing for a thrust.
+
+### Bots
+
+Bots chamber with the same rules, with no ping to compensate. They try on purpose when the swing of their enemy is between 10 and 40 % of its release, with a chance of at most about 4 % per decision (half of `AiTryChamberAttackOnDecide`). The engine doesn't look at the chamber window for this (`Agent_ai::try_chamber_attack`).
 
 ### Log
 
