@@ -70,6 +70,10 @@
     crpg_changed_maps: "{{ (hash_diff_result.stdout | from_json).maps }}"
     crpg_rest_changed: "{{ (hash_diff_result.stdout | from_json).rest }}"
 
+- name: Show the assets and maps that replace the live ones
+  debug:
+    msg: "{{ crpg_changed_assets + crpg_changed_maps }}"
+
 - name: Get list of directories in SceneObj
   shell:
     cmd: 'ls -d "{{ crpg_game_client_local_path }}/Modules/cRPG/SceneObj/"*'

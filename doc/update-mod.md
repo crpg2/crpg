@@ -25,8 +25,9 @@ Here is the step to step guide to update that file:
 
 ## Update Client/Server Mod
 
-1. If new models or items are part of the patch, get `AssetPackages` (client) and `DsAssetPackages` (server) from Meow
-2. Put the new maps in the `SceneObj` folder of both the client and the server
+1. Put the new or changed `AssetPackages` (client) and `DsAssetPackages` (server) from Meow in the cRPG folders. The
+   deployment gets the missing ones from the last patch
+2. Put the new or changed maps in the `SceneObj` folder of the client. The deployment copies them to the server
 3. If the items changed, export `data/items.json` and the thumbnails with the [exporter](exporter.md)
 4. Bump the version in `src/Directory.Build.props`, `src/Module.Server/SubModule.xml` and
    `src/Module.Editor/SubModule.xml`. If Bannerlord was updated, also change `DependentVersion`

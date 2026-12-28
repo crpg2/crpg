@@ -4,12 +4,9 @@
 
 - name: get the live version
   uri:
-    url: "https://{{ crpg_domain_name }}/{{ item }}"
+    url: "https://{{ crpg_domain_name }}/SubModule.xml"
     return_content: true
     status_code: [200, 404]
-  loop: [SubModule.xml, hash.xml]
-  loop_control:
-    label: "{{ item }}"
   register: crpg_live_result
   delegate_to: localhost
   become: false
@@ -19,31 +16,9 @@
   assert:
     that: >-
       crpg_allow_same_version | default(false) | bool
-      or 'value="v' + crpg_build_result.stdout_lines[2] + '"' not in crpg_live_result.results[0].content
+      or 'value="v' + crpg_build_result.stdout_lines[2] + '"' not in crpg_live_result.content
     fail_msg: >-
       {{ crpg_build_result.stdout_lines[2] }} is already live. Bump the version, or if the binaries didn't change,
       add -e crpg_allow_same_version=true
-  delegate_to: localhost
-  become: false
-
-- name: list the local asset packages and maps
-  command: ls AssetPackages SceneObj
-  args:
-    chdir: "{{ crpg_game_client_local_path }}/Modules/cRPG"
-  register: crpg_local_files_result
-  changed_when: false
-  delegate_to: localhost
-  become: false
-
-- name: assert that no live asset package or map is missing
-  assert:
-    that: crpg_allow_removals | default(false) | bool or crpg_missing_files | length == 0
-    fail_msg: >-
-      The launcher would delete these files from the players' games: {{ crpg_missing_files | join(', ') }}.
-      If they are removed on purpose, add -e crpg_allow_removals=true
-  vars:
-    crpg_missing_files: "{{ crpg_live_result.results[1].content
-      | regex_findall('<(?:Asset|Map) Name=\"([^\"]+)\"')
-      | difference(crpg_local_files_result.stdout_lines) }}"
   delegate_to: localhost
   become: false

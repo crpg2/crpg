@@ -6,3 +6,6 @@ datadog_dotnet_tracer_version: 3.39.0
 
 crpg_game_client_local_path: "{{ lookup('env', 'MB_CLIENT_PATH') }}"
 crpg_game_server_local_path: "{{ lookup('env', 'MB_SERVER_PATH') }}"
+
+# Where the assets and maps missing locally come from. Always production, that has the last patch.
+crpg_assets_url: https://c-rpg.eu
