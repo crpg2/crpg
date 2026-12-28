@@ -22,7 +22,7 @@ To deploy from a new PC:
 - get the vault passwords, and have your SSH public key added to the hosts
 - if the WSL distro has another name than `crpg`, add `-WslDistro <name>`
 
-`-CheckOnly` checks what is in the cRPG folders without building or deploying anything.
+`-CheckOnly` does everything except deploying: it exports, builds, gets the missing assets and runs the checks.
 
 ## Run
 

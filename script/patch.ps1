@@ -15,15 +15,13 @@ mod in Debug and starting the game, which needs Steam. It stops if items.json is
 .\script\patch.ps1 -Beta
 
 .EXAMPLE
-.\script\patch.ps1 -Production -RemovedFiles old.tpac, crpg_battle_old
+.\script\patch.ps1 -Production
 #>
 param(
     [Parameter(Mandatory, ParameterSetName = "Beta")][switch]$Beta,
     [Parameter(Mandatory, ParameterSetName = "Production")][switch]$Production,
-    # Only checks the repository and the files currently in the cRPG folders.
+    # Does everything except deploying, also for a commit that is not tagged.
     [switch]$CheckOnly,
-    # Asset packages and maps that this version removes from the mod.
-    [string[]]$RemovedFiles = @(),
     [string[]]$AnsibleArgs = @(),
     [string]$WslDistro = "crpg",
     # Relative to the home folder of the distro. Cloned if it doesn't exist.
@@ -63,7 +61,7 @@ function Invoke-Export {
     Write-Host "Exporting the items and thumbnails" -ForegroundColor Cyan
     Invoke-Native dotnet ("build", "src/Module.Client", "-c", "Debug", "--nologo", "-v", "minimal")
     # The thumbnails need all the asset packages.
-    Invoke-InClone (@("python3", "$WslClone/script/fetch_assets.py", "client", "--removed=$($RemovedFiles -join ",")"))
+    Invoke-InClone (@("python3", "$WslClone/script/fetch_assets.py", "client"))
     & (Join-Path $PSScriptRoot "exporter.ps1") -Export items, thumbnails
     if (git status --porcelain) {
         git --no-pager diff --stat | Out-Host
@@ -114,6 +112,19 @@ function Test-LauncherChanged {
     $version = [IO.File]::ReadAllText((Join-Path $repoPath "src\Launcher\LauncherVersion.txt")).Trim()
     $liveVersion = [Net.WebClient]::new().DownloadString("$websiteUrl/LauncherVersion.txt").Trim()
     return $version -ne $liveVersion
+}
+
+# The builds never delete what a previous version or another branch left. The local configurations and logs of the server
+# are not in these folders.
+function Clear-BuildOutput {
+    foreach ($folder in "bin", "GUI", "ModuleData", "Sounds") {
+        foreach ($gamePath in $env:MB_CLIENT_PATH, $env:MB_SERVER_PATH) {
+            $path = Join-Path $gamePath "Modules\cRPG\$folder"
+            if (Test-Path -LiteralPath $path) {
+                Remove-Item -LiteralPath $path -Recurse -Force
+            }
+        }
+    }
 }
 
 function Update-WslClone([string]$Commit) {
@@ -171,20 +182,8 @@ try {
     if ($Beta) {
         $deployArgs += "-e", "crpg_publish_mod=true"
     }
-    if ($RemovedFiles) {
-        $deployArgs += "-e", "crpg_removed_files=$($RemovedFiles -join ",")"
-    }
 
-    if ($CheckOnly) {
-        if (-not $exportNeeded) {
-            Assert-ThumbnailsPresent
-        }
-        Update-WslClone (git rev-parse HEAD)
-        Invoke-InClone (@("bash", "$WslClone/script/deploy.sh", $target, "checks.yml") + $deployArgs + $AnsibleArgs)
-        return
-    }
-
-    if ((Read-Host "Type '$target' to build and deploy") -cne $target) {
+    if (-not $CheckOnly -and (Read-Host "Type '$target' to build and deploy") -cne $target) {
         Write-Host "Cancelled."
         return
     }
@@ -195,8 +194,7 @@ try {
     }
     Assert-ThumbnailsPresent
 
-    # Debug builds leave files there that players don't need.
-    Remove-Item (Join-Path $env:MB_CLIENT_PATH "Modules\cRPG\bin\Win64_Shipping_Client\Crpg.Module.*")
+    Clear-BuildOutput
     Invoke-Native dotnet ("build", "src/Module.Client", "-c", "Release", "--nologo", "-v", "minimal")
     Invoke-Native dotnet ("build", "src/Module.Server", "-c", "Release", "--nologo", "-v", "minimal")
     if ($launcherChanged) {
@@ -208,7 +206,12 @@ try {
     if (-not $launcherChanged) {
         $deployArgs += "--skip-tags", "crpg-launcher"
     }
-    Invoke-InClone (@("bash", "$WslClone/script/deploy.sh", $target, "playbook.yml") + $deployArgs + $AnsibleArgs)
+    $playbook = if ($CheckOnly) { "checks.yml" } else { "playbook.yml" }
+    Invoke-InClone (@("bash", "$WslClone/script/deploy.sh", $target, $playbook) + $deployArgs + $AnsibleArgs)
+    if ($CheckOnly) {
+        Write-Host "`nv$version can be deployed to $target." -ForegroundColor Green
+        return
+    }
 
     Write-Host "`nv$version is deployed to $target." -ForegroundColor Green
     if ($Production) {
