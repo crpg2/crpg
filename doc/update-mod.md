@@ -45,6 +45,8 @@ Put the new or changed assets in `Modules/cRPG`:
 - The deployment gets the missing packages and maps from the last regular patch, also for a beta. It deploys the ones
   already there as they are, so replace the outdated ones
 - It only gets `ModuleSounds` if the whole folder is missing, so add new sounds to the existing folder
+- The assets of a beta stay in these folders. Before a regular patch that must not include them, delete them from the
+  client and the server: the live version of the packages and maps is downloaded again
 
 These changes have to be on master before the version is bumped:
 
@@ -57,8 +59,8 @@ These changes have to be on master before the version is bumped:
 
 ### Regular Patch
 
-1. Optionally, run `.\script\patch.ps1 -Production -CheckOnly`. It exports, builds and checks everything without
-   deploying, and doesn't need the version to be bumped
+1. Optionally, get the latest master and run `.\script\patch.ps1 -Production -CheckOnly`. It exports, builds and checks
+   everything without deploying, and doesn't need the version to be bumped
 2. Run `.\script\bump.ps1 W.X.Y.Z`, where `W.X.Y` is the Bannerlord version and `Z` is the cRPG version. It gets the latest
    master, updates `src/Directory.Build.props`, `src/Module.Server/SubModule.xml` and `src/Module.Editor/SubModule.xml`,
    commits, tags `vZ` and pushes both. Master is protected, so only admins can push it
@@ -76,7 +78,8 @@ These changes have to be on master before the version is bumped:
    cRPG version
 2. Run `.\script\patch.ps1 -Beta`. It does the same as for a regular patch, but deploys to namidaka.fr and never to the
    Steam Workshop
-3. Test it with the Beta checkbox of the launcher. To fix something, start again from step 1 with a new version
+3. Test it with the Beta checkbox of the launcher. To fix something, start again from step 1 with a new version. The
+   launcher only offers its production version, so the one of a beta has to be downloaded from
+   https://namidaka.fr/LauncherV3.exe
 
-To deploy only the website and the API to beta, no version is needed: copy `src/WebUI/public/items` to the WSL clone and
-run the beta command of [Deployment](../deploy/README.md#run) there.
+To deploy only the website and the API to beta, no version is needed: see [Deployment](../deploy/README.md#run).
