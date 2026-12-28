@@ -63,11 +63,13 @@
     <Compile Remove="..\Module.Server\Common\ServerMetricsBehavior.cs" />
     <Compile Remove="..\Module.Server\Common\NotAllPlayersReadyComponent.cs" />
     <Compile Remove="..\Module.Server\Common\MapPoolHandler.cs" />
+    <Compile Remove="..\Module.Server\Common\Chambers\**\*" />
     <Compile Remove="..\Module.Server\Common\ChatCommands\**\*" />
     <Compile Remove="..\Module.Server\Rewards\CrpgRewardServer.cs" />
     <EmbeddedResource Remove="GUI\**" />
     <None Remove="GUI\**" />
     <Compile Remove="..\Module.Server\Common\CrpgCustomBannerServer.cs" />
+    <Compile Remove="..\Module.Server\HarmonyPatches\MeleeHitCallbackPatch.cs" />
     <Compile Remove="..\Module.Server\HarmonyPatches\MissionNetworkComponentPatch.cs" />
     <Compile Remove="..\Module.Server\HarmonyPatches\SendPeerInformationsToPeerPatch.cs" />
     <Compile Remove="..\Module.Server\Common\FriendlyFireReport\FriendlyFireReportServerBehavior.cs" />

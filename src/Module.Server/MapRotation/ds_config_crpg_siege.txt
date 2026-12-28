@@ -27,3 +27,4 @@ crpg_happy_hours 19:00-23:00,Central European Standard Time
 disable_map_voting
 set_automated_battle_count -1
 enable_automated_battle_switching
+crpg_apply_harmony_patches

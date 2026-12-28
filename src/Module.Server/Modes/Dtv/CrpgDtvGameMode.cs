@@ -1,6 +1,7 @@
 #if CRPG_SERVER
 using Crpg.Module.Api;
 using Crpg.Module.Api.Models;
+using Crpg.Module.Common.Chambers;
 using Crpg.Module.Common.ChatCommands;
 #else
 using Crpg.Module.Common.HotConstants;
@@ -154,6 +155,7 @@ internal class CrpgDtvGameMode : MissionBasedMultiplayerGameMode
                 new CrpgUserManagerServer(crpgClient, _constants, CrpgGameMode.CRPGDTV),
                 new KickInactiveBehavior(inactiveTimeLimit: 120, warmupComponent),
                 new CrpgActivityLogsBehavior(warmupComponent, chatBox, crpgClient),
+                new CrpgChamberBehaviorServer(),
                 new ServerMetricsBehavior(),
                 new NotAllPlayersReadyComponent(),
                 new DrowningBehavior(),
