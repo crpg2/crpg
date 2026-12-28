@@ -8,8 +8,8 @@ that production gets what was tested on beta. If master moved on since, check ou
 
 Put the new or changed asset packages and maps in the cRPG folders of the client and server before running it.
 
-If the items or asset packages changed since the last export, it exports the items and thumbnails first, by building the
-mod in Debug and starting the game, which needs Steam. It stops if items.json is not up to date.
+It exports the items and thumbnails first, by building the mod in Debug and starting the game, which needs Steam. It stops
+if items.json is not up to date.
 
 .EXAMPLE
 .\script\patch.ps1 -Beta
@@ -41,22 +41,6 @@ function Invoke-Native([string]$Command, [string[]]$Arguments) {
     }
 }
 
-# What the thumbnails and items.json are generated from.
-function Get-ExportFingerprint {
-    $moduleData = "HEAD:src/Module.Server/ModuleData"
-    $sources = git rev-parse "$moduleData/items" "$moduleData/crafting_pieces.xml" "$moduleData/crafting_templates.xml" "$moduleData/weapon_descriptions.xml" HEAD:src/Module.Client/DataExport HEAD:src/Module.Client/SceneObj
-    if ($LASTEXITCODE -ne 0) {
-        throw "Can't read the sources of the items"
-    }
-    $packages = Get-ChildItem (Join-Path $env:MB_CLIENT_PATH "Modules\cRPG\AssetPackages") -Filter *.tpac -ErrorAction SilentlyContinue |
-        Sort-Object Name | ForEach-Object { "$($_.Name) $($_.Length) $($_.LastWriteTimeUtc.Ticks)" }
-    return (@($sources) + @($packages)) -join "`n"
-}
-
-function Test-ExportNeeded {
-    return -not (Test-Path $fingerprintPath) -or [IO.File]::ReadAllText($fingerprintPath) -cne (Get-ExportFingerprint)
-}
-
 function Invoke-Export {
     Write-Host "Exporting the items and thumbnails" -ForegroundColor Cyan
     Invoke-Native dotnet ("build", "src/Module.Client", "-c", "Debug", "--nologo", "-v", "minimal")
@@ -67,7 +51,6 @@ function Invoke-Export {
         git --no-pager diff --stat | Out-Host
         throw "The items were not exported before this version. Review and commit the files above, then bump the version again."
     }
-    [IO.File]::WriteAllText($fingerprintPath, (Get-ExportFingerprint))
 }
 
 function Assert-ThumbnailsPresent {
@@ -170,12 +153,9 @@ try {
         Assert-Tagged $tag
     }
 
-    $fingerprintPath = Join-Path (git rev-parse --absolute-git-dir) "crpg-export-fingerprint"
-    $exportNeeded = Test-ExportNeeded
     $launcherChanged = Test-LauncherChanged
     Write-Host "`nVersion:  v$version"
     Write-Host "Launcher: $(if ($launcherChanged) { "new version" } else { "unchanged" })"
-    Write-Host "Export:   $(if ($exportNeeded) { "items and thumbnails" } else { "up to date" })"
     Write-Host "Target:   $target ($websiteUrl)`n"
 
     $deployArgs = @()
@@ -189,9 +169,7 @@ try {
     }
 
     Update-WslClone (git rev-parse HEAD)
-    if ($exportNeeded) {
-        Invoke-Export
-    }
+    Invoke-Export
     Assert-ThumbnailsPresent
 
     Clear-BuildOutput

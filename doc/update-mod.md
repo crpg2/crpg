@@ -32,8 +32,8 @@ Here is the step to step guide to update that file:
    `src/Module.Editor/SubModule.xml`. If Bannerlord was updated, also change `DependentVersion`
 4. Run `git commit -am 'mod: bump version vW.X.Y.Z' && git push && git tag vZ && git push --tags`
    where `W.X.Y` is the Bannerlord version and `Z` is the cRPG version
-5. With Steam running, run `.\script\patch.ps1 -Beta`. It exports the thumbnails if the items or asset packages changed,
-   builds that version in Release and [deploys](../deploy/README.md) it to beta
+5. With Steam running, run `.\script\patch.ps1 -Beta`. It exports the items and thumbnails, builds that
+   version in Release and [deploys](../deploy/README.md) it to beta
 6. Test it with the Beta checkbox of the launcher. To fix something, start again from step 3 with a new version
 7. With Steam running, run `.\script\patch.ps1 -Production`. It deploys the same version, also to the Steam Workshop. If
    master moved on since, run `git checkout vZ` first
