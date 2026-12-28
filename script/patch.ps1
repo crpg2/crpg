@@ -123,7 +123,7 @@ function Invoke-InClone([string[]]$Arguments) {
     # /p converts the Windows paths to WSL paths.
     $previousWslEnv = $env:WSLENV
     $env:CRPG_REPO_PATH = $repoPath
-    $env:WSLENV = "MB_CLIENT_PATH/p:MB_SERVER_PATH/p:CRPG_REPO_PATH/p"
+    $env:WSLENV = "${previousWslEnv}:MB_CLIENT_PATH/p:MB_SERVER_PATH/p:CRPG_REPO_PATH/p".TrimStart(":")
     try {
         Invoke-Native wsl (@("-d", $WslDistro, "--cd", "~", "--") + $Arguments)
     } finally {
