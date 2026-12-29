@@ -19,7 +19,7 @@ All of these must be true:
    | Incoming attack | Defender's attack |
    |---|---|
    | Up | Up |
-   | Thrust (`AttackDown`) | Thrust |
+   | Thrust (`AttackDown`) | Thrust or up |
    | Left | Right |
    | Right | Left |
 
@@ -74,7 +74,7 @@ The decision is native code. It was read from the Linux dedicated server's `bin/
 
 1. The defender's upper body action (channel 1) has the type `ReadyMelee`. Holding or releasing a swing does not count.
 2. That action is the `ready_action` of the weapon usage in `item_usage_sets.xml`. The `ready_from_up_action`, `ready_from_left_action` and `ready_from_right_action` variants do not count, so an attack that starts with one of them can never chamber.
-3. The directions match, as in the table above.
+3. The directions match, as in the table above, except that a thrust only chambers with a thrust.
 4. The blend weight of the ready animation is in `[minimum_anim_strength_for_chamber_block, maximum_anim_strength_for_chamber_block)`.
 5. The swing touches the defend capsule (see [Geometry](#geometry)).
 

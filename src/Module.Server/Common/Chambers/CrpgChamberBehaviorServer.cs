@@ -127,7 +127,7 @@ internal class CrpgChamberBehaviorServer : MissionBehavior
 
     private static ChamberResult Decide(ChamberAttempt attempt, bool attackerIsArmed, bool defenderIsArmed)
     {
-        if (attempt.DefenderDirection != GetChamberDirection(attempt.AttackerDirection))
+        if (!IsChamberDirection(attempt.AttackerDirection, attempt.DefenderDirection))
         {
             return ChamberResult.WrongDirection;
         }
@@ -163,13 +163,15 @@ internal class CrpgChamberBehaviorServer : MissionBehavior
             : ChamberResult.Chambered;
     }
 
-    private static Agent.UsageDirection GetChamberDirection(Agent.UsageDirection attackDirection)
+    /// <remarks>An overhead chambers a stab, but a stab doesn't chamber an overhead.</remarks>
+    private static bool IsChamberDirection(Agent.UsageDirection attackerDirection, Agent.UsageDirection defenderDirection)
     {
-        return attackDirection switch
+        return attackerDirection switch
         {
-            Agent.UsageDirection.AttackLeft => Agent.UsageDirection.AttackRight,
-            Agent.UsageDirection.AttackRight => Agent.UsageDirection.AttackLeft,
-            _ => attackDirection,
+            Agent.UsageDirection.AttackLeft => defenderDirection == Agent.UsageDirection.AttackRight,
+            Agent.UsageDirection.AttackRight => defenderDirection == Agent.UsageDirection.AttackLeft,
+            Agent.UsageDirection.AttackDown => defenderDirection is Agent.UsageDirection.AttackDown or Agent.UsageDirection.AttackUp,
+            _ => defenderDirection == attackerDirection,
         };
     }
 
