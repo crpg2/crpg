@@ -68,7 +68,7 @@ internal class CrpgBattleSpawningBehavior : CrpgSpawningBehaviorBase
         base.RequestStartSpawnSession();
         _botsSpawned = false;
         _cavalrySpawned = false;
-        _spawnTimer = new MissionTimer(TotalSpawnDuration); // Limit spawning for 30 seconds.
+        RestartSpawnTimer();
         _cavalrySpawnDelayTimer = new MissionTimer(GetCavalrySpawnDelay()); // Cav will spawn X seconds later.
         _notifiedPlayersAboutSpawnRestriction.Clear();
     }
@@ -80,6 +80,12 @@ internal class CrpgBattleSpawningBehavior : CrpgSpawningBehaviorBase
     public bool SpawnDelayEnded()
     {
         return _cavalrySpawned;
+    }
+
+    /// <summary>Lets players spawn for 30 seconds from now.</summary>
+    protected void RestartSpawnTimer()
+    {
+        _spawnTimer = new MissionTimer(TotalSpawnDuration);
     }
 
     /// <summary>Spawns the bots that don't belong to a player. Called once per round, before players spawn.</summary>

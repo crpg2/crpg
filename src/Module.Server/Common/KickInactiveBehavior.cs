@@ -20,6 +20,7 @@ internal class KickInactiveBehavior : MissionBehavior
     private readonly Dictionary<PlayerId, ActivityStatus> _lastActiveStatuses;
     private readonly CrpgTeamSelectServerComponent? _crpgTeamSelectServerComponent;
     private bool _isBattleServer;
+    private MultiplayerRoundController? _roundController;
     private Timer? _checkTimer;
     private Timer? _battleTimer;
 
@@ -39,6 +40,7 @@ internal class KickInactiveBehavior : MissionBehavior
     public override void OnBehaviorInitialize()
     {
         _isBattleServer = Mission.Current.GetMissionBehavior<CrpgBattleServer>()?.GetMissionType() == MultiplayerGameType.Battle;
+        _roundController = Mission.Current.GetMissionBehavior<MultiplayerRoundController>();
     }
 
     public override void OnClearScene()
@@ -59,6 +61,13 @@ internal class KickInactiveBehavior : MissionBehavior
         _checkTimer ??= new Timer(Mission.CurrentTime, 1f);
         if (!_checkTimer.Check(Mission.CurrentTime))
         {
+            return;
+        }
+
+        if (_roundController?.CurrentRoundState == MultiplayerRoundState.Preparation)
+        {
+            // Captains place their formations without moving.
+            _lastActiveStatuses.Clear();
             return;
         }
 

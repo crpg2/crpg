@@ -6,6 +6,7 @@ using Crpg.Module.Common.ChatCommands;
 #else
 using Crpg.Module.GUI;
 using Crpg.Module.GUI.AmmoQuiverChange;
+using Crpg.Module.GUI.Captain;
 using Crpg.Module.GUI.Commander;
 using Crpg.Module.GUI.VoiceCommands;
 using Crpg.Module.GUI.EndOfRound;
@@ -25,6 +26,7 @@ using Crpg.Module.Common.FriendlyFireReport;
 using Crpg.Module.Common.HotConstants;
 using Crpg.Module.Common.TeamSelect;
 using Crpg.Module.Modes.Captain;
+using Crpg.Module.Modes.Captain.Deployment;
 using Crpg.Module.Modes.Skirmish;
 using Crpg.Module.Modes.Warmup;
 using Crpg.Module.Notifications;
@@ -68,7 +70,15 @@ internal class CrpgBattleGameMode : MissionBasedMultiplayerGameMode
     [ViewMethod(SkirmishGameName)]
     public static MissionView[] OpenCrpgSkirmish(Mission mission) => OpenCrpgBattleOrSkirmish(mission);
     [ViewMethod(CaptainGameName)]
-    public static MissionView[] OpenCrpgCaptain(Mission mission) => OpenCrpgBattleOrSkirmish(mission);
+    public static MissionView[] OpenCrpgCaptain(Mission mission)
+    {
+        return OpenCrpgBattleOrSkirmish(mission)
+            .Select(v => v is MissionGauntletMultiplayerOrderUIHandler ? new CrpgCaptainOrderUiHandler() : v)
+            .Append(new CaptainDeploymentView())
+            .Append(new CaptainZoneMarkers())
+            .Append(new CaptainFormationMarkersView())
+            .ToArray();
+    }
 
     [ViewMethod("")] // All static instances in ViewCreatorModule classes are expected to have a ViewMethod attribute.
     private static MissionView[] OpenCrpgBattleOrSkirmish(Mission mission)
@@ -123,11 +133,12 @@ internal class CrpgBattleGameMode : MissionBasedMultiplayerGameMode
         ChatBox chatBox = Game.Current.GetGameHandler<ChatBox>();
 
         MultiplayerRoundController roundController = new(); // starts/stops round, ends match
+        CrpgCaptainDeploymentServer captainDeployment = new(_constants, roundController);
         SpawningBehaviorBase spawningBehavior = _gameType switch
         {
             MultiplayerGameType.Battle => new CrpgBattleSpawningBehavior(_constants, roundController),
             MultiplayerGameType.Skirmish => new CrpgSkirmishSpawningBehavior(_constants, roundController),
-            MultiplayerGameType.Captain => new CrpgCaptainSpawningBehavior(_constants, roundController),
+            MultiplayerGameType.Captain => new CrpgCaptainSpawningBehavior(_constants, roundController, captainDeployment),
             _ => throw new ArgumentException(message: "Invalid game type", paramName: nameof(_gameType)),
         };
         CrpgWarmupComponent warmupComponent = new(_constants, () =>
@@ -151,6 +162,7 @@ internal class CrpgBattleGameMode : MissionBasedMultiplayerGameMode
 #else
         CrpgWarmupComponent warmupComponent = new(_constants, null);
         CrpgTeamSelectClientComponent teamSelectComponent = new();
+        CrpgCaptainDeploymentClient captainDeployment = new();
 #endif
         CrpgBattleClient battleClient = _gameType == MultiplayerGameType.Captain
             ? new CrpgCaptainClient()
@@ -233,6 +245,6 @@ internal class CrpgBattleGameMode : MissionBasedMultiplayerGameMode
                     new BreakableWeaponsBehaviorClient(),
                     new CrpgCustomTeamBannersAndNamesClient(),
 #endif
-                });
+                }.Concat(_gameType == MultiplayerGameType.Captain ? new[] { captainDeployment } : Array.Empty<MissionBehavior>()));
     }
 }

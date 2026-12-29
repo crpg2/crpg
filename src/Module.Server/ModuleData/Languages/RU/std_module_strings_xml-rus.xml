@@ -120,5 +120,8 @@
     <string id="KORWOuG4" text="Клавиша-модификатор, например: Ctrl" />
     <string id="KORWOuG5" text="Сменить колчан" />
     <string id="KORWOuG6" text="Сменить колчан с боеприпасами" />
+    <string id="80yneKQy" text="Расставьте отряды - {TIME}" />
+    <string id="W8xOeUBH" text="Выберите отряд щелчком по солдату или его клавишей ({KEYS}), затем проведите мышью по земле, чтобы расставить его. Удерживайте правую кнопку мыши, чтобы повернуть камеру." />
+    <string id="jUJ1rMRS" text="Готов ({READY}/{REQUIRED})" />
   </strings>
 </base>
