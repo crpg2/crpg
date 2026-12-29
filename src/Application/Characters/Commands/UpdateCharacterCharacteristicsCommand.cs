@@ -65,8 +65,8 @@ public record UpdateCharacterCharacteristicsCommand : IMediatorRequest<Character
 
         private Result SetCharacteristic(CharacterCharacteristics stats, CharacterCharacteristicsViewModel newStats)
         {
-            int attributesDelta = CheckedDelta(stats.Attributes.Strength, newStats.Attributes.Strength)
-                                  + CheckedDelta(stats.Attributes.Agility, newStats.Attributes.Agility);
+            long attributesDelta = CheckedDelta(stats.Attributes.Strength, newStats.Attributes.Strength)
+                                   + CheckedDelta(stats.Attributes.Agility, newStats.Attributes.Agility);
             if (attributesDelta > stats.Attributes.Points)
             {
                 return new Result(CommonErrors.NotEnoughAttributePoints(attributesDelta, stats.Attributes.Points));
@@ -75,15 +75,15 @@ public record UpdateCharacterCharacteristicsCommand : IMediatorRequest<Character
             stats.WeaponProficiencies.Points += WeaponProficienciesPointsForAgility(newStats.Attributes.Agility)
                                                 - WeaponProficienciesPointsForAgility(stats.Attributes.Agility);
 
-            int skillsDelta = CheckedDelta(stats.Skills.IronFlesh, newStats.Skills.IronFlesh)
-                              + CheckedDelta(stats.Skills.PowerStrike, newStats.Skills.PowerStrike)
-                              + CheckedDelta(stats.Skills.PowerDraw, newStats.Skills.PowerDraw)
-                              + CheckedDelta(stats.Skills.PowerThrow, newStats.Skills.PowerThrow)
-                              + CheckedDelta(stats.Skills.Athletics, newStats.Skills.Athletics)
-                              + CheckedDelta(stats.Skills.Riding, newStats.Skills.Riding)
-                              + CheckedDelta(stats.Skills.WeaponMaster, newStats.Skills.WeaponMaster)
-                              + CheckedDelta(stats.Skills.MountedArchery, newStats.Skills.MountedArchery)
-                              + CheckedDelta(stats.Skills.Shield, newStats.Skills.Shield);
+            long skillsDelta = CheckedDelta(stats.Skills.IronFlesh, newStats.Skills.IronFlesh)
+                               + CheckedDelta(stats.Skills.PowerStrike, newStats.Skills.PowerStrike)
+                               + CheckedDelta(stats.Skills.PowerDraw, newStats.Skills.PowerDraw)
+                               + CheckedDelta(stats.Skills.PowerThrow, newStats.Skills.PowerThrow)
+                               + CheckedDelta(stats.Skills.Athletics, newStats.Skills.Athletics)
+                               + CheckedDelta(stats.Skills.Riding, newStats.Skills.Riding)
+                               + CheckedDelta(stats.Skills.WeaponMaster, newStats.Skills.WeaponMaster)
+                               + CheckedDelta(stats.Skills.MountedArchery, newStats.Skills.MountedArchery)
+                               + CheckedDelta(stats.Skills.Shield, newStats.Skills.Shield);
             if (skillsDelta > stats.Skills.Points)
             {
                 return new Result(CommonErrors.NotEnoughSkillPoints(skillsDelta, stats.Skills.Points));
@@ -92,7 +92,7 @@ public record UpdateCharacterCharacteristicsCommand : IMediatorRequest<Character
             stats.WeaponProficiencies.Points += WeaponProficienciesPointsForWeaponMaster(newStats.Skills.WeaponMaster)
                                                 - WeaponProficienciesPointsForWeaponMaster(stats.Skills.WeaponMaster);
 
-            int weaponProficienciesDelta =
+            long weaponProficienciesDelta =
                 CheckedDelta(stats.WeaponProficiencies.OneHanded, newStats.WeaponProficiencies.OneHanded, WeaponProficiencyCost)
                 + CheckedDelta(stats.WeaponProficiencies.TwoHanded, newStats.WeaponProficiencies.TwoHanded, WeaponProficiencyCost)
                 + CheckedDelta(stats.WeaponProficiencies.Polearm, newStats.WeaponProficiencies.Polearm, WeaponProficiencyCost)
@@ -109,11 +109,11 @@ public record UpdateCharacterCharacteristicsCommand : IMediatorRequest<Character
                 return new Result(CommonErrors.SkillRequirementNotMet());
             }
 
-            stats.Attributes.Points -= attributesDelta;
+            stats.Attributes.Points -= (int)attributesDelta;
             stats.Attributes.Agility = newStats.Attributes.Agility;
             stats.Attributes.Strength = newStats.Attributes.Strength;
 
-            stats.Skills.Points -= skillsDelta;
+            stats.Skills.Points -= (int)skillsDelta;
             stats.Skills.IronFlesh = newStats.Skills.IronFlesh;
             stats.Skills.PowerStrike = newStats.Skills.PowerStrike;
             stats.Skills.PowerDraw = newStats.Skills.PowerDraw;
@@ -124,7 +124,7 @@ public record UpdateCharacterCharacteristicsCommand : IMediatorRequest<Character
             stats.Skills.MountedArchery = newStats.Skills.MountedArchery;
             stats.Skills.Shield = newStats.Skills.Shield;
 
-            stats.WeaponProficiencies.Points -= weaponProficienciesDelta;
+            stats.WeaponProficiencies.Points -= (int)weaponProficienciesDelta;
             stats.WeaponProficiencies.OneHanded = newStats.WeaponProficiencies.OneHanded;
             stats.WeaponProficiencies.TwoHanded = newStats.WeaponProficiencies.TwoHanded;
             stats.WeaponProficiencies.Polearm = newStats.WeaponProficiencies.Polearm;
@@ -135,11 +135,12 @@ public record UpdateCharacterCharacteristicsCommand : IMediatorRequest<Character
             return new Result();
         }
 
-        private static int CheckedDelta(int oldStat, int newStat, Func<int, int>? cost = null)
+        // A long, because the sum of the requested stats can overflow an int.
+        private static long CheckedDelta(int oldStat, int newStat, Func<int, int>? cost = null)
         {
-            int delta = cost == null
-                ? newStat - oldStat
-                : cost(newStat) - cost(oldStat);
+            long delta = cost == null
+                ? (long)newStat - oldStat
+                : (long)cost(newStat) - cost(oldStat);
             if (delta >= 0)
             {
                 return delta;

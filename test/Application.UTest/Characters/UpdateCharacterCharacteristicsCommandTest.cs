@@ -426,6 +426,26 @@ public class UpdateCharacterCharacteristicsCommandTest : TestBase
     }
 
     [Test]
+    public async Task ShouldRefuseCostThatOverflows()
+    {
+        Character character = new();
+        ArrangeDb.Add(character);
+        await ArrangeDb.SaveChangesAsync();
+
+        UpdateCharacterCharacteristicsCommand.Handler handler = new(ActDb, Mapper, Mock.Of<ICharacterClassResolver>(), Constants);
+        var result = await handler.Handle(new UpdateCharacterCharacteristicsCommand
+        {
+            UserId = character.UserId,
+            CharacterId = character.Id,
+            Characteristics = new CharacterCharacteristicsViewModel
+            {
+                Attributes = new CharacterAttributesViewModel { Strength = int.MaxValue, Agility = 10 },
+            },
+        }, CancellationToken.None);
+        Assert.That(result.Errors![0].Code, Is.EqualTo(ErrorCode.NotEnoughAttributePoints));
+    }
+
+    [Test]
     public async Task ShouldThrowNotFoundIfCharacterNotFound()
     {
         var user = ArrangeDb.Add(new User());
