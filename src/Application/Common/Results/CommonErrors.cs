@@ -311,7 +311,7 @@ internal static class CommonErrors
         Detail = $"Item with id '{itemId}' is not sellable",
     };
 
-    public static Error NotEnoughAttributePoints(int requiredPoints, int actualPoints) => new(ErrorType.Validation, ErrorCode.NotEnoughAttributePoints)
+    public static Error NotEnoughAttributePoints(long requiredPoints, int actualPoints) => new(ErrorType.Validation, ErrorCode.NotEnoughAttributePoints)
     {
         Title = "Not enough attribute points",
         Detail = $"{requiredPoints} attribute points are required but only {actualPoints} are available",
@@ -329,13 +329,13 @@ internal static class CommonErrors
         Detail = $"{requiredPoints} points are required but only {actualPoints} are available",
     };
 
-    public static Error NotEnoughSkillPoints(int requiredPoints, int actualPoints) => new(ErrorType.Validation, ErrorCode.NotEnoughSkillPoints)
+    public static Error NotEnoughSkillPoints(long requiredPoints, int actualPoints) => new(ErrorType.Validation, ErrorCode.NotEnoughSkillPoints)
     {
         Title = "Not enough skill points",
         Detail = $"{requiredPoints} skill points are required but only {actualPoints} are available",
     };
 
-    public static Error NotEnoughWeaponProficiencyPoints(int requiredPoints, int actualPoints) => new(ErrorType.Validation, ErrorCode.NotEnoughWeaponProficiencyPoints)
+    public static Error NotEnoughWeaponProficiencyPoints(long requiredPoints, int actualPoints) => new(ErrorType.Validation, ErrorCode.NotEnoughWeaponProficiencyPoints)
     {
         Title = "Not enough weapon proficiency points",
         Detail = $"{requiredPoints} weapon proficiency points are required but only {actualPoints} are available",
