@@ -838,7 +838,7 @@ public record SeedDataCommand : IMediatorRequest
             {
                 Seller = orle2,
                 Assets = [
-                   new MarketplaceListingAsset { Side = MarketplaceListingAssetSide.Offered, UserItemId = orle2Item1.Id, HeirloomPoints = 1 },
+                   new MarketplaceListingAsset { Side = MarketplaceListingAssetSide.Offered, UserItem = orle2Item1, HeirloomPoints = 1 },
                    new MarketplaceListingAsset { Side = MarketplaceListingAssetSide.Requested, ItemId = "crpg_basic_imperial_leather_armor_v2_h3", Gold = 20_000 },
                 ],
                 GoldFee = 1000,
