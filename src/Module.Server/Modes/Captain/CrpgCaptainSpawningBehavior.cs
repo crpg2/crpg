@@ -1,4 +1,7 @@
+using Crpg.Module.Api.Models.Captains;
 using Crpg.Module.Api.Models.Characters;
+using Crpg.Module.Api.Models.Items;
+using Crpg.Module.Api.Models.Users;
 using Crpg.Module.Common;
 using Crpg.Module.Modes.Battle;
 using NetworkMessages.FromServer;
@@ -9,11 +12,12 @@ using TaleWorlds.ObjectSystem;
 
 namespace Crpg.Module.Modes.Captain;
 
-/// <summary>Battle spawning where each player spawns with bots that copy their equipment and skills.</summary>
+/// <summary>
+/// Battle spawning where each player spawns with the formations of bots they made on the website, or with a single one that
+/// copies their equipment and skills if they have none.
+/// </summary>
 internal class CrpgCaptainSpawningBehavior : CrpgBattleSpawningBehavior
 {
-    private const string BotClassDivisionId = "crpg_captain_bot_division_1";
-
 #if DEBUG
     private const int BotsPerSkippedFormation = 3;
 
@@ -28,11 +32,7 @@ internal class CrpgCaptainSpawningBehavior : CrpgBattleSpawningBehavior
     private const int FirstFormationIndex = 0;
 #endif
 
-    /// <summary>
-    /// Armies decided at the start of the round. The character is kept with the bots count because that count was
-    /// computed from its equipment.
-    /// </summary>
-    private readonly Dictionary<MissionPeer, (CrpgCharacter character, int botsCount)> _armies = new();
+    private readonly Dictionary<MissionPeer, CaptainArmy> _armies = new();
     private readonly Dictionary<Team, int> _botsCountOfTeamsWithoutCaptain = new();
     private readonly CrpgConstants _constants;
     private readonly CaptainBotStrength _botStrength;
@@ -42,6 +42,48 @@ internal class CrpgCaptainSpawningBehavior : CrpgBattleSpawningBehavior
     {
         _constants = constants;
         _botStrength = new CaptainBotStrength(constants);
+    }
+
+    /// <summary>The mount of a captain says nothing about their bots, and would delay all their formations.</summary>
+    protected override bool IsCavalryDelayed => false;
+
+    /// <summary>Formations led by a player this round, by their position in the order bar. Empty until the player spawns.</summary>
+    public IReadOnlyList<(int number, Formation formation)> GetFormations(MissionPeer missionPeer)
+    {
+        return _armies.TryGetValue(missionPeer, out CaptainArmy? army)
+            ? army.Formations.Where(f => f.Formation != null).Select(f => (f.Troop.Number, f.Formation!)).ToArray()
+            : Array.Empty<(int number, Formation formation)>();
+    }
+
+    /// <summary>
+    /// Tells a captain which formations are theirs. Has to be sent before they take over a bot, because the game puts the bot
+    /// in the controlled formation, which it doesn't send.
+    /// </summary>
+    public void SendFormations(MissionPeer missionPeer)
+    {
+        GameNetwork.BeginModuleEventAsServer(missionPeer.GetNetworkPeer());
+        GameNetwork.WriteMessage(new UpdateCaptainFormations
+        {
+            ControlledFormationIndex = missionPeer.ControlledFormation.Index,
+            Formations = GetFormations(missionPeer).Select(f => (f.number, f.formation.Index)).ToArray(),
+        });
+        GameNetwork.EndModuleEventAsServer();
+    }
+
+    /// <summary>
+    /// Lets the agent of a captain give orders to all their formations. The game does it for one formation, that becomes the
+    /// controlled one, so it's asked again for each of them and ends with the one the captain is in.
+    /// </summary>
+    public void TakeCommand(MissionPeer missionPeer)
+    {
+        Formation controlledFormation = missionPeer.ControlledFormation;
+        foreach (Formation formation in GetFormations(missionPeer)
+                     .Select(f => f.formation)
+                     .Where(f => f != controlledFormation)
+                     .Append(controlledFormation))
+        {
+            missionPeer.Team.AssignPlayerAsSergeantOfFormation(missionPeer, formation.FormationIndex);
+        }
     }
 
     public override void RequestStartSpawnSession()
@@ -82,23 +124,33 @@ internal class CrpgCaptainSpawningBehavior : CrpgBattleSpawningBehavior
 
     protected override Formation? GetPlayerFormation(MissionPeer missionPeer)
     {
-        if (!_armies.TryGetValue(missionPeer, out var army) || army.botsCount == 0)
+        if (!_armies.TryGetValue(missionPeer, out CaptainArmy? army))
         {
             return null;
         }
 
-        Formation? formation = missionPeer.Team.FormationsIncludingEmpty
-            .FirstOrDefault(f => f.PlayerOwner == null && f.CountOfUnits == 0 && f.Index >= FirstFormationIndex);
-        if (formation == null)
+        CaptainArmyFormation[] formationsWithBots = army.Formations.Where(f => f.BotsCount > 0).ToArray();
+        Formation[] freeFormations = missionPeer.Team.FormationsIncludingEmpty
+            .Where(f => f.PlayerOwner == null && f.CountOfUnits == 0 && f.Index >= FirstFormationIndex)
+            .Take(formationsWithBots.Length)
+            .ToArray();
+        if (freeFormations.Length < formationsWithBots.Length)
         {
-            Debug.Print($"No formation left for captain {missionPeer.Name}");
-            return null;
+            Debug.Print($"Only {freeFormations.Length} formations left for the {formationsWithBots.Length} of captain {missionPeer.Name}", color: Debug.DebugColor.Red);
+            if (freeFormations.Length == 0)
+            {
+                return null;
+            }
         }
 
-        missionPeer.ControlledFormation = formation;
-        formation.BannerCode = missionPeer.Peer.BannerCode;
-        Debug.Print($"Captain {missionPeer.Name} leads formation {formation.Index}");
-        return formation;
+        for (int i = 0; i < formationsWithBots.Length; i += 1)
+        {
+            formationsWithBots[i].Formation = freeFormations[Math.Min(i, freeFormations.Length - 1)];
+        }
+
+        missionPeer.ControlledFormation = formationsWithBots.FirstOrDefault()?.Formation;
+        Debug.Print($"Captain {missionPeer.Name} leads formations {string.Join(", ", freeFormations.Select(f => f.Index))}");
+        return missionPeer.ControlledFormation;
     }
 
     protected override void OnPeerSpawned(Agent agent)
@@ -106,21 +158,32 @@ internal class CrpgCaptainSpawningBehavior : CrpgBattleSpawningBehavior
         base.OnPeerSpawned(agent);
 
         MissionPeer missionPeer = agent.MissionPeer;
-        Formation? formation = missionPeer.ControlledFormation;
-        if (formation == null || !_armies.TryGetValue(missionPeer, out var army))
+        if (missionPeer.ControlledFormation == null || !_armies.TryGetValue(missionPeer, out CaptainArmy? army))
         {
             return;
         }
 
-        agent.Team.AssignPlayerAsSergeantOfFormation(missionPeer, formation.FormationIndex);
-        for (int i = 0; i < army.botsCount; i += 1)
+        SendFormations(missionPeer);
+        TakeCommand(missionPeer);
+        foreach (CaptainArmyFormation armyFormation in army.Formations.Where(f => f.Formation != null))
         {
-            Agent bot = SpawnTroop(CreateCaptainTroop(army.character), agent.Team, formation: formation, owner: missionPeer);
-            bot.AddComponent(new CrpgAgentComponent(bot));
+            CrpgCaptainFormation troop = armyFormation.Troop;
+            for (int i = 0; i < armyFormation.BotsCount; i += 1)
+            {
+                Agent bot = SpawnTroop(
+                    CreateCaptainTroop(troop.Characteristics, troop.EquippedItems, troop.Number),
+                    agent.Team,
+                    formation: armyFormation.Formation,
+                    owner: missionPeer);
+                bot.AddComponent(new CrpgAgentComponent(bot));
+            }
         }
 
-        formation.OnFormationDispersed();
-        formation.SetMovementOrder(MovementOrder.MovementOrderFollow(agent));
+        foreach (var (_, formation) in GetFormations(missionPeer))
+        {
+            formation.OnFormationDispersed();
+            formation.SetMovementOrder(MovementOrder.MovementOrderStop);
+        }
 
         GameNetwork.BeginBroadcastModuleEvent();
         GameNetwork.WriteMessage(new BotsControlledChange(missionPeer.GetNetworkPeer(), missionPeer.BotsUnderControlAlive, missionPeer.BotsUnderControlTotal));
@@ -142,22 +205,45 @@ internal class CrpgCaptainSpawningBehavior : CrpgBattleSpawningBehavior
         return weapons.Any(w => w!.IsRangedWeapon && weapons.Any(ammo => ammo!.WeaponClass == w.AmmoClass));
     }
 
-    internal static TroopSpec CreateCaptainTroop(CrpgCharacter character)
+    internal static TroopSpec CreateCaptainTroop(CrpgCharacterCharacteristics characteristics, IList<CrpgEquippedItem> equippedItems,
+        int formationNumber = 1)
     {
         BasicCharacterObject botCharacter = MBObjectManager.Instance
-            .GetObject<MultiplayerClassDivisions.MPHeroClass>(BotClassDivisionId)
+            .GetObject<MultiplayerClassDivisions.MPHeroClass>(CaptainBots.GetClassDivisionId(formationNumber))
             .HeroCharacter;
-        CrpgBattleAgentOrigin origin = new(botCharacter, CrpgCharacterBuilder.CreateCharacterSkills(character.Characteristics));
-        CrpgCharacterBuilder.AssignArmorsToTroopOrigin(origin, character.EquippedItems.ToList());
-        return new TroopSpec(botCharacter, CrpgCharacterBuilder.CreateBotCharacterEquipment(character.EquippedItems), origin);
+        CrpgBattleAgentOrigin origin = new(botCharacter, CrpgCharacterBuilder.CreateCharacterSkills(characteristics));
+        CrpgCharacterBuilder.AssignArmorsToTroopOrigin(origin, equippedItems.ToList());
+        return new TroopSpec(botCharacter, CrpgCharacterBuilder.CreateBotCharacterEquipment(equippedItems), origin);
     }
 
-    /// <summary>A team without captains counts as a single one whose bots are as strong as the average class bot.</summary>
-    private double[] GetBotStrengths(List<(MissionPeer peer, CrpgCharacter character, double botStrength)> captains)
+    private static IList<CrpgCaptainFormation> GetTroops(CrpgUser user)
     {
-        return captains.Count == 0
+        return user.CaptainFormations.Count != 0
+            ? user.CaptainFormations
+            : new[]
+            {
+                new CrpgCaptainFormation
+                {
+                    Number = 1,
+                    Share = 100,
+                    PresetName = user.Character.Name,
+                    Characteristics = user.Character.Characteristics,
+                    EquippedItems = user.Character.EquippedItems,
+                },
+            };
+    }
+
+    private static (double cost, double share)[] GetCosts(CaptainArmy army)
+    {
+        return army.Formations.Select(f => (f.BotCost, (double)f.Troop.Share)).ToArray();
+    }
+
+    /// <summary>A team without captains counts as a single one whose bots are the average class bot.</summary>
+    private double[] GetAverageCosts(List<CaptainArmy> armies)
+    {
+        return armies.Count == 0
             ? new[] { ComputeAverageClassBotStrength() }
-            : captains.Select(c => c.botStrength).ToArray();
+            : armies.Select(a => CaptainBotAllocator.ComputeAverageCost(GetCosts(a))).ToArray();
     }
 
     private double ComputeAverageClassBotStrength()
@@ -172,60 +258,68 @@ internal class CrpgCaptainSpawningBehavior : CrpgBattleSpawningBehavior
         _armies.Clear();
         _botsCountOfTeamsWithoutCaptain.Clear();
 
-        var attackers = GetCaptains(Mission.AttackerTeam);
-        var defenders = GetCaptains(Mission.DefenderTeam);
+        var attackers = CreateArmies(Mission.AttackerTeam);
+        var defenders = CreateArmies(Mission.DefenderTeam);
         if (attackers.Count == 0 && defenders.Count == 0)
         {
             return;
         }
 
-        (int attackerBots, int defenderBots) = CaptainBotAllocator.SplitBetweenTeams(
-            CrpgServerConfiguration.ControlledBotsCount,
-            GetBotStrengths(attackers),
-            GetBotStrengths(defenders));
+        double teamBudget = CaptainBotAllocator.ComputeTeamBudget(
+            CrpgServerConfiguration.ControlledBotsCount ?? _constants.CaptainBotsCount,
+            GetAverageCosts(attackers),
+            GetAverageCosts(defenders));
 
-        AllocateTeamBots(Mission.AttackerTeam, attackers, attackerBots);
-        AllocateTeamBots(Mission.DefenderTeam, defenders, defenderBots);
+        AllocateTeamBots(Mission.AttackerTeam, attackers, teamBudget);
+        AllocateTeamBots(Mission.DefenderTeam, defenders, teamBudget);
     }
 
-    private void AllocateTeamBots(
-        Team team,
-        List<(MissionPeer peer, CrpgCharacter character, double botStrength)> captains,
-        int teamBots)
+    private void AllocateTeamBots(Team team, List<CaptainArmy> armies, double teamBudget)
     {
-        if (captains.Count == 0)
+        if (armies.Count == 0)
         {
-            _botsCountOfTeamsWithoutCaptain[team] = (int)Math.Round(teamBots * _constants.CaptainBotsMultiplierWithoutCaptain);
+            _botsCountOfTeamsWithoutCaptain[team] =
+                (int)Math.Round(teamBudget / ComputeAverageClassBotStrength() * _constants.CaptainBotsMultiplierWithoutCaptain);
             return;
         }
 
-        int[] botsCounts = CaptainBotAllocator.SplitWithinTeam(teamBots, captains.Select(c => c.botStrength).ToArray());
-        for (int i = 0; i < captains.Count; i += 1)
+        int[][] botsCounts = CaptainBotAllocator.SpendTeamBudget(teamBudget, armies.Select(GetCosts).ToArray());
+        for (int i = 0; i < armies.Count; i += 1)
         {
-            _armies[captains[i].peer] = (captains[i].character, botsCounts[i]);
-            Debug.Print($"Captain {captains[i].peer.Name} ({team.Side}): {botsCounts[i]} bots, strength of each {captains[i].botStrength:0.00}");
+            CaptainArmy army = armies[i];
+            _armies[army.Captain] = army;
+            for (int j = 0; j < army.Formations.Count; j += 1)
+            {
+                army.Formations[j].BotsCount = botsCounts[i][j];
+            }
+
+            Debug.Print($"Captain {army.Captain.Name} ({team.Side}): "
+                        + string.Join(", ", army.Formations.Select(f => $"{f.BotsCount} {f.Troop.PresetName} ({f.BotCost:0.00} each)"))
+                        + $", {army.Formations.Sum(f => f.BotsCount * f.BotCost):0.0} spent of {teamBudget / armies.Count:0.0}");
         }
     }
 
-    /// <summary>Gets the players of the team who are able to spawn this round.</summary>
-    private List<(MissionPeer peer, CrpgCharacter character, double botStrength)> GetCaptains(Team team)
+    /// <summary>Creates the army of each player of the team who is able to spawn this round.</summary>
+    private List<CaptainArmy> CreateArmies(Team team)
     {
-        List<(MissionPeer peer, CrpgCharacter character, double botStrength)> captains = new();
+        List<CaptainArmy> armies = new();
         foreach (NetworkCommunicator networkPeer in GameNetwork.NetworkPeers)
         {
             var missionPeer = networkPeer.GetComponent<MissionPeer>();
-            var character = networkPeer.GetComponent<CrpgPeer>()?.User?.Character;
+            var user = networkPeer.GetComponent<CrpgPeer>()?.User;
             if (!networkPeer.IsSynchronized
                 || missionPeer?.Team != team
-                || character == null
-                || !DoesEquipmentContainWeapon(CrpgCharacterBuilder.CreateCharacterEquipment(character.EquippedItems)))
+                || user?.Character == null
+                || !DoesEquipmentContainWeapon(CrpgCharacterBuilder.CreateCharacterEquipment(user.Character.EquippedItems)))
             {
                 continue;
             }
 
-            captains.Add((missionPeer, character, _botStrength.Compute(character)));
+            armies.Add(new CaptainArmy(missionPeer, GetTroops(user)
+                .Select(t => new CaptainArmyFormation(t, _botStrength.Compute(t.Characteristics, t.EquippedItems)))
+                .ToArray()));
         }
 
-        return captains;
+        return armies;
     }
 }

@@ -1,4 +1,5 @@
 using Crpg.Module.Api.Models.Characters;
+using Crpg.Module.Api.Models.Items;
 using Crpg.Module.Common;
 using Crpg.Module.Common.Models;
 using TaleWorlds.Core;
@@ -40,9 +41,9 @@ internal class CaptainBotStrength
         _constants = constants;
     }
 
-    public double Compute(CrpgCharacter character)
+    public double Compute(CrpgCharacterCharacteristics characteristics, IList<CrpgEquippedItem> equippedItems)
     {
-        return Compute(CrpgCharacterBuilder.CreateCharacterEquipment(character.EquippedItems), character.Characteristics);
+        return Compute(CrpgCharacterBuilder.CreateCharacterEquipment(equippedItems), characteristics);
     }
 
     /// <param name="equipment">Equipment of the bot.</param>

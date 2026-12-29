@@ -1,6 +1,7 @@
 using Crpg.Application.Common.Results;
 using Crpg.Application.Common.Services;
 using Crpg.Application.Users.Commands;
+using Crpg.Domain.Entities.Captains;
 using Crpg.Domain.Entities.Characters;
 using Crpg.Domain.Entities.Clans;
 using Crpg.Domain.Entities.Items;
@@ -31,6 +32,7 @@ public class DeleteUserCommandTest : TestBase
             },
         };
         ArrangeDb.Users.Add(user);
+        ArrangeDb.CaptainPresets.Add(new CaptainPreset { User = user });
         await ArrangeDb.SaveChangesAsync();
 
         // Save ids before they get deleted.
@@ -57,6 +59,8 @@ public class DeleteUserCommandTest : TestBase
         Assert.That(() => AssertDb.UserItems.FirstAsync(ui => ui.UserId == user.Id && ui.Id == user.Items[0].Id),
             Throws.InstanceOf<InvalidOperationException>());
         Assert.That(() => AssertDb.EquippedItems.FirstAsync(ei => ei.UserItem!.UserId == user.Id),
+            Throws.InstanceOf<InvalidOperationException>());
+        Assert.That(() => AssertDb.CaptainPresets.FirstAsync(p => p.UserId == user.Id),
             Throws.InstanceOf<InvalidOperationException>());
         Assert.That(() => AssertDb.Parties.FirstAsync(h => h.Id == user.Id),
             Throws.InstanceOf<InvalidOperationException>());

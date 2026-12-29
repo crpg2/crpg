@@ -1,4 +1,5 @@
 using AutoMapper;
+using Crpg.Application.Captains;
 using Crpg.Application.Characters.Models;
 using Crpg.Application.Common.Exceptions;
 using Crpg.Application.Common.Interfaces;
@@ -100,11 +101,17 @@ public record UpdateGameUsersCommand : IMediatorRequest<UpdateGameUsersResult>
 
             await _db.SaveChangesAsync(cancellationToken);
 
+            int[] captainIds = results.Where(r => r.gameMode == GameMode.CRPGCaptain).Select(r => r.user.Id).ToArray();
+            var captainFormationsByUserId = captainIds.Length == 0
+                ? new()
+                : await GameCaptainFormationsLoader.LoadAsync(_db, _mapper, captainIds, cancellationToken);
+
             return new(new UpdateGameUsersResult
             {
                 UpdateResults = results.Select(r =>
                 {
                     var gameUserViewModel = _mapper.Map<GameUserViewModel>(r.user);
+                    gameUserViewModel.CaptainFormations = captainFormationsByUserId.GetValueOrDefault(r.user.Id, []);
 
                     // Only include relevant statistic in response
                     var relevantStatistic = r.user.ActiveCharacter?.Statistics.FirstOrDefault(s => s.GameMode == r.gameMode);

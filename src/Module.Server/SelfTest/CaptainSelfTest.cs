@@ -1,5 +1,8 @@
 using System.Globalization;
+using Crpg.Module.Api.Models.Captains;
+using Crpg.Module.Api.Models.Characters;
 using Crpg.Module.Api.Models.Items;
+using Crpg.Module.Api.Models.Users;
 using Crpg.Module.Common;
 using Crpg.Module.Common.TeamSelect;
 using Crpg.Module.Helpers;
@@ -21,7 +24,7 @@ namespace Crpg.Module.SelfTest;
 /// <summary>
 /// Plays captain mode with fake players when the server is launched with <c>/crpg_captain_test section port results.txt</c>,
 /// writes what works to that file, then quits. Sections: orders, weapons, load, cavalry, solo,
-/// and simulation, see <see cref="CaptainSimulation"/>. Doesn't need a token, the cRPG API
+/// formations and simulation, see <see cref="CaptainSimulation"/>. Doesn't need a token, the cRPG API
 /// or any client.
 /// </summary>
 internal static class CaptainSelfTest
@@ -215,6 +218,7 @@ internal static class CaptainSelfTest
             "load" => TestLoad(mission, mounted: false),
             "cavalry" => TestLoad(mission, mounted: true),
             "solo" => TestTeamWithoutCaptain(mission),
+            "formations" => TestFormations(mission),
             _ => throw new ArgumentException($"Unknown section {Section}"),
         };
         foreach (bool wait in section)
@@ -244,7 +248,8 @@ internal static class CaptainSelfTest
 
         var peers = Captains.Select(c => c.GetComponent<MissionPeer>()).ToArray();
         int bots = mission.Agents.Count(a => a.IsHuman && a.IsAIControlled);
-        Report(bots == WeaponTestBots, "all bots spawned", $"{bots}/{WeaponTestBots}");
+        // Each team keeps what isn't enough for one more bot, and may have replaced a few expensive bots by more cheap ones.
+        Report(Math.Abs(bots - WeaponTestBots) <= 5, "all bots spawned", $"{bots}/{WeaponTestBots}");
         Report(peers.All(p => p.ControlledFormation != null), "every captain has a formation");
         Report(peers.GroupBy(p => p.Team).All(t => t.Select(p => p.ControlledFormation.Index).Distinct().Count() == t.Count()),
             "no shared formation", string.Join(" ", peers.Select(p => p.ControlledFormation.Index)));
@@ -431,10 +436,9 @@ internal static class CaptainSelfTest
     {
         string name = mounted ? $"{LoadTestBots} mounted bots" : $"{LoadTestBots} bots";
         GameNetwork.HandleConsoleCommand($"crpg_controlled_bots_count {LoadTestBots}");
-        string horse = MBObjectManagerItems().First(i => i.StringId.StartsWith("crpg_") && i.HorseComponent is { IsRideable: true }).StringId;
         foreach (NetworkCommunicator captain in Captains)
         {
-            Equip(captain, new[] { "crpg_fine_steel_leaf_spear_v2_h0", "crpg_adarga_v4_h0" }, mounted ? horse : null);
+            Equip(captain, new[] { "crpg_fine_steel_leaf_spear_v2_h0", "crpg_adarga_v4_h0" }, mounted ? GetHorseId() : null);
         }
 
         foreach (bool wait in StartNewRound(mission))
@@ -514,6 +518,112 @@ internal static class CaptainSelfTest
         }
     }
 
+    /// <summary>All the captains have 8 formations of different troops, then one of them dies, then leaves.</summary>
+    private static IEnumerable<bool> TestFormations(Mission mission)
+    {
+        GameNetwork.HandleConsoleCommand($"crpg_controlled_bots_count {LoadTestBots}");
+        for (int i = 0; i < Captains.Count; i += 1)
+        {
+            CrpgUser user = Captains[i].GetComponent<CrpgPeer>().User!;
+            user.CaptainFormations = Enumerable.Range(1, 8).Select(number => new CrpgCaptainFormation
+            {
+                Number = number,
+                Share = number == 1 ? 30 : 10,
+                PresetName = Loadouts[(i + number) % Loadouts.Length].name,
+                Characteristics = new CrpgCharacterCharacteristics
+                {
+                    // So that the bots of each formation can be told apart.
+                    Attributes = new CrpgCharacterAttributes { Strength = 10 + number, Agility = 12 },
+                    Skills = user.Character.Characteristics.Skills,
+                    WeaponProficiencies = user.Character.Characteristics.WeaponProficiencies,
+                },
+                EquippedItems = CreateItems(Loadouts[(i + number) % Loadouts.Length].weapons),
+            }).ToArray();
+        }
+
+        NetworkCommunicator mountedCaptain = Captains[Captains.Count - 1];
+        Equip(mountedCaptain, Loadouts[0].weapons, GetHorseId());
+
+        foreach (bool wait in StartNewRound(mission))
+        {
+            yield return wait;
+        }
+
+        foreach (bool wait in Wait(5))
+        {
+            yield return wait;
+        }
+
+        var spawning = (CrpgCaptainSpawningBehavior)mission.GetMissionBehavior<SpawnComponent>().SpawningBehavior;
+        var peers = Captains.Select(c => c.GetComponent<MissionPeer>()).ToArray();
+        int bots = mission.Agents.Count(a => a.IsHuman && a.IsAIControlled);
+        Report(Math.Abs(bots - LoadTestBots) <= 10, "budget is spent on formations", $"{bots}/{LoadTestBots} bots");
+        Report(mountedCaptain.ControlledAgent is { HasMount: true } && Captains.All(c => c.ControlledAgent != null), "a captain on a horse spawns with the others",
+            $"{Captains.Count(c => c.ControlledAgent != null)}/{Captains.Count} captains");
+        foreach (Team team in new[] { mission.AttackerTeam, mission.DefenderTeam })
+        {
+            int[] indexes = peers.Where(p => p.Team == team).SelectMany(p => spawning.GetFormations(p)).Select(f => f.formation.Index).ToArray();
+            Report(indexes.Distinct().Count() == indexes.Length, $"no shared formation in team {team.Side}", $"{indexes.Length} formations up to {indexes.Max()}");
+        }
+
+        Report(peers.All(p => spawning.GetFormations(p).All(f => f.formation.PlayerOwner == p.ControlledAgent)), "captains own all their formations");
+        Report(peers.All(p => GetBots(p).All(b =>
+                spawning.GetFormations(p).Any(f => f.formation == b.Formation
+                                                   && ((CrpgBattleAgentOrigin)b.Origin).Skills.Skills.GetPropertyValue(CrpgSkills.Strength) == 10 + f.number))),
+            "bots have the build of their formation");
+        Report(peers.All(p => spawning.GetFormations(p).All(f => f.formation.GetReadonlyMovementOrderReference().OrderType == OrderType.StandYourGround)),
+            "formations hold their position at spawn");
+
+        MissionPeer peer = peers.First(p => spawning.GetFormations(p).Count > 2);
+        var formations = spawning.GetFormations(peer);
+        var orders = peer.Team.GetOrderControllerOf(peer.ControlledAgent);
+        orders.SelectAllFormations();
+        Report(orders.SelectedFormations.Count == formations.Count, "captain selects all their formations", $"{orders.SelectedFormations.Count}/{formations.Count}");
+        orders.ClearSelectedFormations();
+        orders.SelectFormation(formations[1].formation);
+        orders.SetOrder(OrderType.Charge);
+        Report(formations[1].formation.GetReadonlyMovementOrderReference().OrderType == OrderType.Charge
+               && formations[0].formation.GetReadonlyMovementOrderReference().OrderType != OrderType.Charge,
+            "captain gives an order to one of their formations");
+        orders.SetOrder(OrderType.StandYourGround);
+
+        // A bot that is not in the formation of its captain, for the counts.
+        int aliveBefore = peer.BotsUnderControlAlive;
+        int deathsBefore = peer.DeathCount;
+        mission.KillAgentCheat(GetBots(peer).First(b => b.Formation == formations[1].formation));
+        Report(peer.BotsUnderControlAlive == aliveBefore - 1 && peer.DeathCount == deathsBefore + 1, "deaths are counted in all formations",
+            $"{aliveBefore} -> {peer.BotsUnderControlAlive} alive, {deathsBefore} -> {peer.DeathCount} deaths");
+
+        // The captain continues in another formation once theirs is dead.
+        foreach (Agent bot in GetBots(peer).Where(b => b.Formation == peer.ControlledFormation))
+        {
+            mission.KillAgentCheat(bot);
+        }
+
+        Agent deadAgent = peer.ControlledAgent;
+        mission.KillAgentCheat(deadAgent);
+        foreach (bool wait in Wait(8))
+        {
+            yield return wait;
+        }
+
+        Agent? newAgent = peer.ControlledAgent;
+        Report(newAgent != null && newAgent != deadAgent && newAgent.Formation == peer.ControlledFormation && newAgent.Formation != formations[0].formation,
+            "dead captain continues in another formation");
+        Report(newAgent != null && formations.Where(f => f.formation.CountOfUnits > 0).All(f => f.formation.PlayerOwner == newAgent),
+            "still commands all the formations");
+
+        GameNetwork.AddNetworkPeerToDisconnectAsServer(Captains.First(c => c.GetComponent<MissionPeer>() == peer));
+        foreach (bool wait in Wait(2))
+        {
+            yield return wait;
+        }
+
+        Report(formations.Where(f => f.formation.CountOfUnits > 0)
+                .All(f => f.formation.PlayerOwner == null && f.formation.GetReadonlyMovementOrderReference().OrderType == OrderType.Charge),
+            "all the formations of a captain who left charge");
+    }
+
     private static NetworkCommunicator AddPlayer(int i)
     {
         PlayerId id = new((byte)PlayerIdProvidedTypes.Steam, 0, 76561190000000000UL + (ulong)i);
@@ -537,9 +647,7 @@ internal static class CaptainSelfTest
 
     private static void Equip(NetworkCommunicator peer, string[] weapons, string? horse = null)
     {
-        List<CrpgEquippedItem> items = weapons
-            .Select((w, i) => CreateItem(Equipment.IsItemFitsToSlot(EquipmentIndex.Weapon0, MBGetItem(w)) ? CrpgItemSlot.Weapon0 + i : CrpgItemSlot.WeaponExtra, w))
-            .ToList();
+        List<CrpgEquippedItem> items = CreateItems(weapons);
         if (horse != null)
         {
             items.Add(CreateItem(CrpgItemSlot.Mount, horse));
@@ -548,12 +656,21 @@ internal static class CaptainSelfTest
         peer.GetComponent<CrpgPeer>().User!.Character.EquippedItems = items;
     }
 
+    private static List<CrpgEquippedItem> CreateItems(string[] weapons)
+    {
+        return weapons
+            .Select((w, i) => CreateItem(Equipment.IsItemFitsToSlot(EquipmentIndex.Weapon0, MBGetItem(w)) ? CrpgItemSlot.Weapon0 + i : CrpgItemSlot.WeaponExtra, w))
+            .ToList();
+    }
+
     private static CrpgEquippedItem CreateItem(CrpgItemSlot slot, string itemId)
     {
         return new CrpgEquippedItem { Slot = slot, UserItem = new CrpgUserItem { Id = 1, ItemId = itemId } };
     }
 
     private static IEnumerable<ItemObject> MBObjectManagerItems() => TaleWorlds.ObjectSystem.MBObjectManager.Instance.GetObjectTypeList<ItemObject>();
+
+    private static string GetHorseId() => MBObjectManagerItems().First(i => i.StringId.StartsWith("crpg_") && i.HorseComponent is { IsRideable: true }).StringId;
 
     private static ItemObject MBGetItem(string id) => TaleWorlds.ObjectSystem.MBObjectManager.Instance.GetObject<ItemObject>(id);
 

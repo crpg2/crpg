@@ -133,6 +133,7 @@ sort:
 nav:
   main:
     Characters: 角色
+    Captain: 队长
     Shop: 商店
     Quests: 任务
     Clans: 家族
@@ -822,6 +823,49 @@ character:
       HeadArmor: 头部护甲
       LegArmor: 腿部护甲
       MountArmor: 坐骑护甲
+
+captain:
+  title: 队长模式
+  intro: 最多可率领 {count} 个机器人编队。修改将从下一回合开始生效。
+  size: '×{multiplier} 机器人'
+  army:
+    title: 你的军队
+    desc: 与没有玩家的队伍的机器人相比。你的机器人越强，数量就越少。具体数量还取决于其他队长。
+    assigned: 已分配
+    left: 待分配
+  formation:
+    title: 编队
+    hint: 百分比表示军队的构成。百分比相同的编队，机器人数量大致相同。
+    empty: 将预设拖到此处
+    remove: 清空此编队
+    noPreset: 请先创建预设，再将其拖到编队上。
+    default: 如果没有编队，你将率领一个由你角色的复制品组成的编队。
+    splitEvenly: 平均分配
+    wrongTotal: 百分比总和必须为 100%。
+    notify:
+      saved: 编队已保存
+  preset:
+    title: 机器人预设
+    hint: 将预设拖到编队上，或点击预设进行编辑。
+    level: '{level} 级'
+    create: 新建预设
+    defaultName: 预设 {number}
+    limit: 预设数量不能超过 {limit} 个。
+    empty: 你还没有预设。
+    size:
+      title: 队长模式机器人
+      desc: 整支军队都使用此预设时，你率领的机器人数量与没有玩家的队伍的机器人相比。护甲和受过训练的武器越好，数量越少。坐骑不计算在内。
+    name: 名称
+    items: 装备
+    characteristics: 属性
+    sharedItems: 同一件物品可同时用于你的角色和任意数量的预设。
+    unavailableItem: 物品损坏、被禁用或存放在氏族军械库时，机器人无法获得该物品。
+    delete:
+      title: 删除此预设？
+      desc: 使用它的编队将被清空，其百分比将分配给其他编队。
+    notify:
+      saved: 预设已保存
+      deleted: 预设已删除
 
 builder:
   title: cRPG 角色配置器

@@ -1,5 +1,6 @@
 using Crpg.Domain.Entities.ActivityLogs;
 using Crpg.Domain.Entities.Battles;
+using Crpg.Domain.Entities.Captains;
 using Crpg.Domain.Entities.Characters;
 using Crpg.Domain.Entities.Clans;
 using Crpg.Domain.Entities.GameEvents;
@@ -27,6 +28,9 @@ public interface ICrpgDbContext
     DbSet<UserItem> UserItems { get; }
     DbSet<UserItemPreset> UserItemPresets { get; }
     DbSet<UserItemPresetSlot> UserItemPresetSlots { get; }
+    DbSet<CaptainPreset> CaptainPresets { get; }
+    DbSet<CaptainPresetItem> CaptainPresetItems { get; }
+    DbSet<CaptainFormation> CaptainFormations { get; }
     DbSet<PersonalItem> PersonalItems { get; }
     DbSet<EquippedItem> EquippedItems { get; }
     DbSet<CharacterLimitations> CharacterLimitations { get; }

@@ -57,6 +57,9 @@ public record DeleteUserCommand : IMediatorRequest
             await _db.EquippedItems
                 .RemoveRangeAsync(ei => ei.UserItem!.UserId == req.UserId, cancellationToken);
 
+            await _db.CaptainPresets
+                .RemoveRangeAsync(p => p.UserId == req.UserId, cancellationToken);
+
             await _db.ClanArmoryBorrowedItems
                 .RemoveRangeAsync(bi => bi.BorrowerUserId == req.UserId, cancellationToken);
 

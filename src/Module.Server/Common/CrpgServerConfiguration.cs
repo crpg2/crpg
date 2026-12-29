@@ -34,7 +34,9 @@ internal static class CrpgServerConfiguration
     public static bool TeamBalanceOnce { get; private set; }
     public static bool DisableClanBalancing { get; private set; }
     public static bool FrozenBots { get; private set; } = false;
-    public static int ControlledBotsCount { get; private set; } = 0;
+
+    /// <summary>Overrides <see cref="CrpgConstants.CaptainBotsCount"/>.</summary>
+    public static int? ControlledBotsCount { get; private set; }
     public static Tuple<TimeSpan, TimeSpan, TimeZoneInfo>? HappyHours { get; private set; }
     public static bool DisableAllChargeDamage { get; set; } = false;
     public static bool AllowFriendlyChargeDamage { get; set; } = true;

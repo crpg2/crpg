@@ -80,6 +80,10 @@
   "campaignMercenaryMaxWage": 100000,
   "campaignMercenaryNoteMaxLength": 64,
   "campaignBattleSideBriefingNoteMaxLength": 500,
+  "captainPresetLevel": 30, /* Level of the bots that players build for captain mode. */
+  "captainMaxPresets": 16,
+  "captainMaxFormations": 8, /* The order bar of the game has 8 cards and 8 keys. */
+  "captainBotsCount": 800, /* Bots shared between all the captains of both teams, unless the server sets crpg_controlled_bots_count. */
   "captainBotsMultiplierWithoutCaptain": 1.15, /* Bots without a captain only charge, so their team gets more of them. */
   "captainGoldMultiplier": 0.5, /* There is no upkeep in captain mode. */
   "captainBotStrengthPerArmor": 0.0015, /* Strengths are e^(sum). Per point of armor, all body parts together. */
@@ -88,7 +92,7 @@
   "captainWeaponFullDamageSkill": 7, /* 1 from this level of the skill, */
   "captainWeaponWorthWithoutProficiency": 0.87, /* multiplied by this without proficiency, */
   "captainWeaponFullProficiency": 100, /* and by 1 from this proficiency. */
-  "captainBotStrengthAverage": 1.42, /* Average strength of the class bots, which fight for a team without captains. Only used to display a multiplier. */
+  "captainBotStrengthAverage": 1.42, /* Average strength of the class bots, which fight for a team without captains. Only used to display multipliers. */
   "captainBotStrengthByFightingStyle": { /* Kinds of troops a bot can be: it's the strongest one its weapons allow. Base, then what is added by a main weapon of tier 5 and 10, and by a backup weapon of tier 5 and 10. */
     "OneHanded": [ -0.42, 0.55, 0.60, 0.00, 0.00 ],
     "Shield": [ -0.44, 0.57, 0.65, 0.00, 0.00 ],

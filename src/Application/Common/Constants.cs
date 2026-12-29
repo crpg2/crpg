@@ -66,6 +66,9 @@ public class Constants
     public uint ClanColorMinValue { get; set; }
     public int ClanBannerKeyMaxLength { get; set; }
     public string ClanBannerKeyRegex { get; set; } = string.Empty;
+    public int CaptainPresetLevel { get; set; }
+    public int CaptainMaxPresets { get; set; }
+    public int CaptainMaxFormations { get; set; }
     public double CampaignMapWidth { get; set; }
     public double CampaignMapHeight { get; set; }
     public double CampaignEquivalentDistance { get; set; }

@@ -1,4 +1,5 @@
 ﻿using Crpg.Module.Helpers;
+using Crpg.Module.Modes.Captain;
 using TaleWorlds.Core;
 using TaleWorlds.Library;
 using TaleWorlds.MountAndBlade;
@@ -320,7 +321,8 @@ internal class CrpgAgentStatCalculateModel : AgentStatCalculateModel
             var crpgUser = (agent.MissionPeer ?? agent.OwningAgentMissionPeer)?.GetComponent<CrpgPeer>()?.User;
             if (crpgUser != null && agent.Origin is not CrpgBattleAgentOrigin)
             {
-                var characteristics = crpgUser.Character.Characteristics;
+                var characteristics = CaptainBots.GetFormation(crpgUser, agent.Character)?.Characteristics
+                                      ?? crpgUser.Character.Characteristics;
                 var mbSkills = CrpgCharacterBuilder.CreateCharacterSkills(characteristics);
                 agent.Origin = new CrpgBattleAgentOrigin(agent.Origin?.Troop, mbSkills);
                 InitializeAgentStats(agent, agent.SpawnEquipment, props, null!);

@@ -12,6 +12,12 @@ export const USER_QUERY_KEYS = {
   itemPresets: () => [...USER_QUERY_KEYS.root, { itemPresets: true }] as const,
 }
 
+export const CAPTAIN_QUERY_KEYS = {
+  root: ['captain'] as const,
+  presets: () => [...CAPTAIN_QUERY_KEYS.root, { presets: true }] as const,
+  formations: () => [...CAPTAIN_QUERY_KEYS.root, { formations: true }] as const,
+}
+
 export const CLAN_QUERY_KEYS = {
   root: ['clans'] as const,
   byId: (id: number) => [...CLAN_QUERY_KEYS.root, id] as const,

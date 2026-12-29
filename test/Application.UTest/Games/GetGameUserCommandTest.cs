@@ -4,6 +4,7 @@ using Crpg.Application.Common.Services;
 using Crpg.Application.Games.Commands;
 using Crpg.Application.Quests.Services;
 using Crpg.Domain.Entities;
+using Crpg.Domain.Entities.Captains;
 using Crpg.Domain.Entities.Characters;
 using Crpg.Domain.Entities.Items;
 using Crpg.Domain.Entities.Restrictions;
@@ -293,6 +294,32 @@ public class GetGameUserCommandTest : TestBase
         Assert.That(gameUser.Platform, Is.EqualTo(user0.Platform));
         Assert.That(gameUser.PlatformUserId, Is.EqualTo(user0.PlatformUserId));
         Assert.That(gameUser.Character.Id, Is.EqualTo(user0Character.Id));
+    }
+
+    [TestCase(GameMode.CRPGCaptain, 1)]
+    [TestCase(GameMode.CRPGBattle, 0)]
+    public async Task ShouldOnlyGetCaptainFormationsInCaptainMode(GameMode gameMode, int expectedFormationsCount)
+    {
+        Character character = new() { Statistics = { new CharacterStatistics { GameMode = gameMode } } };
+        User user = new()
+        {
+            Platform = Platform.Steam,
+            PlatformUserId = "1",
+            Region = Region.Eu,
+            ActiveCharacter = character,
+            Characters = { character },
+        };
+        ArrangeDb.AddRange(user, new CaptainFormation { User = user, Number = 1, Share = 100, CaptainPreset = new CaptainPreset { User = user } });
+        await ArrangeDb.SaveChangesAsync();
+
+        GetGameUserCommand.Handler handler = new(ActDb, Mapper, new MachineDateTime(), new ThreadSafeRandom(),
+            Mock.Of<IUserService>(), Mock.Of<ICharacterService>(), Mock.Of<IActivityLogService>(), Mock.Of<IQuestAssignmentService>());
+        var result = await handler.Handle(new GetGameUserCommand
+        {
+            Platform = user.Platform, PlatformUserId = user.PlatformUserId, Region = Region.Eu, GameMode = gameMode,
+        }, CancellationToken.None);
+
+        Assert.That(result.Data!.CaptainFormations, Has.Count.EqualTo(expectedFormationsCount));
     }
 
     [Test]
