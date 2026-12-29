@@ -11,8 +11,8 @@ internal static class ChamberConstants
 {
     // TODO: move to constants.json once the values are settled, moderators can change hot constants on any server.
     public static readonly HotConstant Enabled = HotConstant.Create(1, 1f, "Chamber: on (1) or off (0)");
-    public static readonly HotConstant WindowStart = HotConstant.Create(2, 100f, "Chamber: latest start of the attack (ms before the hit)");
-    public static readonly HotConstant WindowEnd = HotConstant.Create(3, 300f, "Chamber: earliest start of the attack (ms before the hit)");
+    public static readonly HotConstant WindowStart = HotConstant.Create(2, 150f, "Chamber: latest start of the attack (ms before the hit)");
+    public static readonly HotConstant WindowEnd = HotConstant.Create(3, 250f, "Chamber: earliest start of the attack (ms before the hit)");
     public static readonly HotConstant MaxPingCredit = HotConstant.Create(4, 100f, "Chamber: maximum ping compensated (ms)");
     public static readonly HotConstant FacingAngle = HotConstant.Create(5, 90f, "Chamber: maximum angle to the attacker, on each side (degrees)");
     public static readonly HotConstant AllowReleased = HotConstant.Create(6, 1f, "Chamber: count attacks already released (1) or only readied ones (0)");

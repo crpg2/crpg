@@ -40,8 +40,8 @@ They are hot constants: a moderator or an admin changes them in the chat, and th
 | Id | Default | Setting |
 |---|---|---|
 | 1 | 1 | Chambers on (1) or off (0). The native ones stay off. |
-| 2 | 100 | Latest start of the attack, in ms before the hit |
-| 3 | 300 | Earliest start of the attack, in ms before the hit |
+| 2 | 150 | Latest start of the attack, in ms before the hit |
+| 3 | 250 | Earliest start of the attack, in ms before the hit |
 | 4 | 100 | Maximum ping compensated, in ms |
 | 5 | 90 | Maximum angle to the attacker, in degrees on each side |
 | 6 | 1 | Also count attacks already released (1) |
