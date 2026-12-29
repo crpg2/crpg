@@ -34,6 +34,8 @@
     <Compile Remove="..\Module.Server\Common\KickInactiveBehavior.cs" />
     <Compile Remove="..\Module.Server\Modes\Battle\CrpgBattleServer.cs" />
     <Compile Remove="..\Module.Server\SelfTest\**" />
+    <Compile Remove="..\Module.Server\Modes\Captain\CaptainArmy.cs" />
+    <Compile Remove="..\Module.Server\Modes\Captain\CaptainArmyFormation.cs" />
     <Compile Remove="..\Module.Server\Modes\Captain\CaptainBotAllocator.cs" />
     <Compile Remove="..\Module.Server\Modes\Captain\CaptainBotStrength.cs" />
     <Compile Remove="..\Module.Server\Modes\Captain\CaptainRoundReport.cs" />
@@ -65,6 +67,7 @@
     <Compile Remove="..\Module.Server\Common\CrpgCustomBannerServer.cs" />
     <Compile Remove="..\Module.Server\Common\FriendlyFireReport\FriendlyFireReportServerBehavior.cs" />
     <Compile Remove="..\Module.Server\Common\VoiceCommands\CrpgVoiceCommandsBehaviorServer.cs" />
+    <Compile Remove="..\Module.Server\HarmonyPatches\CaptainFormationsPatch.cs" />
     <Compile Remove="..\Module.Server\HarmonyPatches\ChargeDamageCallbackPatch.cs" />
     <Compile Remove="..\Module.Server\HarmonyPatches\MeleeHitCallbackPatch.cs" />
     <Compile Remove="..\Module.Server\HarmonyPatches\MissionNetworkComponentPatch.cs" />

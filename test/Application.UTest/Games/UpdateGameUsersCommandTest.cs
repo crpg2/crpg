@@ -3,6 +3,7 @@ using Crpg.Application.Common.Exceptions;
 using Crpg.Application.Common.Services;
 using Crpg.Application.Games.Commands;
 using Crpg.Application.Games.Models;
+using Crpg.Domain.Entities.Captains;
 using Crpg.Domain.Entities.Characters;
 using Crpg.Domain.Entities.Items;
 using Crpg.Domain.Entities.Servers;
@@ -155,6 +156,25 @@ public class UpdateGameUsersCommandTest : TestBase
 
         activityLogServiceMock.Verify(m =>
             m.CreateCharacterEarnedLog(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<GameMode>(), It.IsAny<int>(), It.Is<int>(x => x == 200 - 30), It.IsAny<double>()), Times.Once);
+    }
+
+    [TestCase(GameMode.CRPGCaptain, 1)]
+    [TestCase(GameMode.CRPGBattle, 0)]
+    public async Task ShouldOnlyReturnCaptainFormationsInCaptainMode(GameMode gameMode, int expectedFormationsCount)
+    {
+        Character character = new();
+        User user = new() { Characters = { character } };
+        ArrangeDb.AddRange(user, new CaptainFormation { User = user, Number = 1, Share = 100, CaptainPreset = new CaptainPreset { User = user } });
+        await ArrangeDb.SaveChangesAsync();
+
+        Mock<IActivityLogService> activityLogServiceMock = new() { DefaultValue = DefaultValue.Mock };
+        UpdateGameUsersCommand.Handler handler = new(ActDb, Mapper, Mock.Of<ICharacterService>(), activityLogServiceMock.Object);
+        var result = await handler.Handle(new UpdateGameUsersCommand
+        {
+            Updates = [new GameUserUpdate { CharacterId = character.Id, GameMode = gameMode }],
+        }, CancellationToken.None);
+
+        Assert.That(result.Data!.UpdateResults[0].User.CaptainFormations, Has.Count.EqualTo(expectedFormationsCount));
     }
 
     [Test]

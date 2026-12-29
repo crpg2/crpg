@@ -1,4 +1,5 @@
 ﻿using AutoMapper;
+using Crpg.Application.Captains;
 using Crpg.Application.Common.Interfaces;
 using Crpg.Application.Common.Mediator;
 using Crpg.Application.Common.Results;
@@ -248,6 +249,12 @@ public record GetGameUserCommand : IMediatorRequest<GameUserViewModel>
             gameUser.Restrictions = gameUser.Restrictions
                 .Where(r => _dateTime.UtcNow < r.CreatedAt + r.Duration)
                 .ToArray();
+            if (req.GameMode == GameMode.CRPGCaptain)
+            {
+                var formationsByUserId = await GameCaptainFormationsLoader.LoadAsync(_db, _mapper, [user.Id], cancellationToken);
+                gameUser.CaptainFormations = formationsByUserId.GetValueOrDefault(user.Id, []);
+            }
+
             return new(gameUser);
         }
 

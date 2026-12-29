@@ -13,6 +13,8 @@ public enum ErrorCode
     BattleNotFound,
     BattleTooFar,
     BattleParticipantSlotsExceeded,
+    CaptainPresetLimitReached,
+    CaptainPresetNotFound,
     CharacterForTournament,
     CharacterForTournamentNotFound,
     CharacterGenerationRequirement,

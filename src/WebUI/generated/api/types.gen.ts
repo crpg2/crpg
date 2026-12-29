@@ -230,6 +230,40 @@ export type CampaignUpdateResult = {
     data: CampaignUpdate | null;
 };
 
+export type CaptainFormationViewModel = {
+    number: number;
+    captainPresetId: number;
+    share: number;
+};
+
+export type CaptainFormationViewModelIListResult = {
+    readonly errors: Array<Error> | null;
+    data: Array<CaptainFormationViewModel> | null;
+};
+
+export type CaptainPresetUpdateViewModel = {
+    name: string;
+    characteristics: CharacterCharacteristicsViewModel;
+    items: Array<EquippedItemIdViewModel>;
+};
+
+export type CaptainPresetViewModel = {
+    id: number;
+    name: string;
+    characteristics: CharacterCharacteristicsViewModel;
+    items: Array<EquippedItemViewModel>;
+};
+
+export type CaptainPresetViewModelIListResult = {
+    readonly errors: Array<Error> | null;
+    data: Array<CaptainPresetViewModel> | null;
+};
+
+export type CaptainPresetViewModelResult = {
+    readonly errors: Array<Error> | null;
+    data: CaptainPresetViewModel | null;
+};
+
 export type CharacterAttributesViewModel = {
     points: number;
     strength: number;
@@ -468,7 +502,7 @@ export type CreateClanCommand = {
 export type CreateGameEventsCommand = {
     instance: string;
     gameMode: GameMode;
-    events: Array<GameEventViewModel>;
+    events: Array<GameEventCreate>;
 };
 
 export type CreateMarketplaceListingCommand = {
@@ -533,7 +567,7 @@ export type Error = {
     stackTrace: string | null;
 };
 
-export type ErrorCode = 'ApplicationClosed' | 'ApplicationNotFound' | 'ApplicationAlreadyExist' | 'BattleMercenaryAlreadyExist' | 'BattleInvalidPhase' | 'BattleNotFound' | 'BattleTooFar' | 'BattleParticipantSlotsExceeded' | 'CharacterForTournament' | 'CharacterForTournamentNotFound' | 'CharacterGenerationRequirement' | 'CharacterLevelRequirementNotMet' | 'CharacterNotFound' | 'CharacterRecentlyCreated' | 'CharacteristicDecreased' | 'ClanInvitationClosed' | 'ClanInvitationNotFound' | 'ClanMemberRoleNotMet' | 'ClanNameAlreadyUsed' | 'ClanNeedLeader' | 'ClanNotFound' | 'ClanLeaderFound' | 'ClanTagAlreadyUsed' | 'Conflict' | 'FighterNotACommander' | 'FighterNotFound' | 'BattleParticipantNotFound' | 'InternalError' | 'InvalidField' | 'ItemAlreadyOwned' | 'ItemBadSlot' | 'ItemBroken' | 'ItemDisabled' | 'ItemNotBuyable' | 'ItemNotFound' | 'ItemNotOwned' | 'ItemNotReforgeable' | 'ItemNotSellable' | 'ItemNotUpgradable' | 'InvalidItemUpgradeRank' | 'UserItemInMarketplace' | 'NotEnoughAttributePoints' | 'NotEnoughGold' | 'NotEnoughHeirloomPoints' | 'NotEnoughSkillPoints' | 'NotEnoughWeaponProficiencyPoints' | 'PartyNotEnoughItems' | 'SettlementNotEnoughItems' | 'PartiesNotOnTheSameSide' | 'PendingBattleFighterApplicationNotExist' | 'PartyFighter' | 'PartyInBattle' | 'PartyNotAFighter' | 'PartyNotEnoughTroops' | 'PartyNotFound' | 'PartyNotInASettlement' | 'PartyNotInSight' | 'PartyNotSettlementOwner' | 'TransferOfferNotFound' | 'TransferOfferNotAllowed' | 'TransferOfferInvalidStatus' | 'TransferOfferMissingItems' | 'TransferOfferInvalidAmount' | 'TransferOfferInvalidItem' | 'SettlementNotFound' | 'SettlementNotEnoughTroops' | 'SettlementTooFar' | 'SkillRequirementNotMet' | 'UserAlreadyInAClan' | 'UserAlreadyInTheClan' | 'UserAlreadyRegisteredToCampaign' | 'UserItemPresetBadSlots' | 'UserItemPresetNotFound' | 'UserItemIsNotBroken' | 'UserItemMaxRankReached' | 'UserItemNotFound' | 'UserNotAClanMember' | 'UserNotFound' | 'UserNotificationNotFound' | 'UserNotInAClan' | 'UserRoleNotMet' | 'PersonalItemAlreadyExist' | 'SettingNotFound' | 'TerrainNotFound' | 'MarketplaceListingNotFound' | 'MarketplaceListingNotAllowed' | 'MarketplaceListingExpired' | 'MarketplaceListingLimitReached' | 'MarketplaceListingInvalidAsset' | 'MarketplaceListingSelfAccept' | 'UserQuestNotFound' | 'QuestRewardAlreadyClaimed' | 'QuestExpired' | 'QuestDefinitionNotFound' | 'QuestNotCompleted';
+export type ErrorCode = 'ApplicationClosed' | 'ApplicationNotFound' | 'ApplicationAlreadyExist' | 'BattleMercenaryAlreadyExist' | 'BattleInvalidPhase' | 'BattleNotFound' | 'BattleTooFar' | 'BattleParticipantSlotsExceeded' | 'CaptainPresetLimitReached' | 'CaptainPresetNotFound' | 'CharacterForTournament' | 'CharacterForTournamentNotFound' | 'CharacterGenerationRequirement' | 'CharacterLevelRequirementNotMet' | 'CharacterNotFound' | 'CharacterRecentlyCreated' | 'CharacteristicDecreased' | 'ClanInvitationClosed' | 'ClanInvitationNotFound' | 'ClanMemberRoleNotMet' | 'ClanNameAlreadyUsed' | 'ClanNeedLeader' | 'ClanNotFound' | 'ClanLeaderFound' | 'ClanTagAlreadyUsed' | 'Conflict' | 'FighterNotACommander' | 'FighterNotFound' | 'BattleParticipantNotFound' | 'InternalError' | 'InvalidField' | 'ItemAlreadyOwned' | 'ItemBadSlot' | 'ItemBroken' | 'ItemDisabled' | 'ItemNotBuyable' | 'ItemNotFound' | 'ItemNotOwned' | 'ItemNotReforgeable' | 'ItemNotSellable' | 'ItemNotUpgradable' | 'InvalidItemUpgradeRank' | 'UserItemInMarketplace' | 'NotEnoughAttributePoints' | 'NotEnoughGold' | 'NotEnoughHeirloomPoints' | 'NotEnoughSkillPoints' | 'NotEnoughWeaponProficiencyPoints' | 'PartyNotEnoughItems' | 'SettlementNotEnoughItems' | 'PartiesNotOnTheSameSide' | 'PendingBattleFighterApplicationNotExist' | 'PartyFighter' | 'PartyInBattle' | 'PartyNotAFighter' | 'PartyNotEnoughTroops' | 'PartyNotFound' | 'PartyNotInASettlement' | 'PartyNotInSight' | 'PartyNotSettlementOwner' | 'TransferOfferNotFound' | 'TransferOfferNotAllowed' | 'TransferOfferInvalidStatus' | 'TransferOfferMissingItems' | 'TransferOfferInvalidAmount' | 'TransferOfferInvalidItem' | 'SettlementNotFound' | 'SettlementNotEnoughTroops' | 'SettlementTooFar' | 'SkillRequirementNotMet' | 'UserAlreadyInAClan' | 'UserAlreadyInTheClan' | 'UserAlreadyRegisteredToCampaign' | 'UserItemPresetBadSlots' | 'UserItemPresetNotFound' | 'UserItemIsNotBroken' | 'UserItemMaxRankReached' | 'UserItemNotFound' | 'UserNotAClanMember' | 'UserNotFound' | 'UserNotificationNotFound' | 'UserNotInAClan' | 'UserRoleNotMet' | 'PersonalItemAlreadyExist' | 'SettingNotFound' | 'TerrainNotFound' | 'MarketplaceListingNotFound' | 'MarketplaceListingNotAllowed' | 'MarketplaceListingExpired' | 'MarketplaceListingLimitReached' | 'MarketplaceListingInvalidAsset' | 'MarketplaceListingSelfAccept' | 'UserQuestNotFound' | 'QuestRewardAlreadyClaimed' | 'QuestExpired' | 'QuestDefinitionNotFound' | 'QuestNotCompleted';
 
 export type ErrorSource = {
     pointer?: string | null;
@@ -541,6 +575,14 @@ export type ErrorSource = {
 };
 
 export type ErrorType = 'InternalError' | 'Forbidden' | 'Conflict' | 'NotFound' | 'Validation';
+
+export type GameCaptainFormationViewModel = {
+    number: number;
+    share: number;
+    presetName: string;
+    characteristics: CharacterCharacteristicsViewModel;
+    equippedItems: Array<GameEquippedItemViewModel>;
+};
 
 export type GameCharacterViewModel = {
     id: number;
@@ -565,11 +607,7 @@ export type GameEquippedItemViewModel = {
     userItem: GameUserItemViewModel;
 };
 
-export type GameEventField = 'WeaponClass' | 'ItemId' | 'HitType' | 'Damage' | 'TargetType' | 'BodyPart' | 'DamageType';
-
-export type GameEventType = 'Hit' | 'Kill' | 'Block';
-
-export type GameEventViewModel = {
+export type GameEventCreate = {
     userId?: number | null;
     type: GameEventType;
     eventData?: {
@@ -582,6 +620,10 @@ export type GameEventViewModel = {
         DamageType?: string;
     } | null;
 };
+
+export type GameEventField = 'WeaponClass' | 'ItemId' | 'HitType' | 'Damage' | 'TargetType' | 'BodyPart' | 'DamageType';
+
+export type GameEventType = 'Hit' | 'Kill' | 'Block';
 
 export type GameMode = 'CRPGBattle' | 'CRPGConquest' | 'CRPGDTV' | 'CRPGDuel' | 'CRPGSiege' | 'CRPGTeamDeathmatch' | 'CRPGSkirmish' | 'CRPGUnknownGameMode' | 'CRPGCaptain';
 
@@ -710,6 +752,7 @@ export type GameUserViewModel = {
     character: GameCharacterViewModel;
     restrictions: Array<RestrictionViewModel>;
     clanMembership: GameClanMemberViewModel | null;
+    captainFormations: Array<GameCaptainFormationViewModel>;
 };
 
 export type GameUserViewModelResult = {
@@ -1194,6 +1237,10 @@ export type UpdateBattleSideBriefingCommand = {
     note: string;
 };
 
+export type UpdateCaptainFormationsCommand = {
+    formations: Array<CaptainFormationViewModel>;
+};
+
 export type UpdateCharacterCommand = {
     name: string;
 };
@@ -1550,6 +1597,18 @@ export type CampaignUpdateWritable = {
 
 export type CampaignUpdateResultWritable = {
     data: CampaignUpdateWritable | null;
+};
+
+export type CaptainFormationViewModelIListResultWritable = {
+    data: Array<CaptainFormationViewModel> | null;
+};
+
+export type CaptainPresetViewModelIListResultWritable = {
+    data: Array<CaptainPresetViewModel> | null;
+};
+
+export type CaptainPresetViewModelResultWritable = {
+    data: CaptainPresetViewModel | null;
 };
 
 export type CharacterCharacteristicsViewModelResultWritable = {
@@ -4600,6 +4659,150 @@ export type DeleteUsersSelfItemPresetsByIdResponses = {
      */
     200: unknown;
 };
+
+export type GetUsersSelfCaptainPresetsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/Users/self/captain/presets';
+};
+
+export type GetUsersSelfCaptainPresetsResponses = {
+    /**
+     * Ok.
+     */
+    200: CaptainPresetViewModelIListResult;
+};
+
+export type GetUsersSelfCaptainPresetsResponse = GetUsersSelfCaptainPresetsResponses[keyof GetUsersSelfCaptainPresetsResponses];
+
+export type PostUsersSelfCaptainPresetsData = {
+    /**
+     * The preset to create.
+     */
+    body?: CaptainPresetUpdateViewModel;
+    path?: never;
+    query?: never;
+    url: '/Users/self/captain/presets';
+};
+
+export type PostUsersSelfCaptainPresetsResponses = {
+    /**
+     * OK
+     */
+    200: CaptainPresetViewModelResult;
+};
+
+export type PostUsersSelfCaptainPresetsResponse = PostUsersSelfCaptainPresetsResponses[keyof PostUsersSelfCaptainPresetsResponses];
+
+export type DeleteUsersSelfCaptainPresetsByIdData = {
+    body?: never;
+    path: {
+        /**
+         * Captain preset id.
+         */
+        id: number;
+    };
+    query?: never;
+    url: '/Users/self/captain/presets/{id}';
+};
+
+export type DeleteUsersSelfCaptainPresetsByIdErrors = {
+    /**
+     * Preset was not found.
+     */
+    404: unknown;
+};
+
+export type DeleteUsersSelfCaptainPresetsByIdResponses = {
+    /**
+     * OK
+     */
+    200: unknown;
+    /**
+     * Deleted.
+     */
+    204: void;
+};
+
+export type DeleteUsersSelfCaptainPresetsByIdResponse = DeleteUsersSelfCaptainPresetsByIdResponses[keyof DeleteUsersSelfCaptainPresetsByIdResponses];
+
+export type PutUsersSelfCaptainPresetsByIdData = {
+    /**
+     * The whole preset with the updated values.
+     */
+    body?: CaptainPresetUpdateViewModel;
+    path: {
+        /**
+         * Captain preset id.
+         */
+        id: number;
+    };
+    query?: never;
+    url: '/Users/self/captain/presets/{id}';
+};
+
+export type PutUsersSelfCaptainPresetsByIdErrors = {
+    /**
+     * Bad Request.
+     */
+    400: unknown;
+    /**
+     * Preset was not found.
+     */
+    404: unknown;
+};
+
+export type PutUsersSelfCaptainPresetsByIdResponses = {
+    /**
+     * Updated.
+     */
+    200: CaptainPresetViewModelResult;
+};
+
+export type PutUsersSelfCaptainPresetsByIdResponse = PutUsersSelfCaptainPresetsByIdResponses[keyof PutUsersSelfCaptainPresetsByIdResponses];
+
+export type GetUsersSelfCaptainFormationsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/Users/self/captain/formations';
+};
+
+export type GetUsersSelfCaptainFormationsResponses = {
+    /**
+     * Ok.
+     */
+    200: CaptainFormationViewModelIListResult;
+};
+
+export type GetUsersSelfCaptainFormationsResponse = GetUsersSelfCaptainFormationsResponses[keyof GetUsersSelfCaptainFormationsResponses];
+
+export type PutUsersSelfCaptainFormationsData = {
+    /**
+     * All the formations. Their shares must add up to 100.
+     */
+    body?: UpdateCaptainFormationsCommand;
+    path?: never;
+    query?: never;
+    url: '/Users/self/captain/formations';
+};
+
+export type PutUsersSelfCaptainFormationsErrors = {
+    /**
+     * Bad Request.
+     */
+    400: unknown;
+};
+
+export type PutUsersSelfCaptainFormationsResponses = {
+    /**
+     * Updated.
+     */
+    200: CaptainFormationViewModelIListResult;
+};
+
+export type PutUsersSelfCaptainFormationsResponse = PutUsersSelfCaptainFormationsResponses[keyof PutUsersSelfCaptainFormationsResponses];
 
 export type PutUsersSelfItemsByIdReforgeData = {
     body?: never;

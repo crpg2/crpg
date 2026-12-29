@@ -173,7 +173,7 @@ internal class CaptainSimulation
             Formation formation = team.GetFormation(_formationClass + t);
             for (int i = 0; i < int.Parse(troop[0]); i += 1)
             {
-                Agent agent = _spawning.Spawn(CrpgCaptainSpawningBehavior.CreateCaptainTroop(character), team, formation);
+                Agent agent = _spawning.Spawn(CrpgCaptainSpawningBehavior.CreateCaptainTroop(character.Characteristics, character.EquippedItems), team, formation);
                 float side = t * width + (i % rowSize + 0.5f) * spacing - FrontWidth / 2;
                 agent.TeleportToPosition(GetGround(center + backward * (halfDistance + i / rowSize * rowDepth) + backward.LeftVec() * side));
                 army.Add(agent);

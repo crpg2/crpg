@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 using AutoMapper;
+using Crpg.Application.Captains.Models;
 using Crpg.Application.Characters.Models;
 using Crpg.Application.Clans.Models;
 using Crpg.Application.Common.Mappings;
@@ -26,9 +27,13 @@ public record GameUserViewModel : IMapFrom<User>
     [JsonRequired]
     public GameClanMemberViewModel? ClanMembership { get; set; }
 
+    /// <summary>Only set for captain mode. Empty if the user has no formations.</summary>
+    public IList<GameCaptainFormationViewModel> CaptainFormations { get; set; } = Array.Empty<GameCaptainFormationViewModel>();
+
     public void Mapping(Profile profile)
     {
         profile.CreateMap<User, GameUserViewModel>()
-            .ForMember(gu => gu.Character, opt => opt.MapFrom(u => u.Characters.FirstOrDefault()));
+            .ForMember(gu => gu.Character, opt => opt.MapFrom(u => u.Characters.FirstOrDefault()))
+            .ForMember(gu => gu.CaptainFormations, opt => opt.Ignore());
     }
 }

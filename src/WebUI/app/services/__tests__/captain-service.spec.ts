@@ -6,7 +6,16 @@ import type { Item } from '~/models/item'
 
 import { ITEM_SLOT, ITEM_TYPE, ITEM_USAGE, WEAPON_CLASS } from '~/models/item'
 
-import { computeCaptainBotsMultiplier } from '../captain-service'
+import {
+  computeCaptainArmyMultiplier,
+  computeCaptainBotCost,
+  computeCaptainBotsMultiplier,
+  createCaptainFormationSlots,
+  getUsedCaptainFormations,
+  setFormationPreset,
+  splitSharesEvenly,
+  swapFormations,
+} from '../captain-service'
 
 vi.mock('#api/sdk.gen', () => ({}))
 vi.mock('../item-service', () => ({ armorTypes: ['BodyArmor'] }))
@@ -115,5 +124,75 @@ describe('computeCaptainBotsMultiplier', () => {
 
   it('does not give more bots to a rider who could fight on foot', () => {
     expect(strength(equip(lance, glaive, mount))).toBeCloseTo(strength(equip(glaive)), 5)
+  })
+})
+
+describe('computeCaptainArmyMultiplier', () => {
+  const averageArmy = 1 / captainBotsMultiplierWithoutCaptain
+
+  it('gives fewer bots when they are more expensive', () => {
+    expect(computeCaptainArmyMultiplier([{ cost: 1, share: 100 }])).toBeCloseTo(averageArmy)
+    expect(computeCaptainArmyMultiplier([{ cost: 2, share: 100 }])).toBeCloseTo(averageArmy / 2)
+  })
+
+  it('uses the shares as percentages of the bots', () => {
+    // 1 bot out of 4 costs 2: 5 for 4 bots.
+    expect(computeCaptainArmyMultiplier([{ cost: 2, share: 25 }, { cost: 1, share: 75 }])).toBeCloseTo(averageArmy * 4 / 5)
+  })
+
+  it('has no value without formations', () => {
+    expect(computeCaptainArmyMultiplier([])).toBeNull()
+    expect(computeCaptainArmyMultiplier([{ cost: 1, share: 0 }])).toBeNull()
+  })
+})
+
+describe('computeCaptainBotCost', () => {
+  it('rates bots without a usable weapon', () => {
+    expect(computeCaptainBotCost([], allRounder)).toBeCloseTo(Math.exp(-0.42) / captainBotStrengthAverage)
+  })
+
+  it('is the inverse of the bots multiplier', () => {
+    const items = equip(sword(5))
+    expect(computeCaptainBotCost(items, allRounder) * computeCaptainBotsMultiplier(items, allRounder)!)
+      .toBeCloseTo(1 / captainBotsMultiplierWithoutCaptain)
+  })
+})
+
+describe('formation shares', () => {
+  const shares = (slots: ReturnType<typeof createCaptainFormationSlots>) => getUsedCaptainFormations(slots).map(f => [f.number, f.share])
+
+  it('has a slot for each formation', () => {
+    const slots = createCaptainFormationSlots([{ number: 3, captainPresetId: 1, share: 100 }])
+    expect(slots.map(s => s.captainPresetId)).toEqual([null, null, 1, null, null, null, null, null])
+  })
+
+  it('splits evenly without losing a percent', () => {
+    const slots = createCaptainFormationSlots([1, 2, 5].map(number => ({ number, captainPresetId: 1, share: 0 })))
+    expect(shares(splitSharesEvenly(slots))).toEqual([[1, 34], [2, 33], [5, 33]])
+  })
+
+  it('keeps even shares even', () => {
+    let slots = setFormationPreset(createCaptainFormationSlots([]), 1, 10)
+    expect(shares(slots)).toEqual([[1, 100]])
+    slots = setFormationPreset(slots, 2, 11)
+    expect(shares(slots)).toEqual([[1, 50], [2, 50]])
+    expect(shares(setFormationPreset(slots, 1, null))).toEqual([[2, 100]])
+  })
+
+  it('swaps formations with their shares', () => {
+    const slots = createCaptainFormationSlots([{ number: 1, captainPresetId: 1, share: 60 }, { number: 2, captainPresetId: 2, share: 40 }])
+    expect(getUsedCaptainFormations(swapFormations(slots, 1, 2))).toEqual([
+      { number: 1, captainPresetId: 2, share: 40 },
+      { number: 2, captainPresetId: 1, share: 60 },
+    ])
+    expect(shares(swapFormations(slots, 1, 8))).toEqual([[2, 40], [8, 60]])
+    expect(swapFormations(slots, 1, 1)).toEqual(slots)
+  })
+
+  it('does not change the shares chosen by the player', () => {
+    const slots = createCaptainFormationSlots([{ number: 1, captainPresetId: 1, share: 60 }, { number: 2, captainPresetId: 1, share: 10 }])
+    expect(shares(setFormationPreset(slots, 3, 1))).toEqual([[1, 60], [2, 10], [3, 30]])
+    expect(shares(setFormationPreset(slots, 2, 2))).toEqual([[1, 60], [2, 10]])
+    expect(shares(setFormationPreset(slots, 2, null))).toEqual([[1, 60]])
   })
 })

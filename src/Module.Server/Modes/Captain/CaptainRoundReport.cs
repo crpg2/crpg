@@ -1,6 +1,8 @@
 using System.Globalization;
 using System.Text;
+using Crpg.Module.Api.Models.Captains;
 using Crpg.Module.Api.Models.Characters;
+using Crpg.Module.Api.Models.Items;
 using Crpg.Module.Api.Models.Users;
 using Crpg.Module.Common;
 using Newtonsoft.Json;
@@ -15,7 +17,8 @@ namespace Crpg.Module.Modes.Captain;
 /// Writes the forces, the losses and the margin of victory of each round to
 /// <c>Modules/cRPGLogs/captain_[instance]_[date].log</c>, to see if the bots are shared fairly. The <c>.jsonl</c> file next
 /// to it has one JSON object per round with everything needed to compute how strong each equipment is. They are next to the
-/// module and not inside it, because its folder is replaced when a new version is deployed.
+/// module and not inside it, because its folder is replaced when a new version is deployed. A captain has one army for each
+/// of their formations, and one for their own character.
 /// </summary>
 internal class CaptainRoundReport
 {
@@ -25,14 +28,18 @@ internal class CaptainRoundReport
     private readonly List<Army> _armies = new();
     private readonly Dictionary<Agent, Army> _armyByAgent = new();
     private readonly CaptainBotStrength _botStrength;
+    private readonly CrpgConstants _constants;
     private float _nextSampleTime;
     private int _sampleCount;
     private bool _failed;
 
-    public CaptainRoundReport(CaptainBotStrength botStrength)
+    public CaptainRoundReport(CaptainBotStrength botStrength, CrpgConstants constants)
     {
         _botStrength = botStrength;
+        _constants = constants;
     }
+
+    private int BotsCount => CrpgServerConfiguration.ControlledBotsCount ?? _constants.CaptainBotsCount;
 
     public void Reset()
     {
@@ -120,20 +127,23 @@ internal class CaptainRoundReport
         }
 
         MissionPeer? captain = agent.MissionPeer ?? agent.OwningAgentMissionPeer;
-        Army? army = _armies.Find(a => a.Team == agent.Team && a.Captain == captain);
+        CrpgUser? user = captain?.GetComponent<CrpgPeer>()?.User;
+        CrpgCaptainFormation? troop = user == null ? null : CaptainBots.GetFormation(user, agent.Character);
+        Army? army = _armies.Find(a => a.Team == agent.Team && a.Captain == captain && a.FormationNumber == troop?.Number);
         if (army == null)
         {
-            army = new Army(agent.Team, captain, captain?.GetComponent<CrpgPeer>()?.User);
-            if (army.User != null)
+            army = new Army(agent.Team, captain, user, troop);
+            if (user != null)
             {
                 // Now, because the equipment can be changed during the round.
-                CrpgCharacter character = army.User.Character;
-                army.Character = character;
-                army.CaptainStrength = _botStrength.Compute(character);
+                army.Character = user.Character;
+                army.Characteristics = troop?.Characteristics ?? user.Character.Characteristics;
+                IList<CrpgEquippedItem> items = troop?.EquippedItems ?? user.Character.EquippedItems;
+                army.BotStrength = _botStrength.Compute(army.Characteristics, items);
                 army.FightingStyle = _botStrength
-                    .GetWeapons(CrpgCharacterBuilder.CreateCharacterEquipment(character.EquippedItems), character.Characteristics)
+                    .GetWeapons(CrpgCharacterBuilder.CreateCharacterEquipment(items), army.Characteristics)
                     .style.ToString();
-                army.Items = character.EquippedItems.ToDictionary(i => i.Slot.ToString(), i => i.UserItem.ItemId);
+                army.Items = items.ToDictionary(i => i.Slot.ToString(), i => i.UserItem.ItemId);
             }
 
             _armies.Add(army);
@@ -144,7 +154,7 @@ internal class CaptainRoundReport
         army.MaxHealth += agent.HealthLimit;
         int gearValue = ComputeItemsValue(agent.SpawnEquipment);
         army.GearValue += gearValue;
-        army.Strength += army.User == null ? _botStrength.Compute(agent.SpawnEquipment) : army.CaptainStrength;
+        army.Strength += army.User == null ? _botStrength.Compute(agent.SpawnEquipment) : army.BotStrength;
         army.HeadArmor += agent.SpawnEquipment.GetHeadArmorSum();
         army.BodyArmor += agent.SpawnEquipment.GetHumanBodyArmorSum();
         string weapons = DescribeWeapons(agent.SpawnEquipment);
@@ -218,7 +228,7 @@ internal class CaptainRoundReport
 
         float duration = MultiplayerOptions.OptionType.RoundTimeLimit.GetIntValue() - roundController.LastRoundEndRemainingTime;
         StringBuilder report = new();
-        AppendLine(report, $"=== {DateTime.Now:yyyy-MM-dd HH:mm:ss} | {mission.SceneName} | round {roundController.RoundCount} | {CrpgServerConfiguration.ControlledBotsCount} bots to share, formula {CaptainBotStrength.Version}");
+        AppendLine(report, $"=== {DateTime.Now:yyyy-MM-dd HH:mm:ss} | {mission.SceneName} | round {roundController.RoundCount} | {BotsCount} bots to share, formula {CaptainBotStrength.Version}");
         Forces attackers = AppendTeam(report, "ATTACKERS", mission.AttackerTeam);
         Forces defenders = AppendTeam(report, "DEFENDERS", mission.DefenderTeam);
         AppendResult(report, attackers, defenders, roundController, duration);
@@ -297,19 +307,24 @@ internal class CaptainRoundReport
             Duration = Math.Round(duration, 1),
             Winner = roundController.RoundWinner.ToString(),
             EndReason = roundController.RoundEndReason.ToString(),
-            Bots = CrpgServerConfiguration.ControlledBotsCount,
+            Bots = BotsCount,
             Formula = CaptainBotStrength.Version,
             Armies = _armies.Select(a => new
             {
                 Side = a.Team.Side.ToString(),
                 UserId = a.User?.Id,
                 CharacterId = a.Character?.Id,
+
+                // Null for the captain's character and its copies, whose build is the one of the character.
+                Formation = a.FormationNumber,
+                a.PresetName,
+                a.Share,
                 a.Character?.Level,
                 a.Character?.Generation,
                 Class = a.Character?.Class.ToString(),
-                a.Character?.Characteristics.Attributes,
-                a.Character?.Characteristics.Skills,
-                a.Character?.Characteristics.WeaponProficiencies,
+                a.Characteristics?.Attributes,
+                a.Characteristics?.Skills,
+                a.Characteristics?.WeaponProficiencies,
                 a.Items,
                 a.FightingStyle,
                 a.CountByWeapons,
@@ -352,7 +367,9 @@ internal class CaptainRoundReport
         {
             string captain = army.Captain == null
                 ? "No captain"
-                : $"{army.Captain.Name} (level {army.Captain.GetComponent<CrpgPeer>()?.User?.Character.Level ?? 0})";
+                : army.FormationNumber != null
+                    ? $"{army.Captain.Name}, formation {army.FormationNumber} ({army.PresetName}, {army.Share}%)"
+                    : $"{army.Captain.Name} (level {army.Character?.Level ?? 0})";
             string weapons = string.Join(", ", army.CountByWeapons.OrderByDescending(w => w.Value).Select(w => $"{w.Value} {w.Key}"));
             AppendLine(report, $"  {captain}: {army.Count} men | average gear {army.GearValue / army.Count:N0} gold, {army.HeadArmor / army.Count:0} head armor, {army.BodyArmor / army.Count:0} body armor | {weapons}");
             AppendLine(report, $"    {army.Kills} kills, {army.Dead} dead, {army.Damage:0} damage dealt");
@@ -368,7 +385,11 @@ internal class CaptainRoundReport
         public Team Team { get; }
         public MissionPeer? Captain { get; }
         public CrpgUser? User { get; }
+        public int? FormationNumber { get; }
+        public string? PresetName { get; }
+        public int? Share { get; }
         public CrpgCharacter? Character { get; set; }
+        public CrpgCharacterCharacteristics? Characteristics { get; set; }
         public string? FightingStyle { get; set; }
         public Dictionary<string, string>? Items { get; set; }
         public Dictionary<string, int> CountByWeapons { get; } = new();
@@ -383,7 +404,7 @@ internal class CaptainRoundReport
         public float Health { get; set; }
         public long GearValue { get; set; }
         public double Strength { get; set; }
-        public double CaptainStrength { get; set; }
+        public double BotStrength { get; set; }
         public float HeadArmor { get; set; }
         public float BodyArmor { get; set; }
         public int CaptainKills { get; set; }
@@ -398,11 +419,14 @@ internal class CaptainRoundReport
         public float SecondsAlive { get; set; }
         public float SecondsMounted { get; set; }
 
-        public Army(Team team, MissionPeer? captain, CrpgUser? user)
+        public Army(Team team, MissionPeer? captain, CrpgUser? user, CrpgCaptainFormation? troop)
         {
             Team = team;
             Captain = captain;
             User = user;
+            FormationNumber = troop?.Number;
+            PresetName = troop?.PresetName;
+            Share = troop?.Share;
         }
     }
 }

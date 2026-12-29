@@ -1,4 +1,5 @@
-﻿using Crpg.Module.Api.Models.Characters;
+﻿using Crpg.Module.Api.Models.Captains;
+using Crpg.Module.Api.Models.Characters;
 using Crpg.Module.Api.Models.Clans;
 using Crpg.Module.Api.Models.Restrictions;
 
@@ -18,4 +19,7 @@ internal class CrpgUser
     public CrpgCharacter Character { get; set; } = null!;
     public IList<CrpgRestriction> Restrictions { get; set; } = Array.Empty<CrpgRestriction>();
     public CrpgClanMember? ClanMembership { get; set; }
+
+    /// <summary>Only set in captain mode. Empty if the user has no formations.</summary>
+    public IList<CrpgCaptainFormation> CaptainFormations { get; set; } = Array.Empty<CrpgCaptainFormation>();
 }

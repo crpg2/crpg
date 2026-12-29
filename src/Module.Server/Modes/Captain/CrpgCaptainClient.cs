@@ -16,13 +16,15 @@ internal class CrpgCaptainClient : CrpgBattleClient
 
     /// <summary>
     /// The first 8 formations are the native ones, 8 and 9 are reserved for the general and their bodyguards, and 10
-    /// means "no formation" in the game code. That leaves 124 formations per team, in 7 bits over the network.
+    /// means "no formation" in the game code. That leaves 508 formations per team, in 9 bits over the network: more than
+    /// the bots of a team.
     /// </summary>
-    private const int MaxFormationIndex = 126;
+    private const int MaxFormationIndex = 510;
 
     private static readonly MethodInfo WidthChangedHandler = GetOrderControllerHandler("Formation_OnWidthChanged");
     private static readonly MethodInfo UnitSpacingChangedHandler = GetOrderControllerHandler("Formation_OnUnitSpacingChanged");
 
+    private readonly Dictionary<int, int> _formationIndexesByNumber = new();
     private CompressionInfo.Integer _nativeFormationCompressionInfo;
     private CompressionInfo.Integer _nativeBotsCountCompressionInfo;
 
@@ -30,6 +32,11 @@ internal class CrpgCaptainClient : CrpgBattleClient
         : base(MultiplayerGameType.Captain)
     {
     }
+
+    /// <summary>
+    /// On the client, index in the team of the formations of the player, by their position in the order bar, from 1.
+    /// </summary>
+    public IReadOnlyDictionary<int, int> FormationIndexesByNumber => _formationIndexesByNumber;
 
     public override void OnBehaviorInitialize()
     {
@@ -88,12 +95,29 @@ internal class CrpgCaptainClient : CrpgBattleClient
         if (GameNetwork.IsClientOrReplay)
         {
             registerer.Register<SetAgentOwningMissionPeer>(HandleSetAgentOwningMissionPeer);
+            registerer.Register<UpdateCaptainFormations>(HandleUpdateCaptainFormations);
         }
     }
 
     private static MethodInfo GetOrderControllerHandler(string name)
     {
         return typeof(OrderController).GetMethod(name, BindingFlags.Instance | BindingFlags.NonPublic)!;
+    }
+
+    private void HandleUpdateCaptainFormations(UpdateCaptainFormations message)
+    {
+        _formationIndexesByNumber.Clear();
+        foreach (var (number, formationIndex) in message.Formations)
+        {
+            _formationIndexesByNumber[number] = formationIndex;
+        }
+
+        // When a captain takes over a bot of another formation, the game puts the bot in this one.
+        MissionPeer? missionPeer = GameNetwork.MyPeer?.GetComponent<MissionPeer>();
+        if (missionPeer?.Team != null && missionPeer.Team.Side != BattleSideEnum.None)
+        {
+            missionPeer.ControlledFormation = missionPeer.Team.GetFormation((FormationClass)message.ControlledFormationIndex);
+        }
     }
 
     /// <summary>Bots use the skills of their owner, so their stats have to be computed again once the owner is known.</summary>

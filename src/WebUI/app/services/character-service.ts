@@ -724,6 +724,16 @@ export const computeMountHarnessWeight = (items: Item[]): number => {
   return items.find(item => item.type === ITEM_TYPE.MountHarness)?.weight ?? 0
 }
 
+export const computeOverallItemsStats = (items: Item[]): CharacterOverallItemsStats => ({
+  averageRepairCostByHour: computeOverallAverageRepairCostByHour(items),
+  longestWeaponLength: computeLongestWeaponLength(items),
+  price: computeOverallPrice(items),
+  weight: computeOverallWeight(items),
+  mountSpeedBase: computeMountSpeedBase(items),
+  mountHarnessWeight: computeMountHarnessWeight(items),
+  ...computeOverallArmor(items),
+})
+
 export const getCharacterOverallItemsStats = (): CharacterOverallItemsStats => ({
   armArmor: 0,
   averageRepairCostByHour: 0,

@@ -17,7 +17,7 @@ internal class CrpgCaptainServer : CrpgBattleServer
     public CrpgCaptainServer(CrpgCaptainClient captainClient, CrpgRewardServer rewardServer, CrpgConstants constants)
         : base(captainClient, MultiplayerGameType.Captain, rewardServer)
     {
-        _report = new CaptainRoundReport(new CaptainBotStrength(constants));
+        _report = new CaptainRoundReport(new CaptainBotStrength(constants), constants);
     }
 
     public override void AfterStart()
@@ -108,7 +108,8 @@ internal class CrpgCaptainServer : CrpgBattleServer
     protected override void HandleEarlyPlayerDisconnect(NetworkCommunicator networkPeer)
     {
         base.HandleEarlyPlayerDisconnect(networkPeer);
-        MakeFormationCharge(networkPeer);
+        MakeFormationsCharge(networkPeer);
+        AbandonOtherFormations(networkPeer.GetComponent<MissionPeer>());
     }
 
     /// <summary>The game doesn't tell joining clients who owns the existing bots, which they need to compute their stats.</summary>
@@ -133,30 +134,39 @@ internal class CrpgCaptainServer : CrpgBattleServer
         }
     }
 
-    private static Agent? FindBotToReplace(MissionPeer missionPeer)
+    /// <summary>The bot the player is watching if it's one of theirs, or the healthiest one.</summary>
+    private static Agent? FindBotToReplace(MissionPeer missionPeer, IEnumerable<Formation> formations)
     {
         Agent? followedAgent = missionPeer.FollowedAgent;
         Agent? healthiestBot = null;
         bool isFollowingOwnBot = false;
-        missionPeer.ControlledFormation.ApplyActionOnEachUnit(agent =>
+        foreach (Formation formation in formations)
         {
-            if (!agent.IsActive() || !agent.IsAIControlled)
+            formation.ApplyActionOnEachUnit(agent =>
             {
-                return;
-            }
+                if (!agent.IsActive() || !agent.IsAIControlled)
+                {
+                    return;
+                }
 
-            isFollowingOwnBot |= agent == followedAgent;
-            if (healthiestBot == null || agent.Health > healthiestBot.Health)
-            {
-                healthiestBot = agent;
-            }
-        });
+                isFollowingOwnBot |= agent == followedAgent;
+                if (healthiestBot == null || agent.Health > healthiestBot.Health)
+                {
+                    healthiestBot = agent;
+                }
+            });
+        }
 
         return isFollowingOwnBot ? followedAgent : healthiestBot;
     }
 
     private void ReplaceBotsWithDeadCaptains()
     {
+        if (SpawnComponent.SpawningBehavior is not CrpgCaptainSpawningBehavior spawningBehavior)
+        {
+            return;
+        }
+
         foreach (NetworkCommunicator networkPeer in GameNetwork.NetworkPeers)
         {
             var missionPeer = networkPeer.GetComponent<MissionPeer>();
@@ -170,23 +180,48 @@ internal class CrpgCaptainServer : CrpgBattleServer
                 continue;
             }
 
-            Agent? bot = FindBotToReplace(missionPeer);
+            Agent? bot = FindBotToReplace(missionPeer, spawningBehavior.GetFormations(missionPeer).Select(f => f.formation));
             if (bot != null)
             {
+                missionPeer.ControlledFormation = bot.Formation;
+                spawningBehavior.SendFormations(missionPeer);
                 Mission.ReplaceBotWithPlayer(bot, missionPeer);
+                spawningBehavior.TakeCommand(missionPeer);
             }
         }
     }
 
     private void WriteReport() => _report.Write(Mission, RoundController);
 
-    private void MakeFormationCharge(NetworkCommunicator networkPeer)
+    private void MakeFormationsCharge(NetworkCommunicator networkPeer)
     {
-        networkPeer.GetComponent<MissionPeer>()?.ControlledFormation?.SetMovementOrder(MovementOrder.MovementOrderCharge);
+        foreach (Formation formation in GetFormations(networkPeer.GetComponent<MissionPeer>()))
+        {
+            formation.SetMovementOrder(MovementOrder.MovementOrderCharge);
+        }
+    }
+
+    /// <summary>When a player leaves, the game only does this for the formation they are in.</summary>
+    private void AbandonOtherFormations(MissionPeer? missionPeer)
+    {
+        foreach (Formation formation in GetFormations(missionPeer).Where(f => f != missionPeer!.ControlledFormation))
+        {
+            formation.PlayerOwner = null;
+            Mission.GetMissionBehavior<MissionScoreboardComponent>().Sides[(int)formation.Team.Side].BotScores.AliveCount +=
+                formation.GetCountOfUnitsWithCondition(a => a.IsActive());
+        }
+    }
+
+    /// <summary>Formations that the player still controls. There are none once they left their team.</summary>
+    private IEnumerable<Formation> GetFormations(MissionPeer? missionPeer)
+    {
+        return missionPeer?.ControlledFormation != null && SpawnComponent.SpawningBehavior is CrpgCaptainSpawningBehavior spawningBehavior
+            ? spawningBehavior.GetFormations(missionPeer).Select(f => f.formation).Distinct()
+            : Enumerable.Empty<Formation>();
     }
 
     private void OnPreTeamChanged(NetworkCommunicator networkPeer, Team currentTeam, Team newTeam)
     {
-        MakeFormationCharge(networkPeer);
+        MakeFormationsCharge(networkPeer);
     }
 }

@@ -56,6 +56,18 @@ internal static class CommonErrors
         Detail = $"The number of participants in the battle with id '{battleId}' for side '{side}' has been exceeded. Limit '{totalSlots}'",
     };
 
+    public static Error CaptainPresetLimitReached(int userId, int limit) => new(ErrorType.Validation, ErrorCode.CaptainPresetLimitReached)
+    {
+        Title = "Captain preset limit was reached",
+        Detail = $"User with id '{userId}' can't have more than {limit} captain presets",
+    };
+
+    public static Error CaptainPresetNotFound(int userId, int captainPresetId) => new(ErrorType.NotFound, ErrorCode.CaptainPresetNotFound)
+    {
+        Title = "Captain preset was not found",
+        Detail = $"Captain preset with id '{captainPresetId}' was not found for user '{userId}'",
+    };
+
     public static Error CharacterForTournament(int characterId) => new(ErrorType.Validation, ErrorCode.CharacterForTournament)
     {
         Title = "Character is for tournament",

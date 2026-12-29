@@ -33,6 +33,7 @@ public static class DependencyInjection
             .AddTransient(typeof(IPipelineBehavior<,>), typeof(RequestInstrumentationBehavior<,>))
             .AddTransient(typeof(IPipelineBehavior<,>), typeof(RequestValidationBehavior<,>))
             .AddSingleton<IExperienceTable>(experienceTable)
+            .AddSingleton<ICaptainPresetService, CaptainPresetService>()
             .AddSingleton<ICharacterService, CharacterService>()
             .AddSingleton<IUserService, UserService>()
             .AddSingleton<ICompetitiveRatingModel, CompetitiveRatingModel>()

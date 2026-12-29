@@ -3,6 +3,7 @@ using AutoMapper;
 using Crpg.Application.Common.Interfaces;
 using Crpg.Application.Common.Mediator;
 using Crpg.Application.Common.Results;
+using Crpg.Application.Items;
 using Crpg.Application.Items.Models;
 using Crpg.Domain.Entities.Items;
 using Microsoft.EntityFrameworkCore;
@@ -21,38 +22,6 @@ public record UpdateCharacterItemsCommand : IMediatorRequest<IList<EquippedItemV
 
     internal class Handler : IMediatorRequestHandler<UpdateCharacterItemsCommand, IList<EquippedItemViewModel>>
     {
-        private static readonly ItemSlot[] WeaponSlots =
-        {
-            ItemSlot.Weapon0,
-            ItemSlot.Weapon1,
-            ItemSlot.Weapon2,
-            ItemSlot.Weapon3,
-        };
-
-        private static readonly Dictionary<ItemType, ItemSlot[]> ItemSlotsByType = new()
-        {
-            [ItemType.HeadArmor] = new[] { ItemSlot.Head },
-            [ItemType.ShoulderArmor] = new[] { ItemSlot.Shoulder },
-            [ItemType.BodyArmor] = new[] { ItemSlot.Body },
-            [ItemType.HandArmor] = new[] { ItemSlot.Hand },
-            [ItemType.LegArmor] = new[] { ItemSlot.Leg },
-            [ItemType.MountHarness] = new[] { ItemSlot.MountHarness },
-            [ItemType.Mount] = new[] { ItemSlot.Mount },
-            [ItemType.Shield] = WeaponSlots,
-            [ItemType.Bow] = WeaponSlots,
-            [ItemType.Crossbow] = WeaponSlots,
-            [ItemType.OneHandedWeapon] = WeaponSlots,
-            [ItemType.TwoHandedWeapon] = WeaponSlots,
-            [ItemType.Polearm] = WeaponSlots,
-            [ItemType.Thrown] = WeaponSlots,
-            [ItemType.Arrows] = WeaponSlots,
-            [ItemType.Bolts] = WeaponSlots,
-            [ItemType.Pistol] = WeaponSlots,
-            [ItemType.Musket] = WeaponSlots,
-            [ItemType.Bullets] = WeaponSlots,
-            [ItemType.Banner] = new[] { ItemSlot.WeaponExtra },
-        };
-
         private readonly ICrpgDbContext _db;
         private readonly IMapper _mapper;
 
@@ -118,14 +87,7 @@ public record UpdateCharacterItemsCommand : IMediatorRequest<IList<EquippedItemV
                     return new(CommonErrors.ItemBroken(userItem.ItemId));
                 }
 
-                if ((userItem.Item!.Flags & (ItemFlags.DropOnAnyAction | ItemFlags.DropOnWeaponChange)) != 0)
-                {
-                    if (newEquippedItem.Slot != ItemSlot.WeaponExtra)
-                    {
-                        return new(CommonErrors.ItemBadSlot(userItem.ItemId, newEquippedItem.Slot));
-                    }
-                }
-                else if (!ItemSlotsByType[userItem.Item!.Type].Contains(newEquippedItem.Slot))
+                if (!ItemSlotRules.CanBePutInSlot(userItem.Item!, newEquippedItem.Slot))
                 {
                     return new(CommonErrors.ItemBadSlot(userItem.ItemId, newEquippedItem.Slot));
                 }

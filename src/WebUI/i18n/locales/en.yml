@@ -134,6 +134,7 @@ sort:
 nav:
   main:
     Characters: Characters
+    Captain: Captain
     Quests: Quests
     Shop: Shop
     Marketplace: Marketplace
@@ -824,6 +825,49 @@ character:
       HeadArmor: Head armor
       LegArmor: Leg armor
       MountArmor: Mount armor
+
+captain:
+  title: Captain mode
+  intro: Lead up to {count} formations of bots. The game applies your changes from the next round.
+  size: '×{multiplier} bots'
+  army:
+    title: Your army
+    desc: Compared to the bots of a team without players. The better your bots, the fewer of them you lead. The exact number also depends on the other captains.
+    assigned: Assigned
+    left: Left to assign
+  formation:
+    title: Formations
+    hint: The percentages are the makeup of your army. With the same percentage, two formations have about as many bots.
+    empty: Drag a preset here
+    remove: Empty this formation
+    noPreset: Create a preset first, then drag it onto a formation.
+    default: Without any formation, you lead a single one made of copies of your character.
+    splitEvenly: Split evenly
+    wrongTotal: The percentages must add up to 100%.
+    notify:
+      saved: Formations saved
+  preset:
+    title: Bot presets
+    hint: Drag a preset onto a formation, or click it to edit it.
+    level: Level {level}
+    create: New preset
+    defaultName: Preset {number}
+    limit: You can't have more than {limit} presets.
+    empty: You have no presets yet.
+    size:
+      title: Captain mode bots
+      desc: How many bots you lead if your whole army is made of this preset, compared to the bots of a team without players. The better their armor and the weapons they are trained with, the fewer of them. Horses don't count.
+    name: Name
+    items: Equipment
+    characteristics: Characteristics
+    sharedItems: The same item can be used by your characters and by any number of presets.
+    unavailableItem: The bots don't get this item while it is broken or in the clan armory.
+    delete:
+      title: Delete this preset?
+      desc: The formations that use it will be emptied.
+    notify:
+      saved: Preset saved
+      deleted: Preset deleted
 
 builder:
   title: cRPG Character Builder
