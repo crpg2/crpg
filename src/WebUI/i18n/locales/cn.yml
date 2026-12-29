@@ -859,10 +859,10 @@ captain:
     items: 装备
     characteristics: 属性
     sharedItems: 同一件物品可同时用于你的角色和任意数量的预设。
-    unavailableItem: 物品损坏或存放在氏族军械库时，机器人无法获得该物品。
+    unavailableItem: 物品损坏、被禁用或存放在氏族军械库时，机器人无法获得该物品。
     delete:
       title: 删除此预设？
-      desc: 使用它的编队将被清空。
+      desc: 使用它的编队将被清空，其百分比将分配给其他编队。
     notify:
       saved: 预设已保存
       deleted: 预设已删除

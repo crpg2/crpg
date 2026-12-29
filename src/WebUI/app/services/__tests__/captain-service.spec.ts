@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import type { CharacterCharacteristics, EquippedItem } from '~/models/character'
 import type { Item } from '~/models/item'
+import type { UserItem } from '~/models/user'
 
 import { ITEM_SLOT, ITEM_TYPE, ITEM_USAGE, WEAPON_CLASS } from '~/models/item'
 
@@ -12,6 +13,7 @@ import {
   computeCaptainBotsMultiplier,
   createCaptainFormationSlots,
   getUsedCaptainFormations,
+  isUserItemUsable,
   setFormationPreset,
   splitSharesEvenly,
   swapFormations,
@@ -155,6 +157,22 @@ describe('computeCaptainBotCost', () => {
     const items = equip(sword(5))
     expect(computeCaptainBotCost(items, allRounder) * computeCaptainBotsMultiplier(items, allRounder)!)
       .toBeCloseTo(1 / captainBotsMultiplierWithoutCaptain)
+  })
+})
+
+describe('isUserItemUsable', () => {
+  const userId = 1
+  const usableItem = { item: { enabled: true }, isBroken: false, isPersonal: false, clanArmoryLender: null }
+
+  it.each<[string, object, boolean]>([
+    ['an item of the user', {}, true],
+    ['a broken item', { isBroken: true }, false],
+    ['an item lent to the clan armory', { clanArmoryLender: { user: { id: userId } } }, false],
+    ['an item borrowed from the clan armory', { clanArmoryLender: { user: { id: 2 } } }, true],
+    ['a disabled item', { item: { enabled: false } }, false],
+    ['a disabled item that is personal', { item: { enabled: false }, isPersonal: true }, true],
+  ])('%s', (_, userItem, expected) => {
+    expect(isUserItemUsable({ ...usableItem, ...userItem } as UserItem, userId)).toBe(expected)
   })
 })
 

@@ -44,6 +44,9 @@ internal class CrpgCaptainSpawningBehavior : CrpgBattleSpawningBehavior
         _botStrength = new CaptainBotStrength(constants);
     }
 
+    /// <summary>The mount of a captain says nothing about their bots, and would delay all their formations.</summary>
+    protected override bool IsCavalryDelayed => false;
+
     /// <summary>Formations led by a player this round, by their position in the order bar. Empty until the player spawns.</summary>
     public IReadOnlyList<(int number, Formation formation)> GetFormations(MissionPeer missionPeer)
     {

@@ -16,14 +16,15 @@ namespace Crpg.Application.Captains.Commands;
 /// <summary>Replaces all the formations of a captain.</summary>
 public record UpdateCaptainFormationsCommand : IMediatorRequest<IList<CaptainFormationViewModel>>
 {
+    /// <summary>What the shares of the formations of a captain add up to.</summary>
+    internal const int FullShare = 100;
+
     [JsonIgnore]
     public int UserId { get; init; }
     public IList<CaptainFormationViewModel> Formations { get; init; } = Array.Empty<CaptainFormationViewModel>();
 
     public class Validator : AbstractValidator<UpdateCaptainFormationsCommand>
     {
-        private const int FullShare = 100;
-
         public Validator(Constants constants)
         {
             RuleForEach(c => c.Formations).ChildRules(formation =>

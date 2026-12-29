@@ -22,6 +22,9 @@ internal class CrpgBattleSpawningBehavior : CrpgSpawningBehaviorBase
         _notifiedPlayersAboutSpawnRestriction = new HashSet<PlayerId>();
     }
 
+    /// <summary>Whether players with a mount spawn later than the others.</summary>
+    protected virtual bool IsCavalryDelayed => true;
+
     public override void Initialize(SpawnComponent spawnComponent)
     {
         base.Initialize(spawnComponent);
@@ -122,7 +125,7 @@ internal class CrpgBattleSpawningBehavior : CrpgSpawningBehaviorBase
 
         bool hasMount = characterEquipment[EquipmentIndex.Horse].Item != null;
         // Disallow spawning cavalry before the cav spawn delay ended.
-        if (hasMount && _cavalrySpawnDelayTimer != null && !_cavalrySpawnDelayTimer.Check())
+        if (IsCavalryDelayed && hasMount && _cavalrySpawnDelayTimer != null && !_cavalrySpawnDelayTimer.Check())
         {
             if (_notifiedPlayersAboutSpawnRestriction.Add(networkPeer.VirtualPlayer.Id))
             {

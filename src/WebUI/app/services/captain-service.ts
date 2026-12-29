@@ -172,7 +172,9 @@ export const computeCaptainBotsMultiplier = (
 
 /** The game doesn't give these items to the bots. */
 export const isUserItemUsable = (userItem: UserItem, userId: number) =>
-  !userItem.isBroken && userItem.clanArmoryLender?.user.id !== userId
+  !userItem.isBroken
+  && userItem.clanArmoryLender?.user.id !== userId
+  && (userItem.item.enabled || userItem.isPersonal)
 
 export const createCaptainFormationSlots = (formations: CaptainFormation[]): CaptainFormationSlot[] =>
   Array.from({ length: captainMaxFormations }, (_, i) =>

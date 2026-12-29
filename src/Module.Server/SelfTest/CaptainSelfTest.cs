@@ -436,10 +436,9 @@ internal static class CaptainSelfTest
     {
         string name = mounted ? $"{LoadTestBots} mounted bots" : $"{LoadTestBots} bots";
         GameNetwork.HandleConsoleCommand($"crpg_controlled_bots_count {LoadTestBots}");
-        string horse = MBObjectManagerItems().First(i => i.StringId.StartsWith("crpg_") && i.HorseComponent is { IsRideable: true }).StringId;
         foreach (NetworkCommunicator captain in Captains)
         {
-            Equip(captain, new[] { "crpg_fine_steel_leaf_spear_v2_h0", "crpg_adarga_v4_h0" }, mounted ? horse : null);
+            Equip(captain, new[] { "crpg_fine_steel_leaf_spear_v2_h0", "crpg_adarga_v4_h0" }, mounted ? GetHorseId() : null);
         }
 
         foreach (bool wait in StartNewRound(mission))
@@ -542,6 +541,9 @@ internal static class CaptainSelfTest
             }).ToArray();
         }
 
+        NetworkCommunicator mountedCaptain = Captains[Captains.Count - 1];
+        Equip(mountedCaptain, Loadouts[0].weapons, GetHorseId());
+
         foreach (bool wait in StartNewRound(mission))
         {
             yield return wait;
@@ -556,6 +558,8 @@ internal static class CaptainSelfTest
         var peers = Captains.Select(c => c.GetComponent<MissionPeer>()).ToArray();
         int bots = mission.Agents.Count(a => a.IsHuman && a.IsAIControlled);
         Report(Math.Abs(bots - LoadTestBots) <= 10, "budget is spent on formations", $"{bots}/{LoadTestBots} bots");
+        Report(mountedCaptain.ControlledAgent is { HasMount: true } && Captains.All(c => c.ControlledAgent != null), "a captain on a horse spawns with the others",
+            $"{Captains.Count(c => c.ControlledAgent != null)}/{Captains.Count} captains");
         foreach (Team team in new[] { mission.AttackerTeam, mission.DefenderTeam })
         {
             int[] indexes = peers.Where(p => p.Team == team).SelectMany(p => spawning.GetFormations(p)).Select(f => f.formation.Index).ToArray();
@@ -665,6 +669,8 @@ internal static class CaptainSelfTest
     }
 
     private static IEnumerable<ItemObject> MBObjectManagerItems() => TaleWorlds.ObjectSystem.MBObjectManager.Instance.GetObjectTypeList<ItemObject>();
+
+    private static string GetHorseId() => MBObjectManagerItems().First(i => i.StringId.StartsWith("crpg_") && i.HorseComponent is { IsRideable: true }).StringId;
 
     private static ItemObject MBGetItem(string id) => TaleWorlds.ObjectSystem.MBObjectManager.Instance.GetObject<ItemObject>(id);
 

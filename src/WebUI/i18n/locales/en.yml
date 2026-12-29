@@ -861,10 +861,10 @@ captain:
     items: Equipment
     characteristics: Characteristics
     sharedItems: The same item can be used by your characters and by any number of presets.
-    unavailableItem: The bots don't get this item while it is broken or in the clan armory.
+    unavailableItem: The bots don't get this item while it is broken, disabled or in the clan armory.
     delete:
       title: Delete this preset?
-      desc: The formations that use it will be emptied.
+      desc: The formations that use it will be emptied, and their share given to the others.
     notify:
       saved: Preset saved
       deleted: Preset deleted
