@@ -236,9 +236,12 @@ internal class CrpgCaptainDeploymentServer : CrpgCaptainDeployment
         GameNetwork.EndModuleEventAsServer();
     }
 
-    private static List<(Agent agent, WorldPosition position, Vec2 direction)> GetSoldierPlaces(Formation formation)
+    private List<(Agent agent, WorldPosition position, Vec2 direction)> GetSoldierPlaces(Formation formation)
     {
         List<(Agent agent, WorldPosition position, Vec2 direction)> places = new();
+
+        // With it, the game spreads the soldiers who don't have a place because of obstacles, instead of giving them all the same.
+        Mission.IsTeleportingAgents = true;
         formation.ApplyActionOnEachUnit(agent =>
         {
             if (agent.IsAIControlled && agent.GetBaseFormationFrame(out WorldPosition position, out Vec2 direction))
@@ -246,6 +249,7 @@ internal class CrpgCaptainDeploymentServer : CrpgCaptainDeployment
                 places.Add((agent, position, direction));
             }
         });
+        Mission.IsTeleportingAgents = false;
         return places;
     }
 
@@ -463,7 +467,6 @@ internal class CrpgCaptainDeploymentServer : CrpgCaptainDeployment
             WorldPosition positionInside = CaptainFormationLayout.CreateWorldPosition(
                 formation.OrderPosition + zone.GetMoveInside(places.Select(p => p.position.AsVec2).ToArray()));
             formation.SetMovementOrder(MovementOrder.MovementOrderMove(positionInside));
-            formation.SetPositioning(positionInside);
             places = GetSoldierPlaces(formation);
         }
 

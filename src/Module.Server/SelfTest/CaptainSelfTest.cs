@@ -727,6 +727,43 @@ internal static class CaptainSelfTest
         }
 
         orders.SetOrder(OrderType.ArrangementLine);
+        orders.SetOrderWithTwoPositions(OrderType.MoveToLineSegment, GetPosition(-10f, 0f), GetPosition(10f, 0f));
+        foreach (bool wait in Wait(0.5f))
+        {
+            yield return wait;
+        }
+
+        // The game changes how a column works a moment after its soldiers are in place.
+        orders.SetOrder(OrderType.ArrangementColumn);
+        foreach (bool wait in Wait(3))
+        {
+            yield return wait;
+        }
+
+        float columnSpread = GetSpread(peer);
+        orders.SetOrder(OrderType.HoldFire);
+        foreach (bool wait in Wait(0.5f))
+        {
+            yield return wait;
+        }
+
+        Report(columnSpread > 10f && Math.Abs(GetSpread(peer) - columnSpread) < 2f, "column stays a column after another order",
+            $"soldiers up to {columnSpread:0.0}m, then {GetSpread(peer):0.0}m from the middle");
+        orders.SetOrder(OrderType.FireAtWill);
+
+        int placesCount = 0;
+        List<string> piles = new();
+        foreach (Team team in new[] { mission.AttackerTeam, mission.DefenderTeam })
+        {
+            foreach (bool wait in PlaceAlongTheEdges(mission, team, peers.First(p => p.Team == team), piles, () => placesCount += 1))
+            {
+                yield return wait;
+            }
+        }
+
+        // Next to obstacles, a few soldiers without a place can still be close to each other by chance.
+        Report(placesCount > 200 && piles.Count <= 1, "soldiers aren't on top of each other along the edges", $"{piles.Count} times out of {placesCount}. {string.Join(", ", piles)}");
+        orders.SetOrder(OrderType.ArrangementLine);
         orders.SetOrderWithTwoPositions(OrderType.MoveToLineSegment, GetPosition(-30f, 10f), GetPosition(-10f, 10f));
 
         // Layouts are applied to a formation that already has them, on the clients and in the next round.
@@ -956,6 +993,52 @@ internal static class CaptainSelfTest
         }
 
         Report(round.IsRoundInProgress, "it doesn't wait for anybody", $"after {(DateTime.UtcNow - emptyRoundTime).TotalSeconds:0.0}s");
+    }
+
+    /// <summary>
+    /// Places a narrow formation all along the edges of the zone, turned so that it has to be moved inside, and counts how many
+    /// times half of its soldiers are on top of another one.
+    /// </summary>
+    private static IEnumerable<bool> PlaceAlongTheEdges(Mission mission, Team team, MissionPeer peer, List<string> piles, Action onPlaced)
+    {
+        const float step = 2.5f;
+        const float width = 4f;
+        CaptainDeploymentZone zone = mission.GetMissionBehavior<CrpgCaptainDeploymentServer>().GetZone(team)!;
+        var orders = team.GetOrderControllerOf(peer.ControlledAgent);
+        orders.SelectAllFormations();
+        float x = zone.Width / 2;
+        float y = zone.Depth / 2;
+        foreach (var (edge, begin, end) in new[]
+                 {
+                     ("front", new Vec2(-x + width, y), new Vec2(-x, y)),
+                     ("rear", new Vec2(-x, -y), new Vec2(-x + width, -y)),
+                     ("left", new Vec2(-x, -y + width), new Vec2(-x, -y)),
+                     ("right", new Vec2(x, -y), new Vec2(x, -y + width)),
+                 })
+        {
+            Vec2 move = edge is "front" or "rear" ? new Vec2(step, 0f) : new Vec2(0f, step);
+            for (int i = 0; zone.Contains(zone.ToMapPosition(begin + move * i)) && zone.Contains(zone.ToMapPosition(end + move * i)); i += 1)
+            {
+                WorldPosition beginPosition = CaptainFormationLayout.CreateWorldPosition(zone.ToMapPosition(begin + move * i));
+                if (beginPosition.GetNavMesh() == UIntPtr.Zero)
+                {
+                    continue; // Clients can't start an order where nobody can walk.
+                }
+
+                orders.SetOrder(OrderType.ArrangementLine);
+                orders.SetOrderWithTwoPositions(OrderType.MoveToLineSegment, beginPosition, CaptainFormationLayout.CreateWorldPosition(zone.ToMapPosition(end + move * i)));
+                orders.SetOrder(OrderType.ArrangementLoose);
+                yield return true;
+                yield return true;
+                onPlaced();
+                var bots = GetBots(peer);
+                int piledCount = bots.Count(b => bots.Any(o => o != b && o.Position.AsVec2.Distance(b.Position.AsVec2) < 0.2f));
+                if (piledCount > bots.Count / 2)
+                {
+                    piles.Add($"{team.Side} {edge} {i}: {piledCount}/{bots.Count}");
+                }
+            }
+        }
     }
 
     private static void SetReady(Mission mission, NetworkCommunicator captain)
