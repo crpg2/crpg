@@ -700,19 +700,128 @@ internal static class CaptainSelfTest
         Report(GetBots(peer).All(IsInZone) && front > attackersZone.Depth / 2 - 5f, "formation can't leave the zone",
             $"first soldier {attackersZone.Depth / 2 - front:0.0}m from the edge");
 
+        // Along the edges, in a narrow formation that gets deeper once it's there. From right to left, it turns its back to the
+        // enemy.
+        float edge = attackersZone.Depth / 2;
+        float side = attackersZone.Width / 2;
+        foreach (var (name, begin, end) in new[]
+                 {
+                     ("with its back to the enemy", GetPosition(-26f, edge), GetPosition(-30f, edge)),
+                     ("at the back of the zone", GetPosition(-30f, -edge), GetPosition(-26f, -edge)),
+                     ("on its left", GetPosition(-side, 4f), GetPosition(-side, 0f)),
+                     ("on its right", GetPosition(side, 0f), GetPosition(side, 4f)),
+                 })
+        {
+            orders.SetOrder(OrderType.ArrangementLine);
+            orders.SetOrderWithTwoPositions(OrderType.MoveToLineSegment, begin, end);
+            orders.SetOrder(OrderType.ArrangementLoose);
+            foreach (bool wait in Wait(0.5f))
+            {
+                yield return wait;
+            }
+
+            var outside = GetBots(peer).Where(b => !IsInZone(b)).ToArray();
+            float depth = GetBots(peer).Max(b => b.Position.AsVec2.Distance(peer.ControlledFormation.OrderPosition));
+            Report(outside.Length == 0 && depth > 5f, $"soldiers stay in the zone {name}",
+                $"{outside.Length}/{GetBots(peer).Count} outside, up to {outside.Select(b => attackersZone.Clamp(b.Position.AsVec2).Distance(b.Position.AsVec2)).DefaultIfEmpty().Max():0.0}m, {depth:0.0}m deep");
+        }
+
+        orders.SetOrder(OrderType.ArrangementLine);
+        orders.SetOrderWithTwoPositions(OrderType.MoveToLineSegment, GetPosition(-30f, 10f), GetPosition(-10f, 10f));
+
+        // Layouts are applied to a formation that already has them, on the clients and in the next round.
+        float widthChange = 0f;
+        for (float width = 3f; width < 40f; width += 0.7f)
+        {
+            orders.SetOrderWithTwoPositions(OrderType.MoveToLineSegment, GetPosition(-width / 2 - 20f, 10f), GetPosition(width / 2 - 20f, 10f));
+            CaptainFormationLayout layout = CaptainFormationLayout.Of(formation);
+            layout.ApplyTo(formation);
+            widthChange = Math.Max(widthChange, Math.Abs(formation.Width - layout.Width));
+        }
+
+        Report(widthChange < 0.01f, "layouts don't change the width of formations", $"{widthChange:0.00}m");
+        orders.SetOrderWithTwoPositions(OrderType.MoveToLineSegment, GetPosition(-30f, 10f), GetPosition(-10f, 10f));
+
+        // At the end of the zone, where the enemy is far from being straight ahead.
+        float GetAngle(Vec2 a, Vec2 b) => Math.Abs(a.AngleBetween(b)) * 180f / (float)Math.PI;
+        float GetMaxAngle(MissionPeer p) => GetBots(p).Max(b => GetAngle(b.GetMovementDirection(), attackersZone.Direction));
+        MissionPeer facingPeer = peers.Where(p => p.Team == mission.AttackerTeam).ElementAt(2);
+        var facingOrders = facingPeer.Team.GetOrderControllerOf(facingPeer.ControlledAgent);
+        facingOrders.SelectAllFormations();
+        float facingX = 15f - side;
+        while (new[] { -10f, 10f }.Any(y => GetPosition(facingX, y).GetNavMesh() == UIntPtr.Zero))
+        {
+            facingX += 2f; // Clients can't order to go where nobody can walk.
+        }
+
+        facingOrders.SetOrderWithTwoPositions(OrderType.MoveToLineSegment, GetPosition(facingX, -10f), GetPosition(facingX, 10f));
+        foreach (bool wait in Wait(0.5f))
+        {
+            yield return wait;
+        }
+
+        float sidewaysAngle = GetMaxAngle(facingPeer);
+        facingOrders.SetOrder(OrderType.LookAtEnemy);
+        foreach (bool wait in Wait(1))
+        {
+            yield return wait;
+        }
+
+        float GetEnemyAngle() => GetAngle(mission.GetAverageOf(mission.DefenderTeam) - GetAveragePosition(facingPeer), attackersZone.Direction);
+        Report(sidewaysAngle > 80f && GetMaxAngle(facingPeer) < 1f && GetAngle(facingPeer.ControlledFormation.Direction, attackersZone.Direction) < 1f,
+            "formation faces the camp of the enemy and not its soldiers", $"from {sidewaysAngle:0}° to {GetMaxAngle(facingPeer):0.0}°, enemy at {GetEnemyAngle():0}°");
+
+        // Advancing changes the position of the formation, but not of its soldiers.
+        MissionPeer advancingPeer = peers.Where(p => p.Team == mission.AttackerTeam).ElementAt(1);
+        var advancingOrders = advancingPeer.Team.GetOrderControllerOf(advancingPeer.ControlledAgent);
+        advancingOrders.SelectAllFormations();
+        advancingOrders.SetOrderWithTwoPositions(OrderType.MoveToLineSegment, GetPosition(20f, 10f), GetPosition(20f, -10f));
+        foreach (bool wait in Wait(0.5f))
+        {
+            yield return wait;
+        }
+
+        sidewaysAngle = GetMaxAngle(advancingPeer);
+        advancingOrders.SetOrder(OrderType.Advance);
+        foreach (bool wait in Wait(1))
+        {
+            yield return wait;
+        }
+
+        Vec2 advancingStart = GetAveragePosition(advancingPeer);
+        float advancingWidth = advancingPeer.ControlledFormation.Width;
+        Report(sidewaysAngle > 80f && GetMaxAngle(advancingPeer) < 1f && attackersZone.ToLocalPosition(advancingStart).Distance(new Vec2(20f, 0f)) < 5f,
+            "advancing formation turns to the camp of the enemy and waits",
+            $"from {sidewaysAngle:0}° to {GetMaxAngle(advancingPeer):0.0}°, {attackersZone.ToLocalPosition(advancingStart).Distance(new Vec2(20f, 0f)):0.0}m from its place");
+        advancingOrders.SetOrder(OrderType.StandYourGround);
+        foreach (bool wait in Wait(0.5f))
+        {
+            yield return wait;
+        }
+
+        Report(GetAveragePosition(advancingPeer).Distance(advancingStart) < 1f, "formation stays where it was placed when it stops advancing",
+            $"{GetAveragePosition(advancingPeer).Distance(advancingStart):0.0}m from it");
+        advancingOrders.SetOrder(OrderType.Advance);
+
         var chargingOrders = chargingPeer.Team.GetOrderControllerOf(chargingPeer.ControlledAgent);
         chargingOrders.SelectAllFormations();
         chargingOrders.SetOrder(OrderType.Charge);
         peer.ControlledAgent.TeleportToPosition(GetPosition(0f, 200f).GetGroundVec3());
-        Vec2[] before = mission.Agents.Where(a => a.IsHuman && a.IsAIControlled).Select(a => a.Position.AsVec2).ToArray();
+        foreach (bool wait in Wait(0.5f))
+        {
+            yield return wait;
+        }
+
+        var before = mission.Agents.Where(a => a.IsHuman && a.IsAIControlled).ToDictionary(a => a, a => a.Position.AsVec2);
         foreach (bool wait in Wait(4))
         {
             yield return wait;
         }
 
-        Vec2[] after = mission.Agents.Where(a => a.IsHuman && a.IsAIControlled).Select(a => a.Position.AsVec2).ToArray();
-        float moved = before.Length == after.Length ? before.Zip(after, (b, a) => b.Distance(a)).Max() : float.NaN;
-        Report(moved < 0.5f, "bots don't move, even to charge", $"up to {moved:0.00}m, {before.Length} -> {after.Length} bots");
+        float GetMove(Agent bot) => bot.Position.AsVec2.Distance(before[bot]);
+        Agent movedBot = before.Keys.OrderByDescending(GetMove).First();
+        Report(GetMove(movedBot) < 0.5f && before.Keys.All(b => b.IsActive()), "bots don't move, even to charge",
+            $"up to {GetMove(movedBot):0.00}m, in a formation ordered to {movedBot.Formation.GetReadonlyMovementOrderReference().OrderType}");
         Report(IsInZone(peer.ControlledAgent), "captain who leaves their formation is sent back");
 
         Agent victim = GetBots(peer)[0];
@@ -760,6 +869,11 @@ internal static class CaptainSelfTest
         }
 
         Report(GetAveragePosition(chargingPeer).Distance(chargeStart) > 5f, "formation charges once the round starts", $"{GetAveragePosition(chargingPeer).Distance(chargeStart):0.0}m");
+        Report(advancingPeer.ControlledFormation.GetReadonlyMovementOrderReference().OrderType == OrderType.Advance
+               && attackersZone.ToLocalPosition(GetAveragePosition(advancingPeer)).y > attackersZone.ToLocalPosition(advancingStart).y + 5f,
+            "formation advances once the round starts", $"{GetAveragePosition(advancingPeer).Distance(advancingStart):0.0}m");
+        Report(GetAngle(facingPeer.ControlledFormation.Direction, attackersZone.Direction) > 10f, "formation faces the enemy soldiers once the round starts",
+            $"{GetAngle(facingPeer.ControlledFormation.Direction, attackersZone.Direction):0}°, enemy at {GetEnemyAngle():0}°");
         Report(GetAveragePosition(peer).Distance(holdStart) < 3f, "formation holds its place once the round starts", $"moved {GetAveragePosition(peer).Distance(holdStart):0.0}m");
         Report(late.ControlledAgent != null, "late player spawns once the round starts");
         mission.KillAgentCheat(victim);
@@ -780,6 +894,10 @@ internal static class CaptainSelfTest
         Vec2 placedAgain = deployment.GetZone(peer.Team)!.ToLocalPosition(peer.ControlledFormation.OrderPosition);
         Report(placedAgain.Distance(placed) < 3f, "formation starts where it was placed in the last round", $"{placedAgain.Distance(placed):0.0}m from it");
         Report(GetBots(peer).All(IsInZone), "its soldiers too");
+        Report(GetAveragePosition(advancingPeer).Distance(advancingStart) < 3f, "advancing formation starts where it was placed too",
+            $"{GetAveragePosition(advancingPeer).Distance(advancingStart):0.0}m from it");
+        Report(Math.Abs(advancingPeer.ControlledFormation.Width - advancingWidth) < 0.1f, "and as wide",
+            $"{advancingWidth:0.00}m -> {advancingPeer.ControlledFormation.Width:0.00}m");
 
         foreach (bool wait in EndDeployment(mission))
         {
@@ -812,6 +930,32 @@ internal static class CaptainSelfTest
         }
 
         Report(GetAveragePosition(peer).Distance(chargeWithoutDeployment) > 5f, "bots move right away", $"{GetAveragePosition(peer).Distance(chargeWithoutDeployment):0.0}m");
+
+        // Players only watch, so there is nobody to wait for.
+        GameNetwork.HandleConsoleCommand("crpg_captain_deployment_duration 150");
+        foreach (NetworkCommunicator captain in Captains.Append(late))
+        {
+            SetTeam(captain, mission.SpectatorTeam);
+        }
+
+        roundCount = round.RoundCount;
+        foreach (Agent agent in mission.Agents.Where(a => a.IsHuman).ToArray())
+        {
+            mission.KillAgentCheat(agent);
+        }
+
+        foreach (bool wait in WaitUntil("round without captains", 60, () => round.RoundCount > roundCount))
+        {
+            yield return wait;
+        }
+
+        DateTime emptyRoundTime = DateTime.UtcNow;
+        while (!round.IsRoundInProgress && (DateTime.UtcNow - emptyRoundTime).TotalSeconds < 10)
+        {
+            yield return true;
+        }
+
+        Report(round.IsRoundInProgress, "it doesn't wait for anybody", $"after {(DateTime.UtcNow - emptyRoundTime).TotalSeconds:0.0}s");
     }
 
     private static void SetReady(Mission mission, NetworkCommunicator captain)

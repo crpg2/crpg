@@ -24,6 +24,12 @@ internal class CrpgCaptainDeploymentServer : CrpgCaptainDeployment
     /// <summary>How far captains are from the first rank of their formation.</summary>
     private const float CaptainDistance = 3f;
 
+    /// <summary>
+    /// How many times a formation is moved to bring its soldiers inside the zone. Once is enough, unless they are arranged
+    /// differently in the new place because of obstacles.
+    /// </summary>
+    private const int MaxMovesInside = 3;
+
     private readonly CrpgConstants _constants;
     private readonly MultiplayerRoundController _roundController;
     private readonly Dictionary<MissionPeer, DeployingCaptain> _captains = new();
@@ -110,7 +116,8 @@ internal class CrpgCaptainDeploymentServer : CrpgCaptainDeployment
         PlaceOrderedFormations();
         HoldCaptains();
 
-        if (!_isStartingEarly && _captains.Count != 0 && ReadyCount >= RequiredReadyCount)
+        // Also when there is no captain, because there is nobody to wait for.
+        if (!_isStartingEarly && ReadyCount >= RequiredReadyCount)
         {
             _isStartingEarly = true;
             if (_timer.GetRemainingTime(false) > EarlyStartDuration)
@@ -157,7 +164,7 @@ internal class CrpgCaptainDeploymentServer : CrpgCaptainDeployment
         foreach (var (number, formation) in formations)
         {
             layouts[number].ApplyTo(formation);
-            Place(formation);
+            Place(formation, captain, zone);
         }
 
         PlaceCaptain(missionPeer, captain);
@@ -166,12 +173,7 @@ internal class CrpgCaptainDeploymentServer : CrpgCaptainDeployment
         GameNetwork.BeginModuleEventAsServer(networkPeer);
         GameNetwork.WriteMessage(new StartCaptainDeployment { Zone = zone });
         GameNetwork.EndModuleEventAsServer();
-        GameNetwork.BeginModuleEventAsServer(networkPeer);
-        GameNetwork.WriteMessage(new UpdateCaptainFormationLayouts
-        {
-            Layouts = formations.Select(f => (f.formation.Index, layouts[f.number])).ToArray(),
-        });
-        GameNetwork.EndModuleEventAsServer();
+        SendLayouts(missionPeer, captain, captain.Layouts.Keys);
     }
 
     protected override void AddRemoveMessageHandlers(GameNetwork.NetworkMessageHandlerRegistererContainer registerer)
@@ -223,6 +225,30 @@ internal class CrpgCaptainDeploymentServer : CrpgCaptainDeployment
         GameNetwork.EndBroadcastModuleEvent(GameNetwork.EventBroadcastFlags.None);
     }
 
+    /// <summary>Tells a captain where their formations really are, because it's not always where they ordered them to be.</summary>
+    private static void SendLayouts(MissionPeer missionPeer, DeployingCaptain captain, IEnumerable<Formation> formations)
+    {
+        GameNetwork.BeginModuleEventAsServer(missionPeer.GetNetworkPeer());
+        GameNetwork.WriteMessage(new UpdateCaptainFormationLayouts
+        {
+            Layouts = formations.Select(f => (f.Index, captain.Layouts[f])).ToArray(),
+        });
+        GameNetwork.EndModuleEventAsServer();
+    }
+
+    private static List<(Agent agent, WorldPosition position, Vec2 direction)> GetSoldierPlaces(Formation formation)
+    {
+        List<(Agent agent, WorldPosition position, Vec2 direction)> places = new();
+        formation.ApplyActionOnEachUnit(agent =>
+        {
+            if (agent.IsAIControlled && agent.GetBaseFormationFrame(out WorldPosition position, out Vec2 direction))
+            {
+                places.Add((agent, position, direction));
+            }
+        });
+        return places;
+    }
+
     private void CreateZones()
     {
         Vec2[] GetSpawnPoints(string side)
@@ -258,7 +284,7 @@ internal class CrpgCaptainDeploymentServer : CrpgCaptainDeployment
         }
 
         _isStartingEarly = false;
-        SetActive(true);
+        IsActive = true;
         Mission.DisableDying = true;
         Mission.AttackerTeam.OnOrderIssued += OnOrderIssued;
         Mission.DefenderTeam.OnOrderIssued += OnOrderIssued;
@@ -283,7 +309,7 @@ internal class CrpgCaptainDeploymentServer : CrpgCaptainDeployment
 
     private void Stop()
     {
-        SetActive(false);
+        IsActive = false;
         Mission.DisableDying = false;
         Mission.AttackerTeam.OnOrderIssued -= OnOrderIssued;
         Mission.DefenderTeam.OnOrderIssued -= OnOrderIssued;
@@ -366,45 +392,91 @@ internal class CrpgCaptainDeploymentServer : CrpgCaptainDeployment
 
         foreach (var (missionPeer, captain) in _captains.Select(c => (c.Key, c.Value)))
         {
+            CaptainDeploymentZone? zone = GetZone(missionPeer.Team);
             Formation[] formations = captain.Formations
                 .Select(f => f.formation)
                 .Where(f => _formationsToPlace.Contains(f) && f.CountOfUnits != 0)
+                .Distinct()
                 .ToArray();
-            if (formations.Length == 0)
+            if (zone == null || formations.Length == 0)
             {
                 continue;
             }
 
+            // Formations ordered to charge, or to follow someone, will do it when the round starts.
             captain.HasGivenOrders = true;
+            formations = formations
+                .Where(f => f.GetReadonlyMovementOrderReference().OrderType is OrderType.Move or OrderType.StandYourGround or OrderType.Advance)
+                .ToArray();
             foreach (Formation formation in formations)
             {
-                // Formations ordered to charge, or to follow someone, will do it when the round starts.
-                if (formation.GetReadonlyMovementOrderReference().OrderType is OrderType.Move or OrderType.StandYourGround)
-                {
-                    Place(formation);
-                }
+                PlaceOrdered(formation, captain, zone);
             }
 
             PlaceCaptain(missionPeer, captain);
+            if (formations.Length != 0)
+            {
+                SendLayouts(missionPeer, captain, formations);
+            }
         }
 
         _formationsToPlace.Clear();
     }
 
-    /// <summary>Teleports the bots of a formation where its orders tell them to be.</summary>
-    private void Place(Formation formation)
+    private void PlaceOrdered(Formation formation, DeployingCaptain captain, CaptainDeploymentZone zone)
+    {
+        OrderType orderType = formation.GetReadonlyMovementOrderReference().OrderType;
+        if (orderType != OrderType.Move)
+        {
+            // With the order to stop, soldiers would ignore the orders to arrange themselves differently.
+            formation.SetMovementOrder(MovementOrder.MovementOrderMove(
+                CaptainFormationLayout.CreateWorldPosition(captain.Layouts[formation].Position)));
+        }
+
+        if (orderType == OrderType.Advance && formation.FacingOrder.OrderType == OrderType.LookAtDirection)
+        {
+            // Straight ahead, and not towards the closest enemy formation, because the captain doesn't see it.
+            formation.SetFacingOrder(FacingOrder.FacingOrderLookAtDirection(zone.Direction));
+        }
+
+        Place(formation, captain, zone);
+        if (orderType == OrderType.Advance)
+        {
+            // It leaves when the round starts.
+            formation.SetMovementOrder(MovementOrder.MovementOrderAdvance);
+        }
+    }
+
+    /// <summary>
+    /// Teleports the bots of a formation where its orders tell them to be. The orders keep the first rank inside the zone, but
+    /// not the others, which can be closer to the enemy. In that case the whole formation is moved.
+    /// </summary>
+    private void Place(Formation formation, DeployingCaptain captain, CaptainDeploymentZone zone)
     {
         MovementOrder movementOrder = formation.GetReadonlyMovementOrderReference();
         formation.SetPositioning(
             movementOrder.CreateNewOrderWorldPositionMT(formation, WorldPosition.WorldPositionEnforcedCache.None),
             formation.FacingOrder.GetDirection(formation));
-        formation.ApplyActionOnEachUnit(agent =>
+        var places = GetSoldierPlaces(formation);
+        for (int i = 0; i < MaxMovesInside && places.Any(p => !zone.Contains(p.position.AsVec2)); i += 1)
         {
-            if (agent.IsAIControlled && agent.GetBaseFormationFrame(out WorldPosition position, out Vec2 direction))
-            {
-                Teleport(agent, position.GetGroundVec3(), direction);
-            }
-        });
+            WorldPosition positionInside = CaptainFormationLayout.CreateWorldPosition(
+                formation.OrderPosition + zone.GetMoveInside(places.Select(p => p.position.AsVec2).ToArray()));
+            formation.SetMovementOrder(MovementOrder.MovementOrderMove(positionInside));
+            formation.SetPositioning(positionInside);
+            places = GetSoldierPlaces(formation);
+        }
+
+        foreach (var (agent, position, direction) in places)
+        {
+            // Only for a formation bigger than the zone, or next to obstacles.
+            WorldPosition positionInside = zone.Contains(position.AsVec2)
+                ? position
+                : CaptainFormationLayout.CreateWorldPosition(zone.Clamp(position.AsVec2));
+            Teleport(agent, positionInside.GetGroundVec3(), direction);
+        }
+
+        captain.Layouts[formation] = CaptainFormationLayout.Of(formation);
     }
 
     /// <summary>Places a captain in front of the formation they are in.</summary>
@@ -412,13 +484,16 @@ internal class CrpgCaptainDeploymentServer : CrpgCaptainDeployment
     {
         Formation? formation = missionPeer.ControlledFormation;
         CaptainDeploymentZone? zone = GetZone(missionPeer.Team);
-        if (formation == null || zone == null || missionPeer.ControlledAgent == null)
+        if (formation == null
+            || zone == null
+            || missionPeer.ControlledAgent == null
+            || !captain.Layouts.TryGetValue(formation, out CaptainFormationLayout? layout))
         {
             return;
         }
 
-        captain.Direction = formation.Direction;
-        captain.Position = zone.Clamp(formation.OrderPosition + formation.Direction * CaptainDistance);
+        captain.Direction = layout.Direction;
+        captain.Position = zone.Clamp(layout.Position + layout.Direction * CaptainDistance);
         Teleport(missionPeer.ControlledAgent, CaptainFormationLayout.CreateWorldPosition(captain.Position).GetGroundVec3(), captain.Direction);
     }
 
@@ -475,8 +550,8 @@ internal class CrpgCaptainDeploymentServer : CrpgCaptainDeployment
             if (zone != null && (captain.HasGivenOrders || _lastLayouts.ContainsKey(missionPeer.Peer.Id)))
             {
                 _lastLayouts[missionPeer.Peer.Id] = captain.Formations
-                    .Where(f => f.formation.CountOfUnits != 0)
-                    .ToDictionary(f => f.number, f => CaptainFormationLayout.Of(f.formation).ToLocal(zone));
+                    .Where(f => captain.Layouts.ContainsKey(f.formation))
+                    .ToDictionary(f => f.number, f => captain.Layouts[f.formation].ToLocal(zone));
             }
         }
     }

@@ -71,6 +71,29 @@ internal class CaptainDeploymentZone
             MBMath.ClampFloat(local.y, -Depth / 2, Depth / 2)));
     }
 
+    /// <summary>
+    /// How to move a group of positions, without changing their arrangement, so that they are all inside the zone. If they don't
+    /// fit, they are never outside on the side of the enemy.
+    /// </summary>
+    public Vec2 GetMoveInside(IReadOnlyCollection<Vec2> positions)
+    {
+        if (positions.Count == 0)
+        {
+            return Vec2.Zero;
+        }
+
+        Vec2[] locals = positions.Select(ToLocalPosition).ToArray();
+        float left = locals.Min(p => p.x) + Width / 2;
+        float right = Width / 2 - locals.Max(p => p.x);
+        float rear = locals.Min(p => p.y) + Depth / 2;
+        float front = Depth / 2 - locals.Max(p => p.y);
+
+        // These are the distances to the edges, negative outside.
+        float x = left + right < 0f ? (right - left) / 2 : MathF.Min(right, 0f) - MathF.Min(left, 0f);
+        float y = front < 0f ? front : MathF.Min(MathF.Max(-rear, 0f), front);
+        return Direction.TransformToParentUnitF(new Vec2(x, y));
+    }
+
     /// <summary>Position from the center of the zone: x to the right when facing the enemy, y towards the enemy.</summary>
     public Vec2 ToLocalPosition(Vec2 position) => Direction.TransformToLocalUnitF(position - Center);
 

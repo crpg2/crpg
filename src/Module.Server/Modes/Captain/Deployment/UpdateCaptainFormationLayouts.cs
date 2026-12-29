@@ -3,7 +3,7 @@ using TaleWorlds.MountAndBlade.Network.Messages;
 
 namespace Crpg.Module.Modes.Captain.Deployment;
 
-/// <summary>Tells a captain where the server placed their formations when they spawned.</summary>
+/// <summary>Tells a captain where the server placed their formations, when they spawn and after their orders.</summary>
 [DefineGameNetworkMessageTypeForMod(GameNetworkMessageSendType.FromServer)]
 internal sealed class UpdateCaptainFormationLayouts : GameNetworkMessage
 {

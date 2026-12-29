@@ -12,6 +12,7 @@ internal class CrpgCaptainDeploymentClient : CrpgCaptainDeployment
     private readonly HashSet<Agent> _hiddenAgents = new();
     private readonly List<Agent> _agentsToHide = new();
     private CaptainDeploymentZone? _zone;
+    private bool _areFormationsPlaced;
     private MultiplayerRoundComponent? _roundComponent;
 
     public int ReadyCount { get; private set; }
@@ -131,8 +132,9 @@ internal class CrpgCaptainDeploymentClient : CrpgCaptainDeployment
         }
 
         _zone = message.Zone;
+        _areFormationsPlaced = false;
         IsReady = false;
-        SetActive(true);
+        IsActive = true;
         _agentsToHide.AddRange(Mission.Agents);
         Mission.SetMissionMode(MissionMode.Deployment, false);
     }
@@ -146,8 +148,19 @@ internal class CrpgCaptainDeploymentClient : CrpgCaptainDeployment
 
         foreach (var (formationIndex, layout) in message.Layouts)
         {
-            layout.ApplyTo(Mission.PlayerTeam.GetFormation((FormationClass)formationIndex));
+            Formation formation = Mission.PlayerTeam.GetFormation((FormationClass)formationIndex);
+            if (_areFormationsPlaced)
+            {
+                // The orders of the captain are already applied on this side.
+                layout.Correct(formation);
+            }
+            else
+            {
+                layout.ApplyTo(formation);
+            }
         }
+
+        _areFormationsPlaced = true;
     }
 
     private void HandleUpdateCaptainDeploymentTimer(UpdateCaptainDeploymentTimer message)
@@ -176,7 +189,7 @@ internal class CrpgCaptainDeploymentClient : CrpgCaptainDeployment
             return;
         }
 
-        SetActive(false);
+        IsActive = false;
         foreach (Agent agent in _hiddenAgents.Where(a => a.IsActive()))
         {
             SetVisible(agent, true);

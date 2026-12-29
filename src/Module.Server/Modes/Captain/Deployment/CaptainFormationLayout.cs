@@ -1,3 +1,4 @@
+using TaleWorlds.Core;
 using TaleWorlds.Engine;
 using TaleWorlds.Library;
 using TaleWorlds.MountAndBlade;
@@ -43,6 +44,23 @@ internal class CaptainFormationLayout
         formation.SetMovementOrder(MovementOrder.MovementOrderMove(position));
         formation.SetFacingOrder(FacingOrder.FacingOrderLookAtDirection(Direction));
         formation.SetPositioning(position, Direction, UnitSpacing);
+    }
+
+    /// <summary>Moves a formation there without replacing its orders. They only get the new position and the new direction.</summary>
+    public void Correct(Formation formation)
+    {
+        WorldPosition position = CreateWorldPosition(Position);
+        if (formation.GetReadonlyMovementOrderReference().OrderType == OrderType.Move)
+        {
+            formation.SetMovementOrder(MovementOrder.MovementOrderMove(position));
+        }
+
+        if (formation.FacingOrder.OrderType == OrderType.LookAtDirection)
+        {
+            formation.SetFacingOrder(FacingOrder.FacingOrderLookAtDirection(Direction));
+        }
+
+        formation.SetPositioning(position, Direction);
     }
 
     /// <summary>The same layout from the point of view of a zone, to use it in the zone of the other team or on another round.</summary>

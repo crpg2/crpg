@@ -9,7 +9,7 @@ namespace Crpg.Module.Modes.Captain.Deployment;
 /// </summary>
 internal abstract class CrpgCaptainDeployment : MissionNetwork
 {
-    public bool IsActive { get; private set; }
+    public bool IsActive { get; protected set; }
 
     /// <summary>Null if the team doesn't have one, or if the client doesn't know it.</summary>
     public abstract CaptainDeploymentZone? GetZone(Team team);
@@ -21,34 +21,5 @@ internal abstract class CrpgCaptainDeployment : MissionNetwork
         return !IsActive || zone == null || zone.Contains(position.AsVec2)
             ? position
             : CaptainFormationLayout.CreateWorldPosition(zone.Clamp(position.AsVec2));
-    }
-
-    public override void OnRemoveBehavior()
-    {
-        SetActive(false);
-        base.OnRemoveBehavior();
-    }
-
-    protected void SetActive(bool isActive)
-    {
-        if (IsActive == isActive)
-        {
-            return;
-        }
-
-        IsActive = isActive;
-        if (isActive)
-        {
-            Mission.IsFormationUnitPositionAvailable_AdditionalCondition += IsInsideZone;
-        }
-        else
-        {
-            Mission.IsFormationUnitPositionAvailable_AdditionalCondition -= IsInsideZone;
-        }
-    }
-
-    private bool IsInsideZone(WorldPosition position, Team team)
-    {
-        return GetZone(team)?.Contains(position.AsVec2) ?? true;
     }
 }

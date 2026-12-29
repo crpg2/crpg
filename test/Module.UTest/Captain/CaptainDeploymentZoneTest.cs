@@ -35,6 +35,24 @@ public class CaptainDeploymentZoneTest
         Assert.That(defenders.Clamp(new Vec2(50, 240)).Distance(new Vec2(50, 240)), Is.LessThan(0.01));
     }
 
+    // The zone of the attackers goes from (0, -15) to (200, 70), and the enemy is upwards.
+    [TestCase(50, 20, 10, 10, 0, 0, Description = "Inside")]
+    [TestCase(50, 65, 10, 20, 0, -15, Description = "Too close to the enemy")]
+    [TestCase(50, -20, 10, 20, 0, 5, Description = "Too far behind")]
+    [TestCase(-5, 20, 10, 10, 5, 0)]
+    [TestCase(195, 65, 10, 10, -5, -5, Description = "In a corner")]
+    [TestCase(-20, 20, 260, 10, -10, 0, Description = "Too wide: as much on each side")]
+    [TestCase(50, 0, 10, 100, 0, -30, Description = "Too deep: only on the side away from the enemy")]
+    [TestCase(50, -40, 10, 100, 0, 10, Description = "Too deep, already behind")]
+    public void GroupsShouldBeMovedInside(float x, float y, float width, float depth, float expectedX, float expectedY)
+    {
+        var (attackers, _, _) = CaptainDeploymentZone.CreateZones(Attackers, Defenders, 120);
+
+        Vec2 move = attackers.GetMoveInside(new Vec2[] { new(x, y), new(x + width, y + depth), new(x + width / 2, y) });
+        Assert.That(move.x, Is.EqualTo(expectedX).Within(0.01));
+        Assert.That(move.y, Is.EqualTo(expectedY).Within(0.01));
+    }
+
     [Test]
     public void LocalPositionsShouldFaceTheEnemy()
     {
