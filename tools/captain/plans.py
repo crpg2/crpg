@@ -29,15 +29,17 @@ def load(name):
 def report(names):
     won = lambda R: f'{sum(r["margin"] > 0 for r in R)}/{len(R)} {sum(r["margin"] for r in R) / len(R):+.2f}' if R else '-'
     for name in names:
-        rows, cells = load(name), collections.defaultdict(list)
-        if not rows:
+        if not load(name):
             print(f'{name}: no battle yet')
+    for name, captain in [(n, c) for n in names for c in TACTICS]:
+        rows, cells = [r for r in load(name) if r['captain'] == captain], collections.defaultdict(list)
+        if not rows:
             continue
         for r in rows:
             for c in (r['cls'], 'all'):
                 for p in (r['plan'], 'all'):
                     cells[c, p].append(r)
-        print(f'{name}: battles won by the AI, and its share of health left minus the one of the captain. '
+        print(f'{name}, {captain}: battles won by the AI, and its share of health left minus the one of the captain. '
               f'Slowest server: {min(r["fps"] for r in rows):.0f} ticks/s')
         print(' ' * 12, *[p.rjust(14) for p in (*PLANS, 'all')])
         for c in (*V.CLASSES, 'all'):

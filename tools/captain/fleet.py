@@ -167,6 +167,8 @@ def run(count, next_battle, on_result):
             for s in running:
                 files.add(s.results)
                 if problem := s.problem():
+                    if 'No flat ground' in problem:  # The search always gives the same result.
+                        raise SystemExit(f'server {s.index + 1} {problem}')
                     say(f'server {s.index + 1} {problem}, restarting it')
                     if s.battle:
                         on_result(s.battle, None)

@@ -46,7 +46,7 @@ won by the AI and its margin: its share of health left minus the one of the capt
 - To compare two versions of the AI, build the other one and use another name, like `after`: the captains are the same.
   Add a seed at the end to get others: `python plans.py 20 other 3 charge 2`.
 - The captain charges. With `stand` instead of `charge`, their army waits. With `noplan`, the troops of the AI charge as
-  well: the difference with `charge` is what its tactics are worth.
+  well: the difference with `charge` is what its tactics are worth. `report` prints one table for each of them.
 - A battle can go either way: the same 55 battles, fought twice with the same AI, gave 42 and 48 wins. Compare versions
   on several draws.
 - No flag shows up, since the battles are fought during the warmup. `selftest.py solo` checks that part.
@@ -71,6 +71,9 @@ and waits for the next order. The format is in `SelfTest/CaptainSimulation.cs`. 
 servers: to fight other battles, call `fleet.run` like `plans.py` does. It also replaces the servers that crash, freeze
 or are about to reach the end of their one hour warmup. A server that doesn't manage to start is normal from time to
 time.
+
+The field is 300 x 120 m, or 120 x 60 m on maps without room for it. A run stops with `No flat ground` when the map has
+neither, or when the armies of a battle start further apart than the field is long.
 
 The log of a server is `rgl_log_<process id>.txt`, in `C:\ProgramData\Mount and Blade II Bannerlord\logs`.
 

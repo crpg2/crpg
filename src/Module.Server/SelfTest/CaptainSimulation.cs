@@ -82,8 +82,11 @@ internal class CaptainSimulation
         _mission.AddMissionBehavior(_troops);
         _mission.GetMissionBehavior<SpawnComponent>().SetNewSpawningBehavior(_spawning);
 
-        var (center, direction, heightRange) = FindFlatGround();
-        _write(string.Format(CultureInfo.InvariantCulture, "GROUND {0} height range {1:0.0}m", _mission.SceneName, heightRange));
+        var (size, center, direction, heightRange) = FindFlatGround();
+        _write(string.Format(
+            CultureInfo.InvariantCulture,
+            "GROUND {0} {1}x{2}m height range {3:0.0}m",
+            _mission.SceneName, size.HalfLength * 2, size.HalfWidth * 2, heightRange));
         string lastId = string.Empty;
         while (true)
         {
@@ -102,6 +105,11 @@ internal class CaptainSimulation
             _missiles.Reset();
             _troops.Reset();
             float halfDistance = float.Parse(order[1], CultureInfo.InvariantCulture) / 2;
+            if (halfDistance > size.HalfLength)
+            {
+                throw new InvalidOperationException($"No flat ground on {_mission.SceneName} for armies {order[1]}m apart");
+            }
+
             if (tactics.Contains("even"))
             {
                 MakeEven(order);
@@ -383,10 +391,18 @@ internal class CaptainSimulation
         }
     }
 
-    private (Vec2 center, Vec2 direction, float heightRange) FindFlatGround()
+    private (GroundSize size, Vec2 center, Vec2 direction, float heightRange) FindFlatGround()
     {
-        var grounds = GroundSizes.Select(FindFlatGround).Where(g => g.heightRange < float.MaxValue).Take(1).ToArray();
-        return grounds.Length != 0 ? grounds[0] : throw new InvalidOperationException($"No flat ground on {_mission.SceneName}");
+        foreach (GroundSize size in GroundSizes)
+        {
+            var (center, direction, heightRange) = FindFlatGround(size);
+            if (heightRange < float.MaxValue)
+            {
+                return (size, center, direction, heightRange);
+            }
+        }
+
+        throw new InvalidOperationException($"No flat ground on {_mission.SceneName}");
     }
 
     private (Vec2 center, Vec2 direction, float heightRange) FindFlatGround(GroundSize size)
