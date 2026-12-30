@@ -62,7 +62,7 @@ internal class CrpgCaptainServer : CrpgBattleServer
     public override void OnAgentBuild(Agent agent, Banner banner)
     {
         base.OnAgentBuild(agent, banner);
-        if (RoundController.IsRoundInProgress)
+        if (RoundController.CurrentRoundState is MultiplayerRoundState.Preparation or MultiplayerRoundState.InProgress)
         {
             _report.OnAgentBuild(agent);
         }

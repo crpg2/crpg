@@ -1,0 +1,94 @@
+<Prefab>
+  <Constants>
+  </Constants>
+  <Window>
+    <Widget DoNotAcceptEvents="true"
+            WidthSizePolicy="StretchToParent"
+            HeightSizePolicy="StretchToParent"
+            IsVisible="@IsActive">
+      <Children>
+        <ListPanel DoNotAcceptEvents="true"
+                   WidthSizePolicy="Fixed"
+                   HeightSizePolicy="CoverChildren"
+                   SuggestedWidth="640"
+                   HorizontalAlignment="Center"
+                   VerticalAlignment="Top"
+                   MarginTop="90"
+                   StackLayout.LayoutMethod="VerticalBottomToTop">
+          <Children>
+            <Widget DoNotAcceptEvents="true"
+                    WidthSizePolicy="StretchToParent"
+                    HeightSizePolicy="CoverChildren"
+                    Sprite="BlankWhiteSquare_9"
+                    Color="#000000FF"
+                    AlphaFactor="0.6">
+              <Children>
+                <ListPanel DoNotAcceptEvents="true"
+                           WidthSizePolicy="StretchToParent"
+                           HeightSizePolicy="CoverChildren"
+                           MarginTop="10"
+                           MarginBottom="10"
+                           MarginLeft="20"
+                           MarginRight="20"
+                           StackLayout.LayoutMethod="VerticalBottomToTop">
+                  <Children>
+                    <TextWidget DoNotAcceptEvents="true"
+                                WidthSizePolicy="StretchToParent"
+                                HeightSizePolicy="CoverChildren"
+                                Brush="MPHUD.WarmupInfoText"
+                                Brush.FontSize="30"
+                                Text="@Title"
+                                IsHidden="@IsTimeLow" />
+                    <TextWidget DoNotAcceptEvents="true"
+                                WidthSizePolicy="StretchToParent"
+                                HeightSizePolicy="CoverChildren"
+                                Brush="MPHUD.WarmupInfoText"
+                                Brush.FontSize="30"
+                                Brush.FontColor="#E05A3AFF"
+                                Text="@Title"
+                                IsVisible="@IsTimeLow" />
+                    <TextWidget DoNotAcceptEvents="true"
+                                WidthSizePolicy="StretchToParent"
+                                HeightSizePolicy="CoverChildren"
+                                MarginTop="4"
+                                Brush="MPHUD.WarmupInfoText"
+                                Brush.FontSize="18"
+                                Text="@Help" />
+                  </Children>
+                </ListPanel>
+              </Children>
+            </Widget>
+            <ButtonWidget DoNotPassEventsToChildren="true"
+                          UpdateChildrenStates="true"
+                          WidthSizePolicy="Fixed"
+                          HeightSizePolicy="Fixed"
+                          SuggestedWidth="220"
+                          SuggestedHeight="46"
+                          HorizontalAlignment="Center"
+                          MarginTop="8"
+                          Command.Click="ExecuteToggleReady">
+              <Children>
+                <Widget WidthSizePolicy="StretchToParent"
+                        HeightSizePolicy="StretchToParent"
+                        Sprite="BlankWhiteSquare_9"
+                        Color="#5A4522FF"
+                        AlphaFactor="0.9"
+                        IsHidden="@IsReady" />
+                <Widget WidthSizePolicy="StretchToParent"
+                        HeightSizePolicy="StretchToParent"
+                        Sprite="BlankWhiteSquare_9"
+                        Color="#3E7A35FF"
+                        AlphaFactor="0.9"
+                        IsVisible="@IsReady" />
+                <TextWidget WidthSizePolicy="StretchToParent"
+                            HeightSizePolicy="StretchToParent"
+                            Brush="MPHUD.WarmupInfoText"
+                            Text="@ReadyText" />
+              </Children>
+            </ButtonWidget>
+          </Children>
+        </ListPanel>
+      </Children>
+    </Widget>
+  </Window>
+</Prefab>

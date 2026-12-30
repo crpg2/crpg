@@ -53,6 +53,8 @@ internal class CrpgConstants
     public int CaptainBotsCount { get; set; }
     public float CaptainBotsMultiplierWithoutCaptain { get; set; }
     public float CaptainGoldMultiplier { get; set; }
+    public int CaptainDeploymentReadyPercentage { get; set; }
+    public float CaptainDeploymentMinTeamsDistance { get; set; }
     public float CaptainBotStrengthPerArmor { get; set; }
     public float CaptainMainWeaponMinWorth { get; set; }
     public float CaptainWeaponWorthWithoutDamageSkill { get; set; }

@@ -121,5 +121,8 @@
     <string id="KORWOuG4" text="修饰键，例如：Ctrl" />
     <string id="KORWOuG5" text="更换箭袋" />
     <string id="KORWOuG6" text="更换弹药箭袋" />
+    <string id="80yneKQy" text="部署你的编队 - {TIME}" />
+    <string id="W8xOeUBH" text="点击士兵或按编队按键（{KEYS}）选择编队，然后在地面上拖动以部署。按住鼠标右键转动视角。" />
+    <string id="jUJ1rMRS" text="准备就绪（{READY}/{REQUIRED}）" />
   </strings>
 </base>

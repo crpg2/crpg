@@ -40,6 +40,10 @@
     <Compile Remove="..\Module.Server\Modes\Captain\CaptainBotStrength.cs" />
     <Compile Remove="..\Module.Server\Modes\Captain\CaptainRoundReport.cs" />
     <Compile Remove="..\Module.Server\Modes\Captain\CrpgCaptainServer.cs" />
+    <Compile Remove="..\Module.Server\Modes\Captain\Deployment\CaptainLane.cs" />
+    <Compile Remove="..\Module.Server\Modes\Captain\Deployment\CaptainReadiness.cs" />
+    <Compile Remove="..\Module.Server\Modes\Captain\Deployment\CrpgCaptainDeploymentServer.cs" />
+    <Compile Remove="..\Module.Server\Modes\Captain\Deployment\DeployingCaptain.cs" />
     <Compile Remove="..\Module.Server\Modes\Captain\CrpgCaptainSpawningBehavior.cs" />
     <Compile Remove="..\Module.Server\Modes\Conquest\CrpgConquestServer.cs" />
     <Compile Remove="..\Module.Server\Modes\Duel\CrpgDuelServer.cs" />

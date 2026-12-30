@@ -4,6 +4,7 @@ using Crpg.Module.Api.Models.Items;
 using Crpg.Module.Api.Models.Users;
 using Crpg.Module.Common;
 using Crpg.Module.Modes.Battle;
+using Crpg.Module.Modes.Captain.Deployment;
 using NetworkMessages.FromServer;
 using TaleWorlds.Core;
 using TaleWorlds.Library;
@@ -35,12 +36,16 @@ internal class CrpgCaptainSpawningBehavior : CrpgBattleSpawningBehavior
     private readonly Dictionary<MissionPeer, CaptainArmy> _armies = new();
     private readonly Dictionary<Team, int> _botsCountOfTeamsWithoutCaptain = new();
     private readonly CrpgConstants _constants;
+    private readonly MultiplayerRoundController _roundController;
+    private readonly CrpgCaptainDeploymentServer _deployment;
     private readonly CaptainBotStrength _botStrength;
 
-    public CrpgCaptainSpawningBehavior(CrpgConstants constants, MultiplayerRoundController roundController)
+    public CrpgCaptainSpawningBehavior(CrpgConstants constants, MultiplayerRoundController roundController, CrpgCaptainDeploymentServer deployment)
         : base(constants, roundController)
     {
         _constants = constants;
+        _roundController = roundController;
+        _deployment = deployment;
         _botStrength = new CaptainBotStrength(constants);
     }
 
@@ -86,10 +91,55 @@ internal class CrpgCaptainSpawningBehavior : CrpgBattleSpawningBehavior
         }
     }
 
+    public override void Initialize(SpawnComponent spawnComponent)
+    {
+        base.Initialize(spawnComponent);
+        _roundController.OnRoundStarted += OnRoundStarted;
+    }
+
+    public override void Clear()
+    {
+        base.Clear();
+        _roundController.OnRoundStarted -= OnRoundStarted;
+    }
+
+    public override void OnTick(float dt)
+    {
+        if (_deployment.IsActive)
+        {
+            // Players who join during the deployment can still spawn once the round starts, like in the other modes.
+            RestartSpawnTimer();
+        }
+
+        base.OnTick(dt);
+    }
+
+    /// <summary>Called when the round starts, or before that when there is a deployment.</summary>
     public override void RequestStartSpawnSession()
     {
+        if (IsSpawningEnabled)
+        {
+            return;
+        }
+
         base.RequestStartSpawnSession();
         AllocateBots();
+        if (_deployment.IsActive)
+        {
+            _deployment.SetCaptains(_armies.Keys);
+        }
+    }
+
+    protected override bool IsRoundInProgress()
+    {
+        return base.IsRoundInProgress() || _deployment.IsActive;
+    }
+
+    protected override bool IsPlayerAllowedToSpawn(NetworkCommunicator networkPeer)
+    {
+        // Players without bots have nothing to place.
+        return (!_deployment.IsActive || _armies.ContainsKey(networkPeer.GetComponent<MissionPeer>()))
+               && base.IsPlayerAllowedToSpawn(networkPeer);
     }
 
     protected override void SpawnRoundBots()
@@ -185,6 +235,8 @@ internal class CrpgCaptainSpawningBehavior : CrpgBattleSpawningBehavior
             formation.SetMovementOrder(MovementOrder.MovementOrderStop);
         }
 
+        _deployment.Deploy(missionPeer, GetFormations(missionPeer));
+
         GameNetwork.BeginBroadcastModuleEvent();
         GameNetwork.WriteMessage(new BotsControlledChange(missionPeer.GetNetworkPeer(), missionPeer.BotsUnderControlAlive, missionPeer.BotsUnderControlTotal));
         GameNetwork.EndBroadcastModuleEvent(GameNetwork.EventBroadcastFlags.None);
@@ -236,6 +288,14 @@ internal class CrpgCaptainSpawningBehavior : CrpgBattleSpawningBehavior
     private static (double cost, double share)[] GetCosts(CaptainArmy army)
     {
         return army.Formations.Select(f => (f.BotCost, (double)f.Troop.Share)).ToArray();
+    }
+
+    private void OnRoundStarted()
+    {
+        if (_deployment.IsActive)
+        {
+            RequestStartSpawnSession();
+        }
     }
 
     /// <summary>A team without captains counts as a single one whose bots are the average class bot.</summary>

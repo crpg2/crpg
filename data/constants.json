@@ -86,6 +86,8 @@
   "captainBotsCount": 800, /* Bots shared between all the captains of both teams, unless the server sets crpg_controlled_bots_count. */
   "captainBotsMultiplierWithoutCaptain": 1.15, /* Bots without a captain only charge, so their team gets more of them. */
   "captainGoldMultiplier": 0.5, /* There is no upkeep in captain mode. */
+  "captainDeploymentReadyPercentage": 80, /* When captains place their formations, the round starts early once this share of the captains, rounded up, is ready. */
+  "captainDeploymentMinTeamsDistance": 120, /* Meters between the zones where the two teams can place their formations. */
   "captainBotStrengthPerArmor": 0.0015, /* Strengths are e^(sum). Per point of armor, all body parts together. */
   "captainMainWeaponMinWorth": 0.85, /* A weapon counts as the main one of a captain's bots only if they get this share of its strength out of it. Otherwise it's a backup. */
   "captainWeaponWorthWithoutDamageSkill": 0.82, /* That share is this without the skill that adds to the damage of the weapon (Power Strike, Power Draw or Power Throw), */
