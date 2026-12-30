@@ -41,18 +41,20 @@ internal class CaptainDeploymentZone
 
     /// <summary>
     /// Creates a zone around the spawn points of each team. Both extend towards the enemy as much as they can while leaving
-    /// <paramref name="minTeamsDistance"/> between them. When the spawn points are closer than that, they don't extend at all.
+    /// <paramref name="minTeamsDistance"/> between them, or <paramref name="minTeamsDistanceRatio"/> of the distance between the
+    /// spawn points if that's more. When the spawn points are closer than that, they don't extend at all.
     /// </summary>
     /// <returns>The zones, and how far they extend in front of the spawn points.</returns>
     public static (CaptainDeploymentZone attackers, CaptainDeploymentZone defenders, float extension) CreateZones(
         IReadOnlyCollection<Vec2> attackerSpawnPoints,
         IReadOnlyCollection<Vec2> defenderSpawnPoints,
-        float minTeamsDistance)
+        float minTeamsDistance,
+        float minTeamsDistanceRatio)
     {
         // Both zones are aligned on the same direction, so the distance between them is the same everywhere.
         Vec2 direction = (GetAverage(defenderSpawnPoints) - GetAverage(attackerSpawnPoints)).Normalized();
         float distance = defenderSpawnPoints.Min(p => p.DotProduct(direction)) - attackerSpawnPoints.Max(p => p.DotProduct(direction));
-        float extension = MathF.Max((distance - minTeamsDistance) / 2, 0f);
+        float extension = MathF.Max((distance - MathF.Max(minTeamsDistance, distance * minTeamsDistanceRatio)) / 2, 0f);
         return (Create(attackerSpawnPoints, direction, extension), Create(defenderSpawnPoints, -direction, extension), extension);
     }
 
