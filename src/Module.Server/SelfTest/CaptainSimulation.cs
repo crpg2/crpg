@@ -29,10 +29,6 @@ internal class CaptainSimulation
 {
     private const float FrontWidth = 48f;
 
-    /// <summary>Dry ground without obstacles, inside the map: agents die outside and under water. Room for armies that start 250 m apart and go around each other.</summary>
-    private const int GroundHalfLength = 150;
-    private const int GroundHalfWidth = 60;
-    private const int GroundStep = 15;
     private const float BattleTimeout = 240f;
     private const float MaxHoldTime = 75f;
     private const string PlanPrefix = ":plan=";
@@ -46,6 +42,16 @@ internal class CaptainSimulation
 
     /// <summary>With <c>quick</c>, when only the winner and the size of the victory matter.</summary>
     private const float QuickDefeatedShare = 0.12f;
+
+    /// <summary>
+    /// Ground without obstacles, inside the map: agents die outside and in deep water. The first size has room for armies
+    /// that start 250 m apart and go around each other, the second one for armies that start 80 m apart and charge.
+    /// </summary>
+    private static readonly GroundSize[] GroundSizes =
+    {
+        new(HalfLength: 150, HalfWidth: 60, LengthStep: 15, WidthStep: 15, MaxWaterDepth: 0f, Attempts: 60000),
+        new(HalfLength: 60, HalfWidth: 30, LengthStep: 12, WidthStep: 10, MaxWaterDepth: 0.5f, Attempts: 4000),
+    };
 
     private readonly Mission _mission;
     private readonly Action<string> _write;
@@ -379,23 +385,29 @@ internal class CaptainSimulation
 
     private (Vec2 center, Vec2 direction, float heightRange) FindFlatGround()
     {
+        var grounds = GroundSizes.Select(FindFlatGround).Where(g => g.heightRange < float.MaxValue).Take(1).ToArray();
+        return grounds.Length != 0 ? grounds[0] : throw new InvalidOperationException($"No flat ground on {_mission.SceneName}");
+    }
+
+    private (Vec2 center, Vec2 direction, float heightRange) FindFlatGround(GroundSize size)
+    {
         Vec2[] spawnPoints = _mission.Scene.FindEntitiesWithTag("spawnpoint").Select(e => e.GlobalPosition.AsVec2).ToArray();
         (Vec2, Vec2, float heightRange) best = (Vec2.Zero, Vec2.Forward, float.MaxValue);
         Random random = new(1);
-        for (int i = 0; i < 60000; i += 1)
+        for (int i = 0; i < size.Attempts; i += 1)
         {
             Vec2 center = spawnPoints[random.Next(spawnPoints.Length)] + new Vec2(random.Next(-200, 200), random.Next(-200, 200));
             Vec2 direction = Vec2.FromRotation((float)(random.NextDouble() * Math.PI));
             float min = float.MaxValue;
             float max = float.MinValue;
-            for (int x = -GroundHalfLength; x <= GroundHalfLength && max - min < best.heightRange; x += GroundStep)
+            for (int x = -size.HalfLength; x <= size.HalfLength && max - min < best.heightRange; x += size.LengthStep)
             {
-                for (int y = -GroundHalfWidth; y <= GroundHalfWidth; y += GroundStep)
+                for (int y = -size.HalfWidth; y <= size.HalfWidth; y += size.WidthStep)
                 {
                     Vec2 place = center + direction * x + direction.LeftVec() * y;
                     Vec3 ground = GetGround(place);
                     bool isWalkable = _mission.IsPositionInsideBoundaries(place)
-                        && ground.z > _mission.Scene.GetWaterLevel()
+                        && ground.z > _mission.Scene.GetWaterLevel() - size.MaxWaterDepth
                         && new WorldPosition(_mission.Scene, UIntPtr.Zero, ground, false).GetNavMesh() != UIntPtr.Zero;
                     min = Math.Min(min, ground.z);
                     max = isWalkable ? Math.Max(max, ground.z) : float.MaxValue;
@@ -416,6 +428,8 @@ internal class CaptainSimulation
     }
 
     private Vec3 GetGround(Vec2 position) => position.ToVec3(_mission.Scene.GetGroundHeightAtPosition(position.ToVec3(1000f)));
+
+    private record GroundSize(int HalfLength, int HalfWidth, int LengthStep, int WidthStep, float MaxWaterDepth, int Attempts);
 
     /// <summary>What each troop did: <c>name,count,alive,damage dealt,damage taken,missile damage,first melee hit,charge time</c>.</summary>
     private class TroopRecorder : MissionLogic

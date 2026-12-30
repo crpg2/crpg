@@ -3,14 +3,17 @@
 The servers run without a console, on their own invisible desktop, so that no window can show up or take the focus.
 They belong to a job object: they all stop with this script, however it ends.
 """
-import ctypes as C, os, time
+import ctypes as C, os, subprocess, time
 from ctypes import wintypes as W
 import settings as D
 
 S = D.RESULTS
 CONFIG = os.path.join(S, 'server.txt')
 BIN = os.path.join(os.environ['MB_SERVER_PATH'], 'bin', 'Win64_Shipping_Server')
+DLL = os.path.join(os.environ['MB_SERVER_PATH'], 'Modules', 'cRPG', 'bin', 'Win64_Shipping_Server', 'Crpg.Module.dll')
+THIS_PC = ('0.0.0.0:', '127.', '[::]:', '[::1]:')
 DESKTOP = 'crpg_servers'
+LIFETIME = 3000  # The warmup ends after an hour, even in the middle of a battle.
 MAP = 'crpg_battle_ruinedbattlement'
 k = C.WinDLL('kernel32', use_last_error=True)
 u = C.WinDLL('user32', use_last_error=True)
@@ -61,6 +64,12 @@ def launch(args):
     return process.process, process.pid
 
 
+def launch_test(section, port, results):
+    return launch(f'"{BIN}\\DedicatedCustomServer.Starter.exe" _MODULES_*Native*Multiplayer*cRPG*_MODULES_ '
+                  f'/dedicatedcustomserverconfigfile {CONFIG} /port {port} /playerhosteddedicatedserver '
+                  f'/no_watchdog /crpg_captain_test {section} {port} {results}')
+
+
 class Server:
     def __init__(self, index):
         self.index, self.starts, self.handle = index, 0, None
@@ -70,16 +79,15 @@ class Server:
         self.starts += 1
         self.results = os.path.join(S, f'duel_{os.getpid()}_{self.index + 1}_{self.starts}.txt')
         self.started = time.time()
-        port = 7231 + self.index
-        args = (f'"{BIN}\\DedicatedCustomServer.Starter.exe" _MODULES_*Native*Multiplayer*cRPG*_MODULES_ '
-                f'/dedicatedcustomserverconfigfile {CONFIG} /port {port} /playerhosteddedicatedserver '
-                f'/no_watchdog /crpg_captain_test simulation{self.index + 1} {port} {self.results}')
         os.environ['CRPG_TEST_SCENE'] = MAP
-        self.handle, self.pid = launch(args)
+        self.handle, self.pid = launch_test(f'simulation{self.index + 1}', 7231 + self.index, self.results)
 
     def problem(self):
         if k.WaitForSingleObject(self.handle, 0) == 0:
-            return 'exited'
+            if not os.path.exists(self.results):
+                return 'exited'
+            with open(self.results) as f:
+                return next((f'exited ({l.strip()})' for l in f if l.startswith('FAIL')), 'exited')
         try:
             age = time.time() - os.path.getmtime(self.results)
         except OSError:
@@ -88,6 +96,7 @@ class Server:
 
     def restart(self):
         k.TerminateProcess(self.handle, 1)
+        k.WaitForSingleObject(self.handle, 10000)
         k.CloseHandle(self.handle)
         self.start()
 
@@ -104,8 +113,26 @@ def say(text):
     print(time.strftime('%H:%M:%S'), text, flush=True)
 
 
+def check_offline():
+    with open(DLL, 'rb') as f:
+        if b'OfflineServer' not in f.read():
+            raise SystemExit(f'Its servers would call the TaleWorlds services, make a Debug build of the mod: {DLL}')
+    for name in ('Watchdog', 'symsrv.dll'):
+        if os.path.exists(os.path.join(BIN, name)):
+            raise SystemExit(f'It can go online when a server crashes, rename it in a copy of the server: {os.path.join(BIN, name)}')
+
+
+def check_connections(pids):
+    """In case an update of the game finds another way to go online."""
+    connections = [l.split() for l in subprocess.run(['netstat', '-ano'], capture_output=True, text=True, errors='ignore').stdout.splitlines()]
+    outside = [c for c in connections if c and c[0] == 'TCP' and int(c[-1]) in pids and not c[2].startswith(THIS_PC)]
+    if outside:
+        raise SystemExit(f'A server connected to {outside[0][2]}, stopping all of them')
+
+
 def prepare():
     global DESKTOP_HANDLE, JOB
+    check_offline()
     if ' ' in S:
         raise SystemExit(f'The game splits its arguments on spaces, choose a results folder without any: {S}')
     os.makedirs(S, exist_ok=True)
@@ -119,19 +146,24 @@ def prepare():
     DESKTOP_HANDLE = check(u.CreateDesktopW(DESKTOP, None, None, 0, 0x10000000, None))
     JOB = check(k.CreateJobObjectW(None, None))
     limits = JobLimits(flags=0x2000 | 0x20, priority=0x4000)  # KILL_ON_JOB_CLOSE, PRIORITY_CLASS below normal
+    if D.THREADS:
+        limits.flags, limits.affinity = limits.flags | 0x10, D.THREADS
     check(k.SetInformationJobObject(JOB, 9, C.byref(limits), C.sizeof(limits)))
 
 
 def run(count, next_battle, on_result):
     """next_battle() gives a dict with id, distance, attackers and defenders, None to wait or False when all is done."""
     prepare()
-    servers, started, files = [Server(i) for i in range(count)], 0, set()
+    servers, started, files, checked = [Server(i) for i in range(count)], 0, set(), 0
     try:
         while True:
             if started < count:
                 servers[started].start()
                 started += 1
             running, finished = servers[:started], False
+            if time.time() - checked > 5:
+                checked = time.time()
+                check_connections({s.pid for s in running})
             for s in running:
                 files.add(s.results)
                 if problem := s.problem():
@@ -152,6 +184,9 @@ def run(count, next_battle, on_result):
                         continue
                     on_result(s.battle, dict(alive=[int(r[2]), int(r[3])], health=[float(r[4]), float(r[5])], seconds=float(r[6]), fps=float(r[7]), held=float(r[8]), missiles=[[float(v) for v in x.split(',')] for x in r[9:11]], troops=[dict(zip(('name', 'count', 'alive', 'damage', 'taken', 'missile', 'melee', 'charge'), [x.split(',')[0]] + [float(v) for v in x.split(',')[1:]])) for x in r[11].split(';')]))
                     s.battle = None
+                if time.time() - s.started > LIFETIME:
+                    s.restart()
+                    continue
                 if any(l.startswith('GROUND') for l in lines):
                     b = next_battle()
                     if b is False:
