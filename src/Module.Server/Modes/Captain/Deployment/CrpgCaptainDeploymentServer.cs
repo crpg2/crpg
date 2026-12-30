@@ -275,7 +275,8 @@ internal class CrpgCaptainDeploymentServer : CrpgCaptainDeployment
         (_attackersZone, _defendersZone, _zonesExtension) = CaptainDeploymentZone.CreateZones(
             attackerSpawnPoints,
             defenderSpawnPoints,
-            _constants.CaptainDeploymentMinTeamsDistance);
+            _constants.CaptainDeploymentMinTeamsDistance,
+            _constants.CaptainDeploymentMinTeamsDistanceRatio);
         Debug.Print($"Deployment zones: attackers {_attackersZone.Width:0}x{_attackersZone.Depth:0}m, "
                     + $"defenders {_defendersZone.Width:0}x{_defendersZone.Depth:0}m, {_zonesExtension:0}m in front of the spawn points");
     }

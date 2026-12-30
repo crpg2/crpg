@@ -9,12 +9,15 @@ public class CaptainDeploymentZoneTest
     private static readonly Vec2[] Attackers = { new(0, 0), new(200, 0), new(0, 30), new(200, 30) };
     private static readonly Vec2[] Defenders = { new(0, 230), new(200, 230), new(0, 250), new(200, 250) };
 
-    [TestCase(120, 40)]
-    [TestCase(200, 0)]
-    [TestCase(300, 0, Description = "Spawn points already too close")]
-    public void ZonesShouldExtendUntilMinDistance(float minDistance, float expectedExtension)
+    [TestCase(120, 0, 40)]
+    [TestCase(120, 0.5f, 40, Description = "Less than the fixed distance")]
+    [TestCase(120, 0.8f, 20, Description = "More than the fixed distance")]
+    [TestCase(200, 0, 0)]
+    [TestCase(300, 0, 0, Description = "Spawn points already too close")]
+    [TestCase(300, 0.8f, 0, Description = "Spawn points already too close")]
+    public void ZonesShouldExtendUntilMinDistance(float minDistance, float minDistanceRatio, float expectedExtension)
     {
-        var (attackers, defenders, extension) = CaptainDeploymentZone.CreateZones(Attackers, Defenders, minDistance);
+        var (attackers, defenders, extension) = CaptainDeploymentZone.CreateZones(Attackers, Defenders, minDistance, minDistanceRatio);
 
         Assert.That(extension, Is.EqualTo(expectedExtension).Within(0.01));
         Assert.That(attackers.Corners.Max(c => c.y), Is.EqualTo(30 + expectedExtension).Within(0.01));
@@ -26,7 +29,7 @@ public class CaptainDeploymentZoneTest
     [Test]
     public void PositionsOutsideShouldBeMovedToTheEdge()
     {
-        var (_, defenders, _) = CaptainDeploymentZone.CreateZones(Attackers, Defenders, 120);
+        var (_, defenders, _) = CaptainDeploymentZone.CreateZones(Attackers, Defenders, 120, 0);
 
         Vec2 clamped = defenders.Clamp(new Vec2(50, 0));
         Assert.That(clamped.x, Is.EqualTo(50).Within(0.01));
@@ -46,7 +49,7 @@ public class CaptainDeploymentZoneTest
     [TestCase(50, -40, 10, 100, 0, 10, Description = "Too deep, already behind")]
     public void GroupsShouldBeMovedInside(float x, float y, float width, float depth, float expectedX, float expectedY)
     {
-        var (attackers, _, _) = CaptainDeploymentZone.CreateZones(Attackers, Defenders, 120);
+        var (attackers, _, _) = CaptainDeploymentZone.CreateZones(Attackers, Defenders, 120, 0);
 
         Vec2 move = attackers.GetMoveInside(new Vec2[] { new(x, y), new(x + width, y + depth), new(x + width / 2, y) });
         Assert.That(move.x, Is.EqualTo(expectedX).Within(0.01));
@@ -56,7 +59,7 @@ public class CaptainDeploymentZoneTest
     [Test]
     public void LocalPositionsShouldFaceTheEnemy()
     {
-        var (attackers, defenders, _) = CaptainDeploymentZone.CreateZones(Attackers, Defenders, 120);
+        var (attackers, defenders, _) = CaptainDeploymentZone.CreateZones(Attackers, Defenders, 120, 0);
 
         // The right of the attackers is the left of the defenders.
         Assert.That(attackers.ToLocalPosition(new Vec2(200, 70)).x, Is.EqualTo(100).Within(0.01));
