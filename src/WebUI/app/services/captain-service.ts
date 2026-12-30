@@ -1,5 +1,4 @@
 import {
-  captainBotsMultiplierWithoutCaptain,
   captainBotStrengthAverage,
   captainBotStrengthByFightingStyle,
   captainBotStrengthPerArmor,
@@ -158,7 +157,7 @@ export const computeCaptainArmyMultiplier = (formations: { cost: number, share: 
   const totalShare = sumBy(formations, f => f.share)
   return totalShare === 0
     ? null
-    : totalShare / sumBy(formations, f => f.share * f.cost) / captainBotsMultiplierWithoutCaptain
+    : totalShare / sumBy(formations, f => f.share * f.cost)
 }
 
 /** Same, for a character without formations, whose bots are copies of it. Null if it has no usable weapon. */

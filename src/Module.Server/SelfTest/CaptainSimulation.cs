@@ -3,6 +3,7 @@ using Crpg.Module.Api.Models.Characters;
 using Crpg.Module.Api.Models.Items;
 using Crpg.Module.Common;
 using Crpg.Module.Modes.Captain;
+using Crpg.Module.Modes.Captain.Ai;
 using TaleWorlds.Core;
 using TaleWorlds.Engine;
 using TaleWorlds.Library;
@@ -20,13 +21,21 @@ namespace Crpg.Module.SelfTest;
 /// <c>hold</c> to let ranged troops shoot from where they are until the enemy is close. With <c>,support</c>
 /// after it, they also charge once their allies are fighting. With <c>,record</c>
 /// after it, the battle is also written to a <c>.replay</c> file. The result is a <c>RESULT</c> line
-/// with the same id.
+/// with the same id. The army <c>count:plan=ShootingLine</c> has the troops of a <see cref="CaptainBattlePlan"/>. It
+/// follows the plan if it's defending and the tactic has <c>,plan</c>, otherwise it charges. With <c>,stand</c>, attackers
+/// stay where they are. With <c>,even</c>, the men are shared like in captain mode. With <c>,quick</c>, the battle ends sooner.
 /// </summary>
 internal class CaptainSimulation
 {
     private const float FrontWidth = 48f;
+
+    /// <summary>Dry ground without obstacles, inside the map: agents die outside and under water. Room for armies that start 250 m apart and go around each other.</summary>
+    private const int GroundHalfLength = 150;
+    private const int GroundHalfWidth = 60;
+    private const int GroundStep = 15;
     private const float BattleTimeout = 240f;
     private const float MaxHoldTime = 75f;
+    private const string PlanPrefix = ":plan=";
 
     /// <summary>How long ranged troops keep shooting after their allies have reached the enemy.</summary>
     private const float SupportDelay = 3f;
@@ -34,6 +43,9 @@ internal class CaptainSimulation
 
     /// <summary>Don't wait for the last survivors to be found once a side has less than that share of its men.</summary>
     private const float DefeatedShare = 0.03f;
+
+    /// <summary>With <c>quick</c>, when only the winner and the size of the victory matter.</summary>
+    private const float QuickDefeatedShare = 0.12f;
 
     private readonly Mission _mission;
     private readonly Action<string> _write;
@@ -43,6 +55,9 @@ internal class CaptainSimulation
     private readonly ReplayRecorder _replay = new();
     private readonly TroopRecorder _troops = new();
     private FormationClass _formationClass;
+
+    /// <summary>Of the captain, in a battle with <c>even</c>. Melee otherwise.</summary>
+    private CaptainFightingStyle _enemyStyle;
 
     public CaptainSimulation(Mission mission, Action<string> write, string orderPath)
     {
@@ -80,11 +95,17 @@ internal class CaptainSimulation
             GameNetwork.HandleConsoleCommand(tactics.Contains("tick60") ? "set_server_tickrate 60" : "set_server_tickrate 30");
             _formationClass = tactics.Contains("cavalry") ? FormationClass.Cavalry : FormationClass.Infantry;
             _mission.ResetMission();
+            CaptainTeamAi.Stop(_mission.DefenderTeam);
             _missiles.Reset();
             _troops.Reset();
             float halfDistance = float.Parse(order[1], CultureInfo.InvariantCulture) / 2;
-            var attackers = SpawnArmy(order[2], _mission.AttackerTeam, center, direction, halfDistance);
-            var defenders = SpawnArmy(order[3], _mission.DefenderTeam, center, -direction, halfDistance);
+            if (tactics.Contains("even"))
+            {
+                MakeEven(order);
+            }
+
+            var attackers = SpawnArmy(order[2], _mission.AttackerTeam, center, direction, halfDistance, false);
+            var defenders = SpawnArmy(order[3], _mission.DefenderTeam, center, -direction, halfDistance, tactics.Contains("plan"));
             float attackersMaxHealth = attackers.Sum(a => a.HealthLimit);
             float defendersMaxHealth = defenders.Sum(a => a.HealthLimit);
 
@@ -105,9 +126,19 @@ internal class CaptainSimulation
                 formation.SetFacingOrder(FacingOrder.FacingOrderLookAtEnemy);
             }
 
+            if (tactics.Contains("stand"))
+            {
+                foreach (Formation formation in attackers.Select(a => a.Formation).Distinct())
+                {
+                    formation.SetMovementOrder(MovementOrder.MovementOrderStop);
+                    formation.SetFacingOrder(FacingOrder.FacingOrderLookAtEnemy);
+                }
+            }
+
             float heldTime = 0f;
-            while (attackers.Count(a => a.IsActive()) > attackers.Count * DefeatedShare
-                && defenders.Count(a => a.IsActive()) > defenders.Count * DefeatedShare
+            float defeatedShare = tactics.Contains("quick") ? QuickDefeatedShare : DefeatedShare;
+            while (attackers.Count(a => a.IsActive()) > attackers.Count * defeatedShare
+                && defenders.Count(a => a.IsActive()) > defenders.Count * defeatedShare
                 && _mission.CurrentTime - start < BattleTimeout)
             {
                 ticks += 1;
@@ -138,6 +169,29 @@ internal class CaptainSimulation
         }
     }
 
+    /// <summary>Shares the men of both armies like captain mode does between a lone captain, attacking, and a plan.</summary>
+    private void MakeEven(string[] order)
+    {
+        string[] captain = order[2].Split(':');
+        string[] plan = order[3].Split(new[] { PlanPrefix }, StringSplitOptions.None);
+        CaptainBotStrength botStrength = new(CrpgSubModule.LoadCrpgConstants());
+        CrpgCharacter character = CreateCharacter(captain[1].Split('+'));
+        _enemyStyle = botStrength.GetWeapons(CrpgCharacterBuilder.CreateCharacterEquipment(character.EquippedItems), character.Characteristics).style;
+        double captainCost = botStrength.Compute(character.Characteristics, character.EquippedItems);
+        double planCost = GetPlan(plan[1]).Against(_enemyStyle).ComputeStrength(botStrength);
+        double budget = CaptainBotAllocator.ComputeTeamBudget(
+            int.Parse(captain[0]) + int.Parse(plan[0]),
+            new[] { captainCost },
+            new[] { planCost });
+        order[2] = $"{(int)Math.Round(budget / captainCost)}:{captain[1]}";
+        order[3] = $"{(int)Math.Round(budget / planCost)}{PlanPrefix}{plan[1]}";
+    }
+
+    private static CaptainBattlePlan GetPlan(string name)
+    {
+        return CaptainBattlePlan.Get((CaptainBattlePlanType)Enum.Parse(typeof(CaptainBattlePlanType), name));
+    }
+
     private static bool HasAmmo(Agent agent) => agent.IsActive() && agent.HasRangedWeapon(checkHasAmmo: true);
 
     /// <summary>When the enemy is upon the formation, or most of its men have nothing left to shoot.</summary>
@@ -155,8 +209,13 @@ internal class CaptainSimulation
     }
 
     /// <summary>Troops stand side by side, each in its own formation, like the bots of several captains.</summary>
-    private List<Agent> SpawnArmy(string description, Team team, Vec2 center, Vec2 backward, float halfDistance)
+    private List<Agent> SpawnArmy(string description, Team team, Vec2 center, Vec2 backward, float halfDistance, bool followPlan)
     {
+        if (description.Contains(PlanPrefix))
+        {
+            return SpawnPlanArmy(description, team, center, backward, halfDistance, followPlan);
+        }
+
         string[] troops = description.Split(';');
         float width = FrontWidth / troops.Length;
         List<Agent> army = new();
@@ -181,6 +240,37 @@ internal class CaptainSimulation
             }
 
             formation.SetMovementOrder(MovementOrder.MovementOrderCharge);
+        }
+
+        return army;
+    }
+
+    private List<Agent> SpawnPlanArmy(string description, Team team, Vec2 center, Vec2 backward, float halfDistance, bool followPlan)
+    {
+        string[] countAndPlan = description.Split(new[] { PlanPrefix }, StringSplitOptions.None);
+        CaptainBattlePlan plan = GetPlan(countAndPlan[1]).Against(_enemyStyle);
+        if (followPlan)
+        {
+            CaptainTeamAi.Start(team, plan);
+        }
+
+        // Mixed, like at the spawns of a map.
+        List<Agent> army = new();
+        const float spacing = 2.5f;
+        const int rowSize = (int)(FrontWidth / spacing);
+        foreach (var (role, classDivisionId) in plan.CreateTroops(int.Parse(countAndPlan[0])).OrderBy(_ => MBRandom.RandomFloat))
+        {
+            Formation formation = followPlan ? team.GetFormation(role) : team.GetFormation(FormationClass.Infantry);
+            Agent agent = _spawning.Spawn(_spawning.CreateTroop(classDivisionId), team, formation);
+            float side = (army.Count % rowSize + 0.5f) * spacing - FrontWidth / 2;
+            agent.TeleportToPosition(GetGround(center + backward * (halfDistance + army.Count / rowSize * 4f) + backward.LeftVec() * side));
+            army.Add(agent);
+            _troops.Add(agent, (team.Side == BattleSideEnum.Attacker ? "A" : "D") + (int)role);
+        }
+
+        if (!followPlan)
+        {
+            team.GetFormation(FormationClass.Infantry).SetMovementOrder(MovementOrder.MovementOrderCharge);
         }
 
         return army;
@@ -296,22 +386,27 @@ internal class CaptainSimulation
         Vec2[] spawnPoints = _mission.Scene.FindEntitiesWithTag("spawnpoint").Select(e => e.GlobalPosition.AsVec2).ToArray();
         (Vec2, Vec2, float heightRange) best = (Vec2.Zero, Vec2.Forward, float.MaxValue);
         Random random = new(1);
-        for (int i = 0; i < 4000; i += 1)
+        for (int i = 0; i < 60000; i += 1)
         {
             Vec2 center = spawnPoints[random.Next(spawnPoints.Length)] + new Vec2(random.Next(-200, 200), random.Next(-200, 200));
             Vec2 direction = Vec2.FromRotation((float)(random.NextDouble() * Math.PI));
             float min = float.MaxValue;
             float max = float.MinValue;
-            for (int x = -5; x <= 5 && max - min < best.heightRange; x += 1)
+            for (int x = -GroundHalfLength; x <= GroundHalfLength && max - min < best.heightRange; x += GroundStep)
             {
-                for (int y = -3; y <= 3; y += 1)
+                for (int y = -GroundHalfWidth; y <= GroundHalfWidth; y += GroundStep)
                 {
-                    Vec2 place = center + direction * (x * 12f) + direction.LeftVec() * (y * 10f);
+                    Vec2 place = center + direction * x + direction.LeftVec() * y;
                     Vec3 ground = GetGround(place);
                     bool isWalkable = _mission.IsPositionInsideBoundaries(place)
+                        && ground.z > _mission.Scene.GetWaterLevel()
                         && new WorldPosition(_mission.Scene, UIntPtr.Zero, ground, false).GetNavMesh() != UIntPtr.Zero;
                     min = Math.Min(min, ground.z);
                     max = isWalkable ? Math.Max(max, ground.z) : float.MaxValue;
+                    if (!isWalkable)
+                    {
+                        break;
+                    }
                 }
             }
 
@@ -534,6 +629,8 @@ internal class CaptainSimulation
             : base(new CrpgConstants())
         {
         }
+
+        public TroopSpec CreateTroop(string classDivisionId) => CreateClassTroop(classDivisionId);
 
         public Agent Spawn(TroopSpec troop, Team team, Formation formation) => SpawnTroop(troop, team, formation: formation);
 

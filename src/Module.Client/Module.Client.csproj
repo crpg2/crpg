@@ -36,6 +36,7 @@
     <Compile Remove="..\Module.Server\SelfTest\**" />
     <Compile Remove="..\Module.Server\Modes\Captain\CaptainArmy.cs" />
     <Compile Remove="..\Module.Server\Modes\Captain\CaptainArmyFormation.cs" />
+    <Compile Remove="..\Module.Server\Modes\Captain\Ai\**" />
     <Compile Remove="..\Module.Server\Modes\Captain\CaptainBotAllocator.cs" />
     <Compile Remove="..\Module.Server\Modes\Captain\CaptainBotStrength.cs" />
     <Compile Remove="..\Module.Server\Modes\Captain\CaptainRoundReport.cs" />

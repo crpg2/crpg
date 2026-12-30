@@ -17,6 +17,7 @@ using TaleWorlds.MountAndBlade;
 using TaleWorlds.MountAndBlade.DedicatedCustomServer;
 using TaleWorlds.MountAndBlade.Diamond;
 using TaleWorlds.MountAndBlade.ListedServer;
+using TaleWorlds.MountAndBlade.Objects;
 using TaleWorlds.PlayerServices;
 using Debug = TaleWorlds.Library.Debug;
 
@@ -511,14 +512,48 @@ internal static class CaptainSelfTest
         int attackers = mission.AttackerTeam.ActiveAgents.Count(a => a.IsHuman && a.IsAIControlled);
         int defenders = mission.DefenderTeam.ActiveAgents.Count(a => a.IsHuman && a.IsAIControlled);
         Report(attackers > 0 && GetBots(Captains[0].GetComponent<MissionPeer>()).Count == attackers, "a single player leads all the bots of their team", $"{attackers}");
-        Report(Math.Abs(attackers + defenders / 1.15f - WeaponTestBots) < 1.5f, "team without captain gets 15% more bots", $"{attackers} against {defenders}");
-        Vec2 start = mission.GetAverageOf(mission.DefenderTeam);
-        foreach (bool wait in Wait(10))
+        for (int i = 0; i < 4; i += 1)
+        {
+            int[] groups = mission.DefenderTeam.FormationsIncludingEmpty.Where(f => f.CountOfUnits > 0).Select(f => f.CountOfUnits).ToArray();
+            Report(groups.Length > 0, "team against a lone captain has an army", $"{string.Join(" ", groups)}, {mission.GetAverageOf(mission.DefenderTeam).Distance(mission.GetAverageOf(mission.AttackerTeam)):0}m from the captain");
+            Vec2 start = mission.GetAverageOf(mission.DefenderTeam);
+            foreach (bool wait in Wait(30))
+            {
+                yield return wait;
+            }
+
+            Report(mission.GetAverageOf(mission.DefenderTeam).Distance(start) > 5f, "team against a lone captain moves");
+            if (i == 3)
+            {
+                break;
+            }
+
+            foreach (bool wait in StartNewRound(mission))
+            {
+                yield return wait;
+            }
+
+            foreach (bool wait in Wait(5))
+            {
+                yield return wait;
+            }
+        }
+
+        // The flag shows up when a team has a single man left.
+        Captains[0].ControlledAgent.SetMortalityState(Agent.MortalityState.Invulnerable);
+        foreach (Agent agent in mission.AttackerTeam.ActiveAgents.Where(a => a.IsHuman && a.IsAIControlled).ToArray())
+        {
+            mission.KillAgentCheat(agent);
+        }
+
+        foreach (bool wait in Wait(60))
         {
             yield return wait;
         }
 
-        Report(mission.GetAverageOf(mission.DefenderTeam).Distance(start) > 10f, "team without captain charges");
+        FlagCapturePoint? flag = mission.MissionObjects.FindAllWithType<FlagCapturePoint>().FirstOrDefault(f => !f.IsDeactivated);
+        int agentsAtFlag = flag == null ? 0 : mission.DefenderTeam.ActiveAgents.Count(a => a.IsHuman && a.Position.Distance(flag.Position) < 25f);
+        Report(agentsAtFlag > 5, "team against a lone captain goes to the flag", flag == null ? "no flag" : $"{agentsAtFlag} bots there");
     }
 
     private static IEnumerable<bool> StartNewRound(Mission mission)

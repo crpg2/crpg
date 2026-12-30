@@ -4,6 +4,7 @@ using Crpg.Module.Api.Models.Items;
 using Crpg.Module.Api.Models.Users;
 using Crpg.Module.Common;
 using Crpg.Module.Modes.Battle;
+using Crpg.Module.Modes.Captain.Ai;
 using Crpg.Module.Modes.Captain.Deployment;
 using NetworkMessages.FromServer;
 using TaleWorlds.Core;
@@ -39,6 +40,10 @@ internal class CrpgCaptainSpawningBehavior : CrpgBattleSpawningBehavior
     private readonly MultiplayerRoundController _roundController;
     private readonly CrpgCaptainDeploymentServer _deployment;
     private readonly CaptainBotStrength _botStrength;
+
+    /// <summary>Plan of the team that a lone captain fights this round. Null if there isn't exactly one captain.</summary>
+    private CaptainBattlePlan? _plan;
+    private CaptainBattlePlanType? _previousPlan;
 
     public CrpgCaptainSpawningBehavior(CrpgConstants constants, MultiplayerRoundController roundController, CrpgCaptainDeploymentServer deployment)
         : base(constants, roundController)
@@ -147,6 +152,12 @@ internal class CrpgCaptainSpawningBehavior : CrpgBattleSpawningBehavior
         foreach (var teamBotsCount in _botsCountOfTeamsWithoutCaptain)
         {
             Team team = teamBotsCount.Key;
+            if (_plan != null)
+            {
+                SpawnArmyWithPlan(team, _plan, teamBotsCount.Value);
+                continue;
+            }
+
             Formation formation = team.GetFormation(FormationClass.Infantry);
             for (int i = 0; i < teamBotsCount.Value; i += 1)
             {
@@ -298,12 +309,28 @@ internal class CrpgCaptainSpawningBehavior : CrpgBattleSpawningBehavior
         }
     }
 
-    /// <summary>A team without captains counts as a single one whose bots are the average class bot.</summary>
+    private void SpawnArmyWithPlan(Team team, CaptainBattlePlan plan, int botsCount)
+    {
+        CaptainTeamAi.Start(team, plan);
+        foreach (var (role, classDivisionId) in plan.CreateTroops(botsCount))
+        {
+            SpawnTroop(CreateClassTroop(classDivisionId), team, formation: team.GetFormation(role));
+        }
+
+        Debug.Print($"Team without captain ({team.Side}): {botsCount} bots, plan {plan.Type}");
+    }
+
+    /// <summary>A team without captains counts as a single one whose bots are the average bot of its army.</summary>
     private double[] GetAverageCosts(List<CaptainArmy> armies)
     {
         return armies.Count == 0
-            ? new[] { ComputeAverageClassBotStrength() }
+            ? new[] { ComputeAverageCostWithoutCaptain() }
             : armies.Select(a => CaptainBotAllocator.ComputeAverageCost(GetCosts(a))).ToArray();
+    }
+
+    private double ComputeAverageCostWithoutCaptain()
+    {
+        return _plan?.ComputeStrength(_botStrength) ?? ComputeAverageClassBotStrength();
     }
 
     private double ComputeAverageClassBotStrength()
@@ -313,13 +340,36 @@ internal class CrpgCaptainSpawningBehavior : CrpgBattleSpawningBehavior
             .Average(c => c.HeroCharacter.BattleEquipments.Average(e => _botStrength.Compute(e)));
     }
 
+    private CaptainBattlePlan? ChoosePlan(IReadOnlyList<CaptainArmy> armies)
+    {
+        if (armies.Count != 1)
+        {
+            return null;
+        }
+
+        // The one of most of their bots, because a captain can lead different troops.
+        CaptainFightingStyle enemyStyle = armies[0].Formations
+            .GroupBy(f => _botStrength.GetWeapons(
+                CrpgCharacterBuilder.CreateCharacterEquipment(f.Troop.EquippedItems),
+                f.Troop.Characteristics).style)
+            .OrderByDescending(g => g.Sum(f => f.Troop.Share))
+            .First()
+            .Key;
+        CaptainBattlePlan plan = CaptainBattlePlan.Choose(_previousPlan, MBRandom.RandomInt).Against(enemyStyle);
+        _previousPlan = plan.Type;
+        return plan;
+    }
+
     private void AllocateBots()
     {
         _armies.Clear();
         _botsCountOfTeamsWithoutCaptain.Clear();
+        CaptainTeamAi.Stop(Mission.AttackerTeam);
+        CaptainTeamAi.Stop(Mission.DefenderTeam);
 
         var attackers = CreateArmies(Mission.AttackerTeam);
         var defenders = CreateArmies(Mission.DefenderTeam);
+        _plan = ChoosePlan(attackers.Concat(defenders).ToArray());
         if (attackers.Count == 0 && defenders.Count == 0)
         {
             return;
@@ -338,8 +388,7 @@ internal class CrpgCaptainSpawningBehavior : CrpgBattleSpawningBehavior
     {
         if (armies.Count == 0)
         {
-            _botsCountOfTeamsWithoutCaptain[team] =
-                (int)Math.Round(teamBudget / ComputeAverageClassBotStrength() * _constants.CaptainBotsMultiplierWithoutCaptain);
+            _botsCountOfTeamsWithoutCaptain[team] = (int)Math.Round(teamBudget / ComputeAverageCostWithoutCaptain());
             return;
         }
 
