@@ -128,7 +128,7 @@ internal class CaptainPlanTactic : TacticComponent
             return;
         }
 
-        Vec3? flagPosition = _flags.FirstOrDefault(f => !f.IsDeactivated)?.Position;
+        Vec3? flagPosition = GetFlagPosition();
         if (_initialEnemyCount == 0 || !IsFormedUp(formations))
         {
             Order<BehaviorDefend>(_main);
@@ -158,7 +158,7 @@ internal class CaptainPlanTactic : TacticComponent
             OrderAttack(distance);
         }
 
-        OrderArchers();
+        OrderArchers(distance);
         OrderWing(distance);
     }
 
@@ -171,6 +171,13 @@ internal class CaptainPlanTactic : TacticComponent
             .SelectMany(t => t.ActiveAgents)
             .Select(a => a.Position.AsVec2)
             .ToList();
+    }
+
+    /// <summary>A group has no behavior until it gets its first order.</summary>
+    private static bool IsInPosition(Formation formation)
+    {
+        BehaviorComponent? behavior = formation.AI.ActiveBehavior;
+        return behavior != null && (behavior is not CaptainEscortBehavior escort || escort.IsInPosition(FormedUpDistance));
     }
 
     /// <summary>When the main group is dead, the biggest one takes over.</summary>
@@ -211,8 +218,15 @@ internal class CaptainPlanTactic : TacticComponent
         float losses = 1f - (float)count / _initialCount;
         float enemyLosses = 1f - (float)enemyCount / _initialEnemyCount;
         _isDoneWaiting |= _isEngaged
+                          || GetFlagPosition() != null
                           || (losses > WaitingMaxLosses && losses > enemyLosses)
                           || (time - _startTime > WaitingDuration && enemyLosses <= losses);
+    }
+
+    /// <summary>Null as long as no flag can be captured.</summary>
+    private Vec3? GetFlagPosition()
+    {
+        return _flags.FirstOrDefault(f => !f.IsDeactivated)?.Position;
     }
 
     /// <summary>True if most enemies have a bow, a crossbow or a gun, with ammo.</summary>
@@ -248,7 +262,7 @@ internal class CaptainPlanTactic : TacticComponent
     private bool IsFormedUp(Formation[] formations)
     {
         _isFormedUp |= Mission.Current.CurrentTime - _startTime > FormingUpMaxDuration
-                       || formations.Where(f => f != _main).All(f => f.AI.ActiveBehavior is not CaptainEscortBehavior escort || escort.IsInPosition(FormedUpDistance));
+                       || formations.Where(f => f != _main).All(IsInPosition);
         return _isFormedUp;
     }
 
@@ -299,7 +313,7 @@ internal class CaptainPlanTactic : TacticComponent
         }
     }
 
-    private void OrderArchers()
+    private void OrderArchers(float distance)
     {
         Formation archers = Team.GetFormation(CaptainTroopRole.Archers);
         if (archers == _main || archers.CountOfUnits == 0)
@@ -308,11 +322,11 @@ internal class CaptainPlanTactic : TacticComponent
         }
 
         bool hasAmmo = GetArchers() != null;
-        if (GetDistanceToEnemy(_main) < JoinDistance)
+        if (distance < JoinDistance)
         {
             Order<CaptainChargeBehavior>(archers);
         }
-        else if (hasAmmo && GetDistanceToEnemy(archers) < ShootDistance)
+        else if (hasAmmo && GetFlagPosition() == null && GetDistanceToEnemy(archers) < ShootDistance)
         {
             Order<CaptainShootBehavior>(archers);
         }
@@ -338,7 +352,7 @@ internal class CaptainPlanTactic : TacticComponent
         {
             Order<CaptainChargeBehavior>(wing);
         }
-        else if (_isFormedUp && !_isUnderCharge)
+        else if (_isFormedUp && !_isUnderCharge && GetFlagPosition() == null)
         {
             Order<CaptainFlankBehavior>(wing).CanCharge = distance < SplitHoldDistance;
         }

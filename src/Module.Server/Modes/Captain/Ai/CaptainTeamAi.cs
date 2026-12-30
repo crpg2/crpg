@@ -25,20 +25,14 @@ internal class CaptainTeamAi : TeamAIGeneral
     }
 
     /// <summary>
-    /// Gives the formations back to the orders of captains. Their AI is replaced too: it would otherwise resume its last
-    /// behavior when a captain leaves.
+    /// Gives the formations back to the orders of captains. Has to be called after the mission was reset, which removes the
+    /// behaviors.
     /// </summary>
     public static void Stop(Team team)
     {
-        if (!team.HasTeamAi)
+        if (team.HasTeamAi)
         {
-            return;
-        }
-
-        ReflectionHelper.SetProperty(team, nameof(Team.TeamAI), null!);
-        foreach (Formation formation in team.FormationsIncludingSpecialAndEmpty)
-        {
-            ReflectionHelper.SetProperty(formation, nameof(Formation.AI), new FormationAI(formation));
+            ReflectionHelper.SetProperty(team, nameof(Team.TeamAI), null!);
         }
     }
 

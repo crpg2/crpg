@@ -50,6 +50,9 @@ internal class CaptainFlankBehavior : BehaviorComponent
     protected override void OnBehaviorActivatedAux()
     {
         _isCharging = false;
+
+        // The game asks for the order before it activates the behavior, with the start time of the last activation.
+        IsInPosition = false;
         _startTime = Mission.Current.CurrentTime;
         _target = FindTarget();
         _axis = _target == null ? Formation.Direction : (_target.CachedAveragePosition - Formation.CachedAveragePosition).Normalized();

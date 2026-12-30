@@ -1,4 +1,3 @@
-using Crpg.Module.Modes.Captain;
 using Crpg.Module.Modes.Captain.Ai;
 using NUnit.Framework;
 
@@ -36,15 +35,10 @@ public class CaptainBattlePlanTest
         }
     }
 
-    [TestCaseSource(nameof(Types))]
-    public void ShouldReplaceArchersWhenTheyDoBadlyAgainstTheEnemy(object type)
+    [Test]
+    public void ShouldBeAbleToChooseEveryPlan()
     {
-        CaptainBattlePlan plan = CaptainBattlePlan.Get((CaptainBattlePlanType)type);
-        CaptainBattlePlan adapted = plan.Against(CaptainFightingStyle.Shield);
-        Assert.That(adapted.Type, Is.EqualTo(plan.Type));
-        Assert.That(adapted.Groups.Select(g => g.Role), Does.Not.Contain(CaptainTroopRole.Archers));
-        Assert.That(adapted.Groups.Sum(g => g.Share), Is.EqualTo(1f).Within(0.0001f));
-        Assert.That(plan.Against(CaptainFightingStyle.TwoHanded), Is.SameAs(plan));
+        Assert.That(GetCandidates(null).Select(p => p.Type), Is.EquivalentTo(Types));
     }
 
     private static List<CaptainBattlePlan> GetCandidates(CaptainBattlePlanType? previous)

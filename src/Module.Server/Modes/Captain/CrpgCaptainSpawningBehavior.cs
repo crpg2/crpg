@@ -54,6 +54,11 @@ internal class CrpgCaptainSpawningBehavior : CrpgBattleSpawningBehavior
         _botStrength = new CaptainBotStrength(constants);
     }
 
+#if DEBUG
+    /// <summary>For the self-test: the plan of the next rounds.</summary>
+    public CaptainBattlePlanType? ForcedPlan { get; set; }
+#endif
+
     /// <summary>The mount of a captain says nothing about their bots, and would delay all their formations.</summary>
     protected override bool IsCavalryDelayed => false;
 
@@ -340,22 +345,12 @@ internal class CrpgCaptainSpawningBehavior : CrpgBattleSpawningBehavior
             .Average(c => c.HeroCharacter.BattleEquipments.Average(e => _botStrength.Compute(e)));
     }
 
-    private CaptainBattlePlan? ChoosePlan(IReadOnlyList<CaptainArmy> armies)
+    private CaptainBattlePlan ChoosePlan()
     {
-        if (armies.Count != 1)
-        {
-            return null;
-        }
-
-        // The one of most of their bots, because a captain can lead different troops.
-        CaptainFightingStyle enemyStyle = armies[0].Formations
-            .GroupBy(f => _botStrength.GetWeapons(
-                CrpgCharacterBuilder.CreateCharacterEquipment(f.Troop.EquippedItems),
-                f.Troop.Characteristics).style)
-            .OrderByDescending(g => g.Sum(f => f.Troop.Share))
-            .First()
-            .Key;
-        CaptainBattlePlan plan = CaptainBattlePlan.Choose(_previousPlan, MBRandom.RandomInt).Against(enemyStyle);
+        CaptainBattlePlan plan = CaptainBattlePlan.Choose(_previousPlan, MBRandom.RandomInt);
+#if DEBUG
+        plan = ForcedPlan == null ? plan : CaptainBattlePlan.Get(ForcedPlan.Value);
+#endif
         _previousPlan = plan.Type;
         return plan;
     }
@@ -369,7 +364,7 @@ internal class CrpgCaptainSpawningBehavior : CrpgBattleSpawningBehavior
 
         var attackers = CreateArmies(Mission.AttackerTeam);
         var defenders = CreateArmies(Mission.DefenderTeam);
-        _plan = ChoosePlan(attackers.Concat(defenders).ToArray());
+        _plan = attackers.Count + defenders.Count == 1 ? ChoosePlan() : null;
         if (attackers.Count == 0 && defenders.Count == 0)
         {
             return;

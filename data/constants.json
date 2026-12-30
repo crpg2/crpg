@@ -93,7 +93,7 @@
   "captainWeaponFullDamageSkill": 7, /* 1 from this level of the skill, */
   "captainWeaponWorthWithoutProficiency": 0.87, /* multiplied by this without proficiency, */
   "captainWeaponFullProficiency": 100, /* and by 1 from this proficiency. */
-  "captainBotStrengthAverage": 1.42, /* Average strength of the class bots, which fight for a team without captains. Only used to display multipliers. */
+  "captainBotStrengthAverage": 1.42, /* Average strength of the class bots. Only used to display multipliers. */
   "captainBotStrengthByFightingStyle": { /* Kinds of troops a bot can be: it's the strongest one its weapons allow. Base, then what is added by a main weapon of tier 5 and 10, and by a backup weapon of tier 5 and 10. */
     "OneHanded": [ -0.42, 0.55, 0.60, 0.00, 0.00 ],
     "Shield": [ -0.44, 0.57, 0.65, 0.00, 0.00 ],

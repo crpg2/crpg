@@ -144,13 +144,13 @@ const computeCaptainBotStrength = (items: Item[], characteristics: CharacterChar
   return Math.exp(weaponsStrength + captainBotStrengthPerArmor * (armArmor + bodyArmor + headArmor + legArmor))
 }
 
-/** Compared to the average bot of a team without captains. */
+/** Compared to the average class bot. */
 export const computeCaptainBotCost = (equippedItems: EquippedItem[], characteristics: CharacterCharacteristics): number =>
   computeCaptainBotStrength(equippedItems.map(ei => ei.userItem.item), characteristics) / captainBotStrengthAverage
 
 /**
- * How many bots a captain leads compared to the bots of a team without captains, null without formations. All the captains
- * have the same budget, so the more expensive the bots, the fewer of them. The shares are percentages of the bots, not of
+ * How many bots a captain leads compared to an army of average class bots, null without formations. All the captains have
+ * the same budget, so the more expensive the bots, the fewer of them. The shares are percentages of the bots, not of
  * the budget.
  */
 export const computeCaptainArmyMultiplier = (formations: { cost: number, share: number }[]): number | null => {

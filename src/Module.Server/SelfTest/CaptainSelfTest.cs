@@ -7,6 +7,7 @@ using Crpg.Module.Common;
 using Crpg.Module.Common.TeamSelect;
 using Crpg.Module.Helpers;
 using Crpg.Module.Modes.Captain;
+using Crpg.Module.Modes.Captain.Ai;
 using Crpg.Module.Modes.Captain.Deployment;
 using Crpg.Module.Modes.Warmup;
 using Newtonsoft.Json.Linq;
@@ -499,6 +500,16 @@ internal static class CaptainSelfTest
             }
         }
 
+        CaptainBattlePlanType[] plans =
+        {
+            CaptainBattlePlanType.EliteAssault,
+            CaptainBattlePlanType.ShieldAssault,
+            CaptainBattlePlanType.ShootingLine,
+            CaptainBattlePlanType.SplitAttack,
+            CaptainBattlePlanType.HighGround,
+        };
+        var spawning = (CrpgCaptainSpawningBehavior)mission.GetMissionBehavior<SpawnComponent>().SpawningBehavior;
+        spawning.ForcedPlan = plans[0];
         foreach (bool wait in StartNewRound(mission))
         {
             yield return wait;
@@ -512,22 +523,31 @@ internal static class CaptainSelfTest
         int attackers = mission.AttackerTeam.ActiveAgents.Count(a => a.IsHuman && a.IsAIControlled);
         int defenders = mission.DefenderTeam.ActiveAgents.Count(a => a.IsHuman && a.IsAIControlled);
         Report(attackers > 0 && GetBots(Captains[0].GetComponent<MissionPeer>()).Count == attackers, "a single player leads all the bots of their team", $"{attackers}");
-        for (int i = 0; i < 4; i += 1)
+        for (int i = 0; i < plans.Length; i += 1)
         {
             int[] groups = mission.DefenderTeam.FormationsIncludingEmpty.Where(f => f.CountOfUnits > 0).Select(f => f.CountOfUnits).ToArray();
-            Report(groups.Length > 0, "team against a lone captain has an army", $"{string.Join(" ", groups)}, {mission.GetAverageOf(mission.DefenderTeam).Distance(mission.GetAverageOf(mission.AttackerTeam)):0}m from the captain");
+            Report(groups.Length == CaptainBattlePlan.Get(plans[i]).Groups.Count, $"{plans[i]}: the army has its groups", $"{string.Join(" ", groups)}, {mission.GetAverageOf(mission.DefenderTeam).Distance(mission.GetAverageOf(mission.AttackerTeam)):0}m from the captain");
             Vec2 start = mission.GetAverageOf(mission.DefenderTeam);
             foreach (bool wait in Wait(30))
             {
                 yield return wait;
             }
 
-            Report(mission.GetAverageOf(mission.DefenderTeam).Distance(start) > 5f, "team against a lone captain moves");
-            if (i == 3)
+            Report(
+                mission.GetAverageOf(mission.DefenderTeam).Distance(start) > 5f,
+                $"{plans[i]}: the army moves",
+                $"now {mission.GetAverageOf(mission.DefenderTeam).Distance(mission.GetAverageOf(mission.AttackerTeam)):0}m from the captain");
+            foreach (bool wait in TestGoingToFlag(mission, plans[i]))
+            {
+                yield return wait;
+            }
+
+            if (i == plans.Length - 1)
             {
                 break;
             }
 
+            spawning.ForcedPlan = plans[i + 1];
             foreach (bool wait in StartNewRound(mission))
             {
                 yield return wait;
@@ -538,22 +558,50 @@ internal static class CaptainSelfTest
                 yield return wait;
             }
         }
+    }
+
+    /// <summary>All the groups have to go to the flag, even when the captain stays away from it.</summary>
+    private static IEnumerable<bool> TestGoingToFlag(Mission mission, CaptainBattlePlanType plan)
+    {
+        const float maxDistance = 50f;
 
         // The flag shows up when a team has a single man left.
-        Captains[0].ControlledAgent.SetMortalityState(Agent.MortalityState.Invulnerable);
+        Agent captain = Captains[0].ControlledAgent;
+        captain.SetMortalityState(Agent.MortalityState.Invulnerable);
         foreach (Agent agent in mission.AttackerTeam.ActiveAgents.Where(a => a.IsHuman && a.IsAIControlled).ToArray())
         {
             mission.KillAgentCheat(agent);
         }
 
-        foreach (bool wait in Wait(60))
+        // Some groups walk past the flag before they get the order to go there.
+        foreach (bool wait in Wait(20))
         {
             yield return wait;
         }
 
-        FlagCapturePoint? flag = mission.MissionObjects.FindAllWithType<FlagCapturePoint>().FirstOrDefault(f => !f.IsDeactivated);
-        int agentsAtFlag = flag == null ? 0 : mission.DefenderTeam.ActiveAgents.Count(a => a.IsHuman && a.Position.Distance(flag.Position) < 25f);
-        Report(agentsAtFlag > 5, "team against a lone captain goes to the flag", flag == null ? "no flag" : $"{agentsAtFlag} bots there");
+        FlagCapturePoint? flag = null;
+        List<(Formation group, float distance)> groups = new();
+        DateTime end = DateTime.UtcNow.AddSeconds(40);
+        while (DateTime.UtcNow < end && (flag == null || groups.Any(g => g.distance > maxDistance)))
+        {
+            yield return true;
+            flag = mission.MissionObjects.FindAllWithType<FlagCapturePoint>().FirstOrDefault(f => !f.IsDeactivated);
+            if (flag != null)
+            {
+                groups = mission.DefenderTeam.FormationsIncludingEmpty
+                    .Where(f => f.CountOfUnits > 0)
+                    .Select(f => (f, f.CachedAveragePosition.Distance(flag.Position.AsVec2)))
+                    .ToList();
+            }
+        }
+
+        Report(
+            flag != null && groups.Count > 0 && groups.All(g => g.distance < maxDistance),
+            $"{plan}: every group goes to the flag",
+            flag == null
+                ? "no flag"
+                : $"{captain.Position.Distance(flag.Position):0}m from the captain, " + string.Join(", ", groups.Select(g =>
+                    $"{g.group.AI.ActiveBehavior?.GetType().Name} {g.distance:0}m from it and {g.group.CachedAveragePosition.Distance(captain.Position.AsVec2):0}m from the captain")));
     }
 
     private static IEnumerable<bool> StartNewRound(Mission mission)

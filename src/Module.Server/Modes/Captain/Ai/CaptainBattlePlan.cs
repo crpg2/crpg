@@ -66,24 +66,6 @@ internal class CaptainBattlePlan
         return candidates[random(candidates.Length)];
     }
 
-    /// <summary>
-    /// The same plan with an army that suits the enemy. Archers do badly in tests against other shooters, shields and spears,
-    /// so shields take their place.
-    /// </summary>
-    public CaptainBattlePlan Against(CaptainFightingStyle enemyStyle)
-    {
-        if (enemyStyle is not (CaptainFightingStyle.Bow or CaptainFightingStyle.Crossbow or CaptainFightingStyle.Shield or CaptainFightingStyle.Spear))
-        {
-            return this;
-        }
-
-        float archersShare = Groups.Where(g => g.Role == CaptainTroopRole.Archers).Sum(g => g.Share);
-        return new CaptainBattlePlan(Type, Groups
-            .Where(g => g.Role != CaptainTroopRole.Archers)
-            .Select(g => g.Role == CaptainTroopRole.Main ? new CaptainTroopGroup(g.Role, g.Share + archersShare, g.ClassDivisionIds) : g)
-            .ToArray());
-    }
-
     /// <summary>The troops of an army of that size: the role and the class of each bot.</summary>
     public IEnumerable<(CaptainTroopRole role, string classDivisionId)> CreateTroops(int count)
     {

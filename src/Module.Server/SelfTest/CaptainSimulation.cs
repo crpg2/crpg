@@ -56,9 +56,6 @@ internal class CaptainSimulation
     private readonly TroopRecorder _troops = new();
     private FormationClass _formationClass;
 
-    /// <summary>Of the captain, in a battle with <c>even</c>. Melee otherwise.</summary>
-    private CaptainFightingStyle _enemyStyle;
-
     public CaptainSimulation(Mission mission, Action<string> write, string orderPath)
     {
         _mission = mission;
@@ -176,9 +173,8 @@ internal class CaptainSimulation
         string[] plan = order[3].Split(new[] { PlanPrefix }, StringSplitOptions.None);
         CaptainBotStrength botStrength = new(CrpgSubModule.LoadCrpgConstants());
         CrpgCharacter character = CreateCharacter(captain[1].Split('+'));
-        _enemyStyle = botStrength.GetWeapons(CrpgCharacterBuilder.CreateCharacterEquipment(character.EquippedItems), character.Characteristics).style;
         double captainCost = botStrength.Compute(character.Characteristics, character.EquippedItems);
-        double planCost = GetPlan(plan[1]).Against(_enemyStyle).ComputeStrength(botStrength);
+        double planCost = GetPlan(plan[1]).ComputeStrength(botStrength);
         double budget = CaptainBotAllocator.ComputeTeamBudget(
             int.Parse(captain[0]) + int.Parse(plan[0]),
             new[] { captainCost },
@@ -248,7 +244,7 @@ internal class CaptainSimulation
     private List<Agent> SpawnPlanArmy(string description, Team team, Vec2 center, Vec2 backward, float halfDistance, bool followPlan)
     {
         string[] countAndPlan = description.Split(new[] { PlanPrefix }, StringSplitOptions.None);
-        CaptainBattlePlan plan = GetPlan(countAndPlan[1]).Against(_enemyStyle);
+        CaptainBattlePlan plan = GetPlan(countAndPlan[1]);
         if (followPlan)
         {
             CaptainTeamAi.Start(team, plan);
