@@ -647,7 +647,7 @@ character:
     captainBots:
       title: Captain mode bots
       desc: '
-        <p>How many bots you lead in captain mode, compared to the bots of a team without players.</p>
+        <p>How many bots you lead in captain mode, compared to average bots.</p>
         <p>Your bots have your equipment and your skills. They count as the strongest kind of troop you are trained for with the weapons you carry. The weaker they are, the more of them you get.</p>
         <p>Horses don''t count. The exact number also depends on the other captains.</p>'
     movementSpeedPenaltyWhenAttacking:
@@ -832,7 +832,7 @@ captain:
   size: '×{multiplier} bots'
   army:
     title: Your army
-    desc: Compared to the bots of a team without players. The better your bots, the fewer of them you lead. The exact number also depends on the other captains.
+    desc: Compared to average bots. The better your bots, the fewer of them you lead. The exact number also depends on the other captains.
     assigned: Assigned
     left: Left to assign
   formation:
@@ -856,7 +856,7 @@ captain:
     empty: You have no presets yet.
     size:
       title: Captain mode bots
-      desc: How many bots you lead if your whole army is made of this preset, compared to the bots of a team without players. The better their armor and the weapons they are trained with, the fewer of them. Horses don't count.
+      desc: How many bots you lead if your whole army is made of this preset, compared to average bots. The better their armor and the weapons they are trained with, the fewer of them. Horses don't count.
     name: Name
     items: Equipment
     characteristics: Characteristics

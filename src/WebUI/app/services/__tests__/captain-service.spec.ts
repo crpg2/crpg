@@ -1,4 +1,4 @@
-import { captainBotsMultiplierWithoutCaptain, captainBotStrengthAverage } from '~root/data/constants.json'
+import { captainBotStrengthAverage } from '~root/data/constants.json'
 import { describe, expect, it, vi } from 'vitest'
 
 import type { CharacterCharacteristics, EquippedItem } from '~/models/character'
@@ -59,7 +59,7 @@ const untrained = character(
 )
 
 const strength = (items: EquippedItem[], characteristics = allRounder) =>
-  captainBotStrengthAverage / captainBotsMultiplierWithoutCaptain / computeCaptainBotsMultiplier(items, characteristics)!
+  captainBotStrengthAverage / computeCaptainBotsMultiplier(items, characteristics)!
 
 describe('computeCaptainBotsMultiplier', () => {
   it('needs a usable weapon', () => {
@@ -69,14 +69,14 @@ describe('computeCaptainBotsMultiplier', () => {
   })
 
   it('matches the module', () => {
-    // Worked out from CaptainBotStrength.cs: 1.42 / 1.15 / e^(sum).
-    expect(computeCaptainBotsMultiplier(equip(twoHander(2.5)), allRounder)).toBeCloseTo(1.11171, 4) // TwoHanded, 0.105
-    expect(computeCaptainBotsMultiplier(equip(twoHander(7.5)), allRounder)).toBeCloseTo(0.97618, 4) // TwoHanded, 0.235
-    expect(computeCaptainBotsMultiplier(equip(twoHander(12)), allRounder)).toBeCloseTo(0.95208, 4) // TwoHanded, 0.26
-    expect(computeCaptainBotsMultiplier(equip(polearm(8, WEAPON_CLASS.TwoHandedPolearm, 21)), allRounder)).toBeCloseTo(0.97131, 4) // Polearm, 0.24
-    expect(computeCaptainBotsMultiplier(equip(polearm(8, WEAPON_CLASS.TwoHandedPolearm, 20)), allRounder)).toBeCloseTo(1.18637, 4) // Spear, 0.04
-    expect(computeCaptainBotsMultiplier(equip(sword(9), shield, armor), allRounder)).toBeCloseTo(0.91566, 4) // Shield, 0.299
-    expect(computeCaptainBotsMultiplier(equip(bow(8), arrows, sword(4)), archer)).toBeCloseTo(1.45193, 4) // Bow, -0.162
+    // Worked out from CaptainBotStrength.cs: 1.42 / e^(sum).
+    expect(computeCaptainBotsMultiplier(equip(twoHander(2.5)), allRounder)).toBeCloseTo(1.27846, 4) // TwoHanded, 0.105
+    expect(computeCaptainBotsMultiplier(equip(twoHander(7.5)), allRounder)).toBeCloseTo(1.12261, 4) // TwoHanded, 0.235
+    expect(computeCaptainBotsMultiplier(equip(twoHander(12)), allRounder)).toBeCloseTo(1.09489, 4) // TwoHanded, 0.26
+    expect(computeCaptainBotsMultiplier(equip(polearm(8, WEAPON_CLASS.TwoHandedPolearm, 21)), allRounder)).toBeCloseTo(1.11701, 4) // Polearm, 0.24
+    expect(computeCaptainBotsMultiplier(equip(polearm(8, WEAPON_CLASS.TwoHandedPolearm, 20)), allRounder)).toBeCloseTo(1.36432, 4) // Spear, 0.04
+    expect(computeCaptainBotsMultiplier(equip(sword(9), shield, armor), allRounder)).toBeCloseTo(1.05301, 4) // Shield, 0.299
+    expect(computeCaptainBotsMultiplier(equip(bow(8), arrows, sword(4)), archer)).toBeCloseTo(1.66972, 4) // Bow, -0.162
   })
 
   it('gives fewer bots for better equipment', () => {
@@ -130,16 +130,14 @@ describe('computeCaptainBotsMultiplier', () => {
 })
 
 describe('computeCaptainArmyMultiplier', () => {
-  const averageArmy = 1 / captainBotsMultiplierWithoutCaptain
-
   it('gives fewer bots when they are more expensive', () => {
-    expect(computeCaptainArmyMultiplier([{ cost: 1, share: 100 }])).toBeCloseTo(averageArmy)
-    expect(computeCaptainArmyMultiplier([{ cost: 2, share: 100 }])).toBeCloseTo(averageArmy / 2)
+    expect(computeCaptainArmyMultiplier([{ cost: 1, share: 100 }])).toBeCloseTo(1)
+    expect(computeCaptainArmyMultiplier([{ cost: 2, share: 100 }])).toBeCloseTo(1 / 2)
   })
 
   it('uses the shares as percentages of the bots', () => {
     // 1 bot out of 4 costs 2: 5 for 4 bots.
-    expect(computeCaptainArmyMultiplier([{ cost: 2, share: 25 }, { cost: 1, share: 75 }])).toBeCloseTo(averageArmy * 4 / 5)
+    expect(computeCaptainArmyMultiplier([{ cost: 2, share: 25 }, { cost: 1, share: 75 }])).toBeCloseTo(4 / 5)
   })
 
   it('has no value without formations', () => {
@@ -156,7 +154,7 @@ describe('computeCaptainBotCost', () => {
   it('is the inverse of the bots multiplier', () => {
     const items = equip(sword(5))
     expect(computeCaptainBotCost(items, allRounder) * computeCaptainBotsMultiplier(items, allRounder)!)
-      .toBeCloseTo(1 / captainBotsMultiplierWithoutCaptain)
+      .toBeCloseTo(1)
   })
 })
 

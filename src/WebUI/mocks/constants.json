@@ -82,7 +82,6 @@
   "captainPresetLevel": 30,
   "captainMaxPresets": 16,
   "captainMaxFormations": 8,
-  "captainBotsMultiplierWithoutCaptain": 1.15,
   "captainBotStrengthPerArmor": 0.0015,
   "captainMainWeaponMinWorth": 0.85,
   "captainWeaponWorthWithoutDamageSkill": 0.82,

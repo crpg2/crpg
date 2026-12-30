@@ -136,7 +136,7 @@ internal class CrpgSubModule : MBSubModuleBase
 #endif
     }
 
-    private CrpgConstants LoadCrpgConstants()
+    internal static CrpgConstants LoadCrpgConstants()
     {
         string path = ModuleHelper.GetModuleFullPath("cRPG") + "ModuleData/constants.json";
         return JsonConvert.DeserializeObject<CrpgConstants>(File.ReadAllText(path))!;
