@@ -40,7 +40,15 @@ internal static class CaptainShow
             _simulation = new CaptainSimulation(mission, Write, ResultsPath + ".order").Run().GetEnumerator();
         }
 
-        _simulation!.MoveNext();
+        try
+        {
+            _simulation?.MoveNext();
+        }
+        catch (Exception e)
+        {
+            _simulation = null;
+            Write($"FAIL {e.Message}");
+        }
     }
 
     private static void Write(string line)
