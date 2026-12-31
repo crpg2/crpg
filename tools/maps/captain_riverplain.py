@@ -80,15 +80,14 @@ def compute_side(u, v):
 
 
 def compute_river(u, v):
-    """Distance to the middle of the river, its half width and its depth. It only bends out of the playable area."""
-    bend = 55 * np.sin((np.abs(u) - 400) / 90) * smoothstep(385, 520, np.abs(u))
+    """Distance to the middle of the river, its half width and its depth."""
     half_width = 10 + 3.0 * np.sin(u / 37 + 1) + 1.5 * np.sin(u / 14)
     half_width = half_width + 20 * np.exp(-((u - ISLAND) / 34) ** 2)
     ford = np.zeros_like(u)
     for ford_u, width in ((WEST_FORD, 24), (EAST_FORD, 24), (ISLAND, 40), (FLANK_FORDS[0], 15), (FLANK_FORDS[1], 15)):
         ford = np.maximum(ford, np.exp(-((u - ford_u) / width) ** 4))
     half_width = half_width + 4 * ford * (np.abs(u) > 60)
-    return np.abs(v - bend), half_width, RIVER_DEPTH + (FORD_DEPTH - RIVER_DEPTH) * ford
+    return np.abs(v), half_width, RIVER_DEPTH + (FORD_DEPTH - RIVER_DEPTH) * ford
 
 
 def compute_heights(rng):
