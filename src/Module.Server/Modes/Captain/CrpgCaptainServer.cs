@@ -12,13 +12,17 @@ namespace Crpg.Module.Modes.Captain;
 /// <summary>Battle where players control bots and continue the round as one of them after dying.</summary>
 internal class CrpgCaptainServer : CrpgBattleServer
 {
+    private readonly CrpgConstants _constants;
     private readonly CaptainRoundReport _report;
 
     public CrpgCaptainServer(CrpgCaptainClient captainClient, CrpgRewardServer rewardServer, CrpgConstants constants)
         : base(captainClient, MultiplayerGameType.Captain, rewardServer)
     {
+        _constants = constants;
         _report = new CaptainRoundReport(new CaptainBotStrength(constants), constants);
     }
+
+    protected override float MoraleGainOnTick => GameModeSystemTickPeriod / _constants.CaptainFlagHoldDuration;
 
     public override void AfterStart()
     {
