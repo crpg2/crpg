@@ -750,6 +750,7 @@ internal static class CaptainSelfTest
 
         SetView(true);
         Report(characters.IsViewOpen && peer.ControlledAgent == mainCaptain && mainCaptain.IsAIControlled, "the AI moves the captain who looks from above");
+        Report(!characters.MustChooseCharacter, "captain who opens the view keeps their character");
         var orders = peer.Team.GetOrderControllerOf(peer.ControlledAgent);
         orders.ClearSelectedFormations();
         orders.SelectFormation(formations[1]);
@@ -851,6 +852,7 @@ internal static class CaptainSelfTest
         }
 
         Report(characters.IsViewOpen && peer.ControlledAgent == mainCaptain, "captain who dies as a subcaptain looks from above");
+        Report(characters.MustChooseCharacter, "captain who dies has to choose a character");
         mission.KillAgentCheat(mainCaptain);
         foreach (bool wait in Wait(1))
         {
@@ -862,6 +864,7 @@ internal static class CaptainSelfTest
             "captain can still give orders from above without their main captain");
         SetView(false);
         Report(peer.ControlledAgent == nextAgent && !nextAgent!.IsAIControlled && !characters.IsViewOpen, "captain goes back to their character");
+        Report(!characters.MustChooseCharacter, "captain doesn't have to choose a character once the view is closed");
 
         const int inactiveTimeLimit = 8;
         KickInactiveBehavior kickInactive = new(inactiveTimeLimit, _warmupComponent, mission.GetMissionBehavior<CrpgTeamSelectServerComponent>());

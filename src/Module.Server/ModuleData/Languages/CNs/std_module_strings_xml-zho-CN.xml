@@ -127,6 +127,7 @@
     <string id="DrvjUzct" text="队长：指挥官视角" />
     <string id="SPeWkaTQ" text="在队长模式中俯视战场并指挥编队，再按一次返回你的角色" />
     <string id="kIUOocxx" text="点击“接管”即可操控该编队的副队长。按 {KEY} 返回你的角色。" />
+    <string id="boUClcbc" text="你已阵亡。点击“接管”按钮即可操控其他角色。" />
     <string id="MK4sr8Ax" text="队长" />
     <string id="SIGzfSX5" text="接管 {NUMBER}" />
     <string id="GhUjifda" text="你" />

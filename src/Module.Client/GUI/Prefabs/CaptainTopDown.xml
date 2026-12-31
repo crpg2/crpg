@@ -178,7 +178,19 @@
                         MarginRight="20"
                         Brush="MPHUD.WarmupInfoText"
                         Brush.FontSize="18"
-                        Text="@Help" />
+                        Text="@Help"
+                        IsHidden="@MustChooseCharacter" />
+            <TextWidget DoNotAcceptEvents="true"
+                        WidthSizePolicy="StretchToParent"
+                        HeightSizePolicy="CoverChildren"
+                        MarginTop="10"
+                        MarginBottom="10"
+                        MarginLeft="20"
+                        MarginRight="20"
+                        Brush="MPHUD.WarmupInfoText"
+                        Brush.FontSize="30"
+                        Text="@Choice"
+                        IsVisible="@MustChooseCharacter" />
           </Children>
         </Widget>
         <Widget DoNotAcceptEvents="true"

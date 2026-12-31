@@ -15,6 +15,9 @@ internal class CrpgCaptainTopDownClient : MissionNetwork
 
     public bool IsOpen { get; private set; }
 
+    /// <summary>Whether their character died and they haven't chosen the next one yet.</summary>
+    public bool MustChooseCharacter { get; private set; }
+
     /// <summary>Whether the captain has a character and soldiers, during the round.</summary>
     public bool CanOpen => !IsOpen
         && Subcaptains.Count != 0
@@ -110,6 +113,7 @@ internal class CrpgCaptainTopDownClient : MissionNetwork
             return;
         }
 
+        MustChooseCharacter = message.MustChooseCharacter;
         MainCaptain = Mission.FindAgentWithIndex(message.MainCaptainIndex);
         Subcaptains = message.Subcaptains
             .Select(s => (s.formationNumber, agent: Mission.FindAgentWithIndex(s.agentIndex)))
@@ -168,6 +172,7 @@ internal class CrpgCaptainTopDownClient : MissionNetwork
 
     private void Reset()
     {
+        MustChooseCharacter = false;
         MainCaptain = null;
         Subcaptains = Array.Empty<(int formationNumber, Agent agent)>();
         _selectionToRestore = null;
