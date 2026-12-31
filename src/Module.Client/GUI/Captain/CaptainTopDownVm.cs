@@ -18,6 +18,8 @@ internal class CaptainTopDownVm : ViewModel
     private bool _isHintVisible;
     private bool _mustChooseCharacter;
     private string _choice = string.Empty;
+    private string _choiceWithCaptain = string.Empty;
+    private string _choiceWithoutCaptain = string.Empty;
     private string _help = string.Empty;
     private string _hint = string.Empty;
 
@@ -92,7 +94,8 @@ internal class CaptainTopDownVm : ViewModel
 
     public void Open(GameKey? viewKey)
     {
-        Choice = new TextObject("{=boUClcbc}You died. Click on a Takeover button to play another character.").ToString();
+        _choiceWithCaptain = AddKey(new TextObject("{=0Q5uHePe}You died. Click on a Takeover button, or press {KEY} to play your captain."), viewKey);
+        _choiceWithoutCaptain = new TextObject("{=boUClcbc}You died. Click on a Takeover button to play another character.").ToString();
         Help = AddKey(new TextObject("{=kIUOocxx}Click on Takeover to play the subcaptain of a formation. Press {KEY} to go back to your character."), viewKey);
         IsActive = true;
     }
@@ -110,6 +113,7 @@ internal class CaptainTopDownVm : ViewModel
     public void Update(CrpgCaptainTopDownClient topDown, Agent? playedAgent, Camera camera, bool areCardsOnSides)
     {
         MustChooseCharacter = topDown.MustChooseCharacter;
+        Choice = topDown.MainCaptain?.IsActive() == true ? _choiceWithCaptain : _choiceWithoutCaptain;
         List<(int? formationNumber, Agent agent)> characters = topDown.Subcaptains
             .Select(s => ((int?)s.formationNumber, s.agent))
             .ToList();
