@@ -31,6 +31,9 @@ internal class MainCaptainAi
     /// <summary>They can't outrun an enemy that close, so they defend themselves.</summary>
     private const float FightBackDistance = 3f;
 
+    /// <summary>Room for a single man between them and the edge of the map, or the water.</summary>
+    private const float Margin = 2f;
+
     private readonly Agent _agent;
     private WorldPosition _destination = WorldPosition.Invalid;
     private float _nextDecisionTime;
@@ -124,7 +127,7 @@ internal class MainCaptainAi
                 return;
             }
 
-            if (CaptainGround.TryGetPosition(place, currentPosition, out WorldPosition destination))
+            if (CaptainGround.TryGetPosition(place, currentPosition, out WorldPosition destination, Margin))
             {
                 _destination = destination;
                 return;

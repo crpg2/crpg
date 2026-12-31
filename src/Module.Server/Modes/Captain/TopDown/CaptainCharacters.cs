@@ -28,6 +28,9 @@ internal class CaptainCharacters
     /// <summary>Where the character of the player was last seen alive.</summary>
     public Vec2 LastPosition { get; set; }
 
+    /// <summary>When the player last did something that doesn't move their character, like giving an order.</summary>
+    public MissionTime LastActivity { get; set; } = MissionTime.Now;
+
     /// <summary>Whether the client has to be told about a change.</summary>
     public bool HasChanged { get; set; } = true;
 

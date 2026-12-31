@@ -77,6 +77,7 @@ internal static class CaptainSelfTest
     private static readonly string? ResultsPath = Arguments.Length == 3 ? Arguments[2] : null;
     private static readonly List<NetworkCommunicator> Captains = new();
     private static readonly CombatRecorder Combat = new();
+    private static MultiplayerWarmupComponent _warmupComponent = null!;
     private static IEnumerator<bool>? _test;
     private static bool _finished;
     private static float _tickSum;
@@ -209,7 +210,8 @@ internal static class CaptainSelfTest
             SetTeam(Captains[i], i % 4 < 2 ? mission.AttackerTeam : mission.DefenderTeam);
         }
 
-        ReflectionHelper.InvokeMethod(mission.GetMissionBehavior<CrpgWarmupComponent>(), "EndWarmup", Array.Empty<object>());
+        _warmupComponent = mission.GetMissionBehavior<CrpgWarmupComponent>(); // It leaves the mission when it ends.
+        ReflectionHelper.InvokeMethod(_warmupComponent, "EndWarmup", Array.Empty<object>());
         foreach (bool wait in TestArmies(mission))
         {
             yield return wait;
@@ -806,6 +808,20 @@ internal static class CaptainSelfTest
             $"{captainDistance:0.0}m from the enemy, formation {shelterDistance:0.0}m");
         mission.KillAgentCheat(attacker);
 
+        // The engine gets a new AI for them when the view opens.
+        orders = peer.Team.GetOrderControllerOf(subcaptain);
+        orders.ClearSelectedFormations();
+        orders.SelectFormation(formations[1]);
+        orders.SetOrder(OrderType.HoldFire);
+        orders.SetOrder(OrderType.Dismount);
+        (int, int) ordersOfPlayer = (subcaptain.GetFiringOrder(), subcaptain.GetRidingOrder());
+        SetView(true);
+        Report(subcaptain.GetFiringOrder() == (int)FiringOrder.RangedWeaponUsageOrderEnum.HoldYourFire
+               && subcaptain.GetRidingOrder() == (int)RidingOrder.RidingOrderEnum.Dismount,
+            "subcaptain follows the firing and riding orders of their formation once the AI moves them",
+            $"{ordersOfPlayer} -> {(subcaptain.GetFiringOrder(), subcaptain.GetRidingOrder())}");
+        SetView(false);
+
         Agent oldSubcaptain = characters.Subcaptains[formations[2]];
         mission.KillAgentCheat(oldSubcaptain);
         foreach (bool wait in Wait(1))
@@ -834,6 +850,69 @@ internal static class CaptainSelfTest
             "captain can still give orders from above without their main captain");
         SetView(false);
         Report(peer.ControlledAgent == nextAgent && !nextAgent!.IsAIControlled && !characters.IsViewOpen, "captain goes back to their character");
+
+        const int inactiveTimeLimit = 8;
+        KickInactiveBehavior kickInactive = new(inactiveTimeLimit, _warmupComponent, mission.GetMissionBehavior<CrpgTeamSelectServerComponent>());
+        mission.AddMissionBehavior(kickInactive);
+        kickInactive.OnBehaviorInitialize();
+        void KeepOthersActive()
+        {
+            foreach (CaptainCharacters other in Captains.Where(c => c != captain).Select(c => topDown.GetCharacters(c.GetComponent<MissionPeer>())).OfType<CaptainCharacters>())
+            {
+                other.LastActivity = MissionTime.Now;
+            }
+        }
+
+        void Order()
+        {
+            var controller = peer.Team.GetOrderControllerOf(peer.ControlledAgent);
+            controller.SelectAllFormations();
+            controller.SetOrder(OrderType.StandYourGround);
+        }
+
+        Team team = peer.Team;
+        foreach (var (name, isViewOpen, act) in new (string, bool, Action)[]
+                 {
+                     ("gives orders without moving", false, Order),
+                     ("gives orders from above", true, Order),
+                     ("moves the camera from above", true, () => ReflectionHelper.InvokeMethod(topDown, "HandleReportCaptainActivity", new object[] { captain, new ReportCaptainActivity() })),
+                 })
+        {
+            SetView(isViewOpen);
+            for (int i = 0; i < inactiveTimeLimit + 4; i += 1)
+            {
+                KeepOthersActive();
+                if (i % 4 == 0)
+                {
+                    act();
+                }
+
+                foreach (bool wait in Wait(1))
+                {
+                    yield return wait;
+                }
+            }
+
+            Report(peer.Team == team, $"captain who {name} isn't inactive");
+        }
+
+        // They lose a character meanwhile, and the AI moves them.
+        float inactiveTime = 0f;
+        MissionTime lastActivity = characters.LastActivity;
+        mission.KillAgentCheat(peer.ControlledAgent);
+        while (peer.Team == team && inactiveTime < 2 * inactiveTimeLimit)
+        {
+            KeepOthersActive();
+            foreach (bool wait in Wait(1))
+            {
+                yield return wait;
+            }
+
+            inactiveTime = (float)(MissionTime.Now - lastActivity).ToSeconds;
+        }
+
+        Report(peer.Team == mission.SpectatorTeam && inactiveTime < inactiveTimeLimit + 3, "captain who does nothing from above is inactive", $"after {inactiveTime:0.0}s");
+        Report(Captains.Where(c => c != captain).All(c => c.GetComponent<MissionPeer>().Team != mission.SpectatorTeam), "the other captains stay");
     }
 
     /// <summary>Captains place their formations, then start the round, then find them in the same places in the next one.</summary>

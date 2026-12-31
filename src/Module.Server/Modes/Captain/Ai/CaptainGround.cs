@@ -16,16 +16,17 @@ internal static class CaptainGround
     /// <summary>Men drown once their chest is under water.</summary>
     private const float MaxWaterDepth = 0.7f;
 
-    private static readonly Vec2[] MarginOffsets = { new(0f, 0f), new(Margin, 0f), new(-Margin, 0f), new(0f, Margin), new(0f, -Margin) };
+    private static readonly Vec2[] MarginOffsets = { new(0f, 0f), new(1f, 0f), new(-1f, 0f), new(0f, 1f), new(0f, -1f) };
 
     /// <param name="destination">Where to go.</param>
     /// <param name="near">Any valid position of the map, to start from.</param>
     /// <param name="position">The destination on the ground.</param>
-    public static bool TryGetPosition(Vec2 destination, WorldPosition near, out WorldPosition position)
+    /// <param name="margin">Room needed around the destination. By default, enough for a formation.</param>
+    public static bool TryGetPosition(Vec2 destination, WorldPosition near, out WorldPosition position, float margin = Margin)
     {
         position = near;
         position.SetVec2(destination);
-        return MarginOffsets.All(o => IsSafe(destination + o)) && position.GetNavMesh() != UIntPtr.Zero;
+        return MarginOffsets.All(o => IsSafe(destination + o * margin)) && position.GetNavMesh() != UIntPtr.Zero;
     }
 
     /// <summary>The highest ground around the formation that it can reach before the enemy. Null if the ground is flat.</summary>

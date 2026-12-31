@@ -56,7 +56,7 @@ internal class CrpgScoreboardComponent : MissionScoreboardComponent
         }
 
         float ratingFactor;
-        var affectedCrpgUser = affectedCharacterAgent.MissionPeer?.GetComponent<CrpgPeer>()?.User;
+        var affectedCrpgUser = affectedCharacterAgent.GetResponsiblePlayer()?.GetComponent<CrpgPeer>()?.User;
         if (affectedCrpgUser == null)
         {
             // The affected agent is probably a bot.
@@ -98,7 +98,7 @@ internal class CrpgScoreboardComponent : MissionScoreboardComponent
             score *= 0.2f;
         }
 
-        var affectorMissionPeer = affectorCharacterAgent?.MissionPeer;
+        var affectorMissionPeer = affectorCharacterAgent?.GetResponsiblePlayer();
         if (affectorMissionPeer != null)
         {
             score = affectorCharacterAgent!.IsFriendOf(affectedCharacterAgent) ? score * -1f : score;
@@ -121,7 +121,7 @@ internal class CrpgScoreboardComponent : MissionScoreboardComponent
                     {
                         if (agent.Team == affectorAgent.Team)
                         {
-                            var agentMissionPeer = agent.MissionPeer;
+                            var agentMissionPeer = agent.GetResponsiblePlayer();
                             if (agentMissionPeer != null)
                             {
                                 ReflectionHelper.SetProperty(

@@ -86,6 +86,13 @@ internal class CrpgCaptainTopDownClient : MissionNetwork
         GameNetwork.EndModuleEventAsClient();
     }
 
+    public void ReportActivity()
+    {
+        GameNetwork.BeginModuleEventAsClient();
+        GameNetwork.WriteMessage(new ReportCaptainActivity());
+        GameNetwork.EndModuleEventAsClient();
+    }
+
     protected override void AddRemoveMessageHandlers(GameNetwork.NetworkMessageHandlerRegistererContainer registerer)
     {
         base.AddRemoveMessageHandlers(registerer);

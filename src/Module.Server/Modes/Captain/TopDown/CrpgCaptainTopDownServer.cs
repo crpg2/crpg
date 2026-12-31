@@ -36,6 +36,8 @@ internal class CrpgCaptainTopDownServer : MissionNetwork
         base.AfterStart();
         _spawnComponent = Mission.GetMissionBehavior<SpawnComponent>();
         MissionPeer.OnPreTeamChanged += OnPreTeamChanged;
+        Mission.AttackerTeam.OnOrderIssued += OnOrderIssued;
+        Mission.DefenderTeam.OnOrderIssued += OnOrderIssued;
     }
 
     public override void OnRemoveBehavior()
@@ -88,6 +90,7 @@ internal class CrpgCaptainTopDownServer : MissionNetwork
         base.AddRemoveMessageHandlers(registerer);
         registerer.Register<SetCaptainTopDownView>(HandleSetCaptainTopDownView);
         registerer.Register<PlayCaptainCharacter>(HandlePlayCaptainCharacter);
+        registerer.Register<ReportCaptainActivity>(HandleReportCaptainActivity);
     }
 
     protected override void HandleEarlyPlayerDisconnect(NetworkCommunicator networkPeer)
@@ -133,7 +136,7 @@ internal class CrpgCaptainTopDownServer : MissionNetwork
                 continue;
             }
 
-            characters.Subcaptains.Remove(formation);
+            characters.HasChanged |= characters.Subcaptains.Remove(formation);
             Agent? newSubcaptain = FindSubcaptain(formation, characters.MainCaptain);
             if (newSubcaptain != null)
             {
@@ -343,6 +346,7 @@ internal class CrpgCaptainTopDownServer : MissionNetwork
             return true;
         }
 
+        characters.LastActivity = MissionTime.Now;
         if (!message.IsOpen)
         {
             CloseView(missionPeer, characters);
@@ -367,11 +371,31 @@ internal class CrpgCaptainTopDownServer : MissionNetwork
             && agent != null
             && characters.CanPlay(agent))
         {
+            characters.LastActivity = MissionTime.Now;
             Play(missionPeer, characters, agent);
             SendCharacters(missionPeer, characters);
         }
 
         return true;
+    }
+
+    private bool HandleReportCaptainActivity(NetworkCommunicator networkPeer, ReportCaptainActivity message)
+    {
+        RecordActivity(networkPeer.GetComponent<MissionPeer>());
+        return true;
+    }
+
+    private void OnOrderIssued(OrderType orderType, MBReadOnlyList<Formation> appliedFormations, OrderController orderController, params object[] delegateParams)
+    {
+        RecordActivity(orderController.Owner?.MissionPeer);
+    }
+
+    private void RecordActivity(MissionPeer? missionPeer)
+    {
+        if (missionPeer != null && GetCharacters(missionPeer) is { } characters)
+        {
+            characters.LastActivity = MissionTime.Now;
+        }
     }
 
     private void OnPreTeamChanged(NetworkCommunicator networkPeer, Team currentTeam, Team newTeam)

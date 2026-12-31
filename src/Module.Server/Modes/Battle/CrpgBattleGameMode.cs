@@ -227,7 +227,7 @@ internal class CrpgBattleGameMode : MissionBasedMultiplayerGameMode
                     new AgentHumanAILogic(), // bot intelligence
                     new MultiplayerAdminComponent(), // admin UI to kick player or restart game
                     new CrpgUserManagerServer(crpgClient, _constants, crpgGameMode),
-                    new KickInactiveBehavior(inactiveTimeLimit: _gameType == MultiplayerGameType.Captain ? 300 : 30, warmupComponent, teamSelectComponent),
+                    new KickInactiveBehavior(inactiveTimeLimit: _gameType == MultiplayerGameType.Captain ? 120 : 30, warmupComponent, teamSelectComponent),
                     new CrpgActivityLogsBehavior(warmupComponent, chatBox, crpgClient),
                     new CrpgGameEventTrackingBehavior(warmupComponent, crpgClient, crpgGameMode),
                     new CrpgChamberBehaviorServer(),

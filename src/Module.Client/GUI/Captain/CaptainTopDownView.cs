@@ -17,6 +17,7 @@ namespace Crpg.Module.GUI.Captain;
 internal class CaptainTopDownView : MissionView, IUseKeyBinder
 {
     private const string ViewKeyId = "key_captain_top_down_view";
+    private const float CameraReportInterval = 5f;
     private static readonly string KeyCategoryId = KeyBinder.Categories.CrpgGeneral.CategoryId;
 
     private CrpgCaptainTopDownClient? _topDown;
@@ -26,6 +27,9 @@ internal class CaptainTopDownView : MissionView, IUseKeyBinder
 
     /// <summary>How the captain was looking from above the last time.</summary>
     private (float bearing, float elevation, float height)? _lastView;
+
+    private MatrixFrame? _reportedCamera;
+    private float _nextCameraReportTime;
 
     public CaptainTopDownView()
     {
@@ -95,6 +99,8 @@ internal class CaptainTopDownView : MissionView, IUseKeyBinder
             if (_topDown.IsOpen)
             {
                 _dataSource.Open(_viewKey);
+                _reportedCamera = null;
+                _nextCameraReportTime = Mission.CurrentTime + CameraReportInterval;
 
                 // Without showing the cursor: the order menu does it, and hides it while the player turns the camera.
                 _gauntletLayer!.InputRestrictions.SetInputRestrictions(false, InputUsageMask.Mouse);
@@ -124,6 +130,7 @@ internal class CaptainTopDownView : MissionView, IUseKeyBinder
 
         if (_topDown.IsOpen)
         {
+            ReportCameraMoves();
             _dataSource.Update(_topDown, GameNetwork.MyPeer.ControlledAgent, MissionScreen.CombatCamera, !TaleWorlds.InputSystem.Input.IsGamepadActive);
         }
 
@@ -136,5 +143,23 @@ internal class CaptainTopDownView : MissionView, IUseKeyBinder
         {
             _dataSource.ShowHint(_viewKey!);
         }
+    }
+
+    /// <summary>The server doesn't see the camera, and would take a captain who only watches the battle for an inactive player.</summary>
+    private void ReportCameraMoves()
+    {
+        if (Mission.CurrentTime < _nextCameraReportTime)
+        {
+            return;
+        }
+
+        _nextCameraReportTime = Mission.CurrentTime + CameraReportInterval;
+        MatrixFrame camera = MissionScreen.CombatCamera.Frame;
+        if (_reportedCamera != null && !_reportedCamera.Value.NearlyEquals(camera, 0.01f))
+        {
+            _topDown!.ReportActivity();
+        }
+
+        _reportedCamera = camera;
     }
 }

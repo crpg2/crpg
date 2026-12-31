@@ -1,4 +1,5 @@
 using Crpg.Module.Api.Models.Users;
+using Crpg.Module.Helpers;
 using Crpg.Module.Modes.Battle;
 using Crpg.Module.Modes.Conquest;
 using Crpg.Module.Modes.Dtv;
@@ -165,7 +166,7 @@ internal class FriendlyFireReportServerBehavior : MissionNetwork
         }
 
         // Check if both agents are player controlled, use rider (set above) if mount was the attacker or victim
-        if (!affectedAgent.IsPlayerControlled || !affectorAgent.IsPlayerControlled)
+        if (affectedAgent.GetResponsiblePlayer() == null || affectorAgent.GetResponsiblePlayer() == null)
         {
             return;
         }

@@ -1,5 +1,6 @@
 ﻿using Crpg.Module.Api;
 using Crpg.Module.Api.Models.ActivityLogs;
+using Crpg.Module.Helpers;
 using Crpg.Module.Modes.Warmup;
 using TaleWorlds.Core;
 using TaleWorlds.Library;
@@ -57,8 +58,8 @@ internal class CrpgActivityLogsBehavior : MissionLogic
             return;
         }
 
-        int? affectedUserId = affectedAgent?.MissionPeer?.GetComponent<CrpgPeer>()?.User?.Id;
-        int? affectorUserId = affectorAgent?.MissionPeer?.GetComponent<CrpgPeer>()?.User?.Id;
+        int? affectedUserId = affectedAgent?.GetResponsiblePlayer()?.GetComponent<CrpgPeer>()?.User?.Id;
+        int? affectorUserId = affectorAgent?.GetResponsiblePlayer()?.GetComponent<CrpgPeer>()?.User?.Id;
         if (affectedUserId == null || affectorUserId == null)
         {
             return;
