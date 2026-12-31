@@ -16,11 +16,16 @@ if items.json is not up to date.
 .\script\patch.ps1 -Beta
 
 .EXAMPLE
+.\script\patch.ps1 -Beta -ModOnly
+
+.EXAMPLE
 .\script\patch.ps1 -Production
 #>
 param(
     [Parameter(Mandatory, ParameterSetName = "Beta")][switch]$Beta,
     [Parameter(Mandatory, ParameterSetName = "Production")][switch]$Production,
+    # Only the mod and the game servers: leaves the website, the API and the launcher as they are, and doesn't export the items.
+    [switch]$ModOnly,
     # Does everything except deploying, also for a commit that is not tagged.
     [switch]$CheckOnly,
     [string[]]$AnsibleArgs = @(),
@@ -158,7 +163,7 @@ try {
         Assert-Tagged $tag
     }
 
-    $launcherChanged = Test-LauncherChanged
+    $launcherChanged = -not $ModOnly -and (Test-LauncherChanged)
     Write-Host "`nVersion:  v$version"
     Write-Host "Launcher: $(if ($launcherChanged) { "new version" } else { "unchanged" })"
     Write-Host "Target:   $target ($websiteUrl)`n"
@@ -174,8 +179,10 @@ try {
     }
 
     Update-WslClone (git rev-parse HEAD)
-    Invoke-Export
-    Assert-ThumbnailsPresent
+    if (-not $ModOnly) {
+        Invoke-Export
+        Assert-ThumbnailsPresent
+    }
 
     Clear-BuildOutput
     Invoke-Native dotnet ("build", "src/Module.Client", "-c", "Release", "--nologo", "-v", "minimal")
@@ -188,6 +195,9 @@ try {
     $deployArgs += "-e", "crpg_allow_same_version=true"
     if (-not $launcherChanged) {
         $deployArgs += "--skip-tags", "crpg-launcher"
+    }
+    if ($ModOnly) {
+        $deployArgs += "--tags", "crpg-game-client,crpg-game-server-win"
     }
     $playbook = if ($CheckOnly) { "checks.yml" } else { "playbook.yml" }
     Invoke-InClone (@("bash", "$WslClone/script/deploy.sh", $target, $playbook) + $deployArgs + $AnsibleArgs)

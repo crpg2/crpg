@@ -78,7 +78,8 @@ round or match. A change of the endpoints they use has to work with both version
 
 1. Get the latest master and run `.\script\patch.ps1 -Beta`. It does the same as for a regular patch, but deploys to
    namidaka.fr and never to the Steam Workshop. No new version is needed. If only the binaries changed since the last beta,
-   bump the version anyway: the launcher doesn't see that change otherwise
+   bump the version anyway: the launcher doesn't see that change otherwise. Add `-ModOnly` if the items, the API and the
+   website didn't change: it only updates the mod and the game servers
 2. Turn on the servers to test with `.\script\beta-servers.ps1 -On`, see
    [Deployment](../deploy/README.md#turn-the-beta-servers-on-or-off)
 3. Test it with the Beta checkbox of the launcher. To fix something, start again from step 1. The launcher only offers its

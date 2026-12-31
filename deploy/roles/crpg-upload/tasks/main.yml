@@ -1,0 +1,58 @@
+---
+# Uploads a local folder to the website, only sending what changed in each file. Parameters:
+# - crpg_upload_path: local folder, laid out like the website
+
+- name: install rsync
+  apt:
+    name: rsync
+
+- name: create the folder of the uploads
+  file:
+    path: "~{{ ansible_user }}/crpg-upload"
+    state: directory
+    owner: "{{ ansible_user }}"
+    mode: "0755"
+
+# Over several connections, as a single one doesn't fill the line. compare-dest makes rsync start from the live version of
+# each file.
+- name: upload the files
+  shell: |
+    set -eo pipefail
+    lists=$(mktemp -d)
+    trap 'rm -rf "$lists"' EXIT
+    find . -type f -printf '%s %P\n' | sort -rn | cut -d ' ' -f 2- | split -e -n r/4 - "$lists/"
+    find "$lists" -type f -print0 | xargs -r -0 -P 4 -I{} rsync --files-from={} --times --partial --stats \
+      "--compare-dest={{ crpg_ui_path }}/" ./ "{{ ansible_user }}@{{ inventory_hostname }}:crpg-upload/" |
+      awk '{ gsub(",", "") }
+        /^Number of regular files transferred/ { files += $NF }
+        /^Total file size/ { size += $4 }
+        /^Total bytes sent/ { sent += $NF }
+        END { printf "%d files of %.1f MB, %.1f MB sent\n", files, size / 1e6, sent / 1e6 }'
+  args:
+    chdir: "{{ crpg_upload_path }}"
+    executable: /bin/bash
+  register: crpg_upload_result
+  delegate_to: localhost
+  become: false
+
+- name: show what was sent
+  debug:
+    msg: "{{ crpg_upload_result.stdout }}"
+
+- name: publish the files
+  shell: |
+    find . -type f -print0 | while IFS= read -r -d '' file; do
+      mkdir -p "$(dirname "{{ crpg_ui_path }}/$file")"
+      chown nginx:nginx "$file"
+      chmod 644 "$file"
+      mv -f "$file" "{{ crpg_ui_path }}/$file"
+    done
+    chown nginx:nginx "{{ crpg_ui_path }}"/*/
+  args:
+    chdir: "~{{ ansible_user }}/crpg-upload"
+    executable: /bin/bash
+
+- name: remove the folder of the uploads
+  file:
+    path: "~{{ ansible_user }}/crpg-upload"
+    state: absent

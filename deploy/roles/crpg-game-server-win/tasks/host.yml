@@ -73,20 +73,42 @@
   when: crpg_archive_result.etag != crpg_installed_result.result
   block:
     - name: download the game server
-      ansible.windows.win_get_url:
-        url: "https://{{ crpg_domain_name }}/cRPGServer.zip"
-        dest: '{{ crpg_windows_path }}\cRPGServer.zip'
+      ansible.windows.win_command:
+        argv:
+          - curl.exe
+          - --fail
+          - --silent
+          - --show-error
+          - --retry
+          - "3"
+          - --output
+          - '{{ crpg_windows_path }}\cRPGServer.zip'
+          - "https://{{ crpg_domain_name }}/cRPGServer.zip"
 
     - name: remove the files of an interrupted update
       ansible.windows.win_file:
         path: '{{ bannerlord_server_path }}\cRPG-next'
         state: absent
 
+    - name: create the folder of the new module
+      ansible.windows.win_file:
+        path: '{{ bannerlord_server_path }}\cRPG-next'
+        state: directory
+
+    # Several times faster than win_unzip.
     - name: decompress the game server
-      community.windows.win_unzip:
-        src: '{{ crpg_windows_path }}\cRPGServer.zip'
-        dest: '{{ bannerlord_server_path }}\cRPG-next'
-        delete_archive: true
+      ansible.windows.win_command:
+        argv:
+          - tar.exe
+          - -xf
+          - '{{ crpg_windows_path }}\cRPGServer.zip'
+          - -C
+          - '{{ bannerlord_server_path }}\cRPG-next'
+
+    - name: remove the archive
+      ansible.windows.win_file:
+        path: '{{ crpg_windows_path }}\cRPGServer.zip'
+        state: absent
 
     - name: keep the servers from restarting once closed
       ansible.windows.win_file:

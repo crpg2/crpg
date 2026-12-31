@@ -24,6 +24,10 @@ if [ "$playbook" = playbook.yml ] && ! ssh-add -l > /dev/null 2>&1; then
   ssh-add
 fi
 
+# The default congestion control slows down at each lost packet, which makes the uploads two to four times slower. This one is
+# kept until WSL restarts.
+modprobe tcp_bbr 2> /dev/null && sysctl -qw net.ipv4.tcp_congestion_control=bbr || echo "The uploads will be slower: BBR is not available"
+
 export ANSIBLE_CONFIG=./ansible.cfg
 export ANSIBLE_VAULT_PASSWORD_FILE="$CRPG_REPO_PATH/deploy/secret"
 if [ "$target" = beta ]; then

@@ -112,7 +112,8 @@ CRPG_REPO_PATH=/mnt/c/<path of the repository> bash script/deploy.sh beta playbo
 ```
 
 To deploy only a part, add the roles to run, e.g. `--tags crpg-web-ui,crpg-web-api`, or the ones to skip, e.g.
-`--skip-tags crpg-launcher`. The Steam Workshop upload runs last. To retry it alone, use `--tags crpg-workshop`.
+`--skip-tags crpg-launcher`. `patch.ps1 -ModOnly` does it for the mod and the game servers. The Steam Workshop upload runs
+last. To retry it alone, use `--tags crpg-workshop`.
 
 Publishing the mod needs `MB_CLIENT_PATH` and `MB_SERVER_PATH`, as WSL paths (`/mnt/c/...`), and a clone rather than a
 git worktree, that git can't read from WSL.
