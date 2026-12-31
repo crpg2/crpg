@@ -1,4 +1,4 @@
-# Runs a game server in the desktop session and restarts it when it stops, except during an update{{ ' or once switched off' if crpg_has_switch else '' }}.
+# Runs a game server in the desktop session and restarts it when it stops, except during an update{{ ' or once switched off' if crpg_has_switch | bool else '' }}.
 # Ansible deploys this file and the scheduled tasks that start it: the changes made here are lost.
 param([Parameter(Mandatory)][string]$Name)
 
@@ -42,7 +42,7 @@ $Host.UI.RawUI.WindowTitle = $instance
 New-Item -ItemType Directory -Force $tokenPath | Out-Null
 [IO.File]::WriteAllText("$tokenPath\DedicatedCustomServerAuthToken.txt", '{{ bannerlord_token | trim }}')
 
-while (-not (Test-Path -LiteralPath "{{ crpg_updating_path }}"){% if crpg_has_switch %} -and (Test-Path -LiteralPath "{{ crpg_switch_path }}\$Name"){% endif %}) {
+while (-not (Test-Path -LiteralPath "{{ crpg_updating_path }}"){% if crpg_has_switch | bool %} -and (Test-Path -LiteralPath "{{ crpg_switch_path }}\$Name"){% endif %}) {
     $isBoosted = Test-Boost
     $config = if ($isBoosted) { "$Name-boosted" } else { $Name }
     Write-Host "$(Get-Date): starting $instance with $config.txt"

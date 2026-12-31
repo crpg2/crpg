@@ -103,6 +103,9 @@
         loop_var: crpg_closing_names
       when: crpg_closing_names | length > 0
 
+    # Again, for the scripts whose server was restarting the first time.
+    - import_tasks: stop-scripts.yml
+
     - name: stop the servers of other installations that use the same ports
       ansible.windows.win_powershell:
         script: |
