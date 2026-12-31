@@ -1,5 +1,6 @@
 using Crpg.Module.Modes.Captain;
 using Crpg.Module.Modes.Captain.Deployment;
+using Crpg.Module.Modes.Captain.TopDown;
 using TaleWorlds.InputSystem;
 using TaleWorlds.Library;
 using TaleWorlds.MountAndBlade;
@@ -8,8 +9,8 @@ using TaleWorlds.MountAndBlade.Multiplayer.GauntletUI.Mission;
 namespace Crpg.Module.GUI.Captain;
 
 /// <summary>
-/// The order menu of the game, that stays open with a cursor while the captain places their formations. Clicking on a soldier
-/// selects their formation, with Ctrl to add it to the selection.
+/// The order menu of the game, that stays open with a cursor while the captain places their formations, or sees the battle from
+/// above. Clicking on a soldier selects their formation, with Ctrl to add it to the selection.
 /// </summary>
 internal class CrpgCaptainOrderUiHandler : MissionGauntletMultiplayerOrderUIHandler
 {
@@ -18,17 +19,19 @@ internal class CrpgCaptainOrderUiHandler : MissionGauntletMultiplayerOrderUIHand
 
     private CrpgCaptainClient? _captainClient;
     private CrpgCaptainDeploymentClient? _deployment;
+    private CrpgCaptainTopDownClient? _topDown;
     private bool _isDeploymentMenuUsed;
     private bool _isSelectingWithMouse;
     private float _timeUntilNextOpening;
 
-    public override bool IsDeployment => _deployment?.IsActive ?? false;
+    public override bool IsDeployment => _deployment is { IsActive: true } || _topDown is { IsOpen: true };
 
     public override void AfterStart()
     {
         base.AfterStart();
         _captainClient = Mission.GetMissionBehavior<CrpgCaptainClient>();
         _deployment = Mission.GetMissionBehavior<CrpgCaptainDeploymentClient>();
+        _topDown = Mission.GetMissionBehavior<CrpgCaptainTopDownClient>();
     }
 
     public override void OnMissionScreenTick(float dt)

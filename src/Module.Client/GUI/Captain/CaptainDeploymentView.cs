@@ -1,4 +1,3 @@
-using Crpg.Module.Helpers;
 using Crpg.Module.Modes.Captain;
 using Crpg.Module.Modes.Captain.Deployment;
 using TaleWorlds.Core;
@@ -6,18 +5,12 @@ using TaleWorlds.Engine.GauntletUI;
 using TaleWorlds.Library;
 using TaleWorlds.MountAndBlade;
 using TaleWorlds.MountAndBlade.View.MissionViews;
-using MathF = TaleWorlds.Library.MathF;
 
 namespace Crpg.Module.GUI.Captain;
 
 /// <summary>Shows the formations of the captain from above when they can place them, with the time left and a ready button.</summary>
 internal class CaptainDeploymentView : MissionView
 {
-    private const float CameraHeight = 45f;
-
-    /// <summary>Close to the lowest angle allowed by the game, which is -78°.</summary>
-    private const float CameraElevation = -65f * MathF.PI / 180f;
-
     private CrpgCaptainClient? _captainClient;
     private CrpgCaptainDeploymentClient? _deployment;
     private CaptainDeploymentVm? _dataSource;
@@ -86,13 +79,6 @@ internal class CaptainDeploymentView : MissionView
         Vec2 target = formations.Length == 0
             ? zone.Center
             : new Vec2(formations.Average(f => f.OrderPosition.x), formations.Average(f => f.OrderPosition.y));
-        float groundHeight = Mission.Scene.GetGroundHeightAtPosition(target.ToVec3(1000f));
-        Vec2 position = target - zone.Direction * (CameraHeight / MathF.Tan(-CameraElevation));
-
-        MatrixFrame frame = MissionScreen.CombatCamera.Frame;
-        frame.origin = position.ToVec3(groundHeight + CameraHeight);
-        MissionScreen.CombatCamera.Frame = frame;
-        MissionScreen.CameraBearing = zone.Direction.RotationInRadians;
-        ReflectionHelper.SetProperty(MissionScreen, nameof(MissionScreen.CameraElevation), CameraElevation);
+        CaptainCamera.LookDownAt(MissionScreen, target, zone.Direction);
     }
 }

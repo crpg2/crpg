@@ -1,6 +1,7 @@
 ﻿using Crpg.Module.Api;
 using Crpg.Module.Api.Models;
 using Crpg.Module.Api.Models.GameEvents;
+using Crpg.Module.Helpers;
 using Crpg.Module.Modes.Warmup;
 using TaleWorlds.Core;
 using TaleWorlds.Library;
@@ -56,19 +57,20 @@ internal class CrpgGameEventTrackingBehavior : MissionBehavior
         }
 
         // Affector must be a player
-        if (affectorAgent.MissionPeer == null)
+        MissionPeer? affectorPlayer = affectorAgent.GetResponsiblePlayer();
+        if (affectorPlayer == null)
         {
             return;
         }
 
-        var affectorCrpgPeer = affectorAgent.MissionPeer.Peer.GetComponent<CrpgPeer>();
+        var affectorCrpgPeer = affectorPlayer.Peer.GetComponent<CrpgPeer>();
         if (affectorCrpgPeer?.User == null)
         {
             return;
         }
 
         // Affected must be either a player or a mount
-        if (affectedAgent.MissionPeer == null && !affectedAgent.IsMount)
+        if (affectedAgent.GetResponsiblePlayer() == null && !affectedAgent.IsMount)
         {
             return;
         }
@@ -92,7 +94,7 @@ internal class CrpgGameEventTrackingBehavior : MissionBehavior
         if (isBlocked)
         {
             // Get the blocker's CrpgPeer (affected agent)
-            var blockerCrpgPeer = affectedAgent.MissionPeer?.Peer?.GetComponent<CrpgPeer>();
+            var blockerCrpgPeer = affectedAgent.GetResponsiblePlayer()?.Peer?.GetComponent<CrpgPeer>();
             if (blockerCrpgPeer?.User == null)
             {
                 return; // Can't track block event for non-player blockers
@@ -185,19 +187,20 @@ internal class CrpgGameEventTrackingBehavior : MissionBehavior
         }
 
         // Affector must be a player
-        if (affectorAgent.MissionPeer == null)
+        MissionPeer? affectorPlayer = affectorAgent.GetResponsiblePlayer();
+        if (affectorPlayer == null)
         {
             return;
         }
 
-        var affectorCrpgPeer = affectorAgent.MissionPeer.Peer.GetComponent<CrpgPeer>();
+        var affectorCrpgPeer = affectorPlayer.Peer.GetComponent<CrpgPeer>();
         if (affectorCrpgPeer?.User == null)
         {
             return;
         }
 
         // Affected must be either a player or a mount
-        if (affectedAgent.MissionPeer == null && !affectedAgent.IsMount)
+        if (affectedAgent.GetResponsiblePlayer() == null && !affectedAgent.IsMount)
         {
             return;
         }

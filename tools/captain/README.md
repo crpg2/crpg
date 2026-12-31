@@ -56,7 +56,7 @@ won by the AI and its margin: its share of health left minus the one of the capt
 ## Check captain mode
 
 ```
-python selftest.py orders deployment formations solo weapons
+python selftest.py orders deployment formations topdown solo weapons
 ```
 
 Each section has its own server with fake players, on ports 7281 and up. `load` and `cavalry` measure the speed of the
