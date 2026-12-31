@@ -65,6 +65,7 @@
     <Compile Remove="..\Module.Server\Common\MapPoolHandler.cs" />
     <Compile Remove="..\Module.Server\Common\Chambers\**\*" />
     <Compile Remove="..\Module.Server\Common\ChatCommands\**\*" />
+    <Compile Remove="..\Module.Server\Common\ServerControl\**\*" />
     <Compile Remove="..\Module.Server\Rewards\CrpgRewardServer.cs" />
     <EmbeddedResource Remove="GUI\**" />
     <None Remove="GUI\**" />

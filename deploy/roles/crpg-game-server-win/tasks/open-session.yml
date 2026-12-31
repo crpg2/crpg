@@ -1,0 +1,33 @@
+---
+# Opens the session the servers run in if there is none, by restarting Windows. It logs its user on by itself.
+
+- name: look for the session of the servers
+  ansible.windows.win_powershell: &session
+    script: |
+      param([string]$User)
+      $Ansible.Changed = $false
+      $Ansible.Result = @{
+          hasSession = [bool](Get-Process explorer -IncludeUserName -ErrorAction Ignore | Where-Object UserName -like "*\$User")
+          servers = @(Get-Process DedicatedCustomServer.Starter -ErrorAction Ignore).Count
+      }
+    parameters:
+      User: "{{ crpg_windows_user }}"
+  register: crpg_open_session_result
+
+- name: assert that no server is running before Windows restarts
+  assert:
+    that: crpg_open_session_result.result.hasSession or crpg_open_session_result.result.servers == 0
+    fail_msg: "Windows has to restart to log {{ crpg_windows_user }} on, but game servers are running."
+
+# It can install updates, which takes a while.
+- name: restart Windows
+  ansible.windows.win_reboot:
+    reboot_timeout: 3600
+  when: not crpg_open_session_result.result.hasSession
+
+- name: wait for the session of the servers
+  ansible.windows.win_powershell: *session
+  register: crpg_opened_session_result
+  until: crpg_opened_session_result.result.hasSession
+  retries: 30
+  delay: 10

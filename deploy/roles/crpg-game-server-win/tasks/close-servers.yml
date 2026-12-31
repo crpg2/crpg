@@ -1,0 +1,48 @@
+---
+# Closes the servers of crpg_closing_names after their round or their match.
+
+# They only answer once they are started and between two maps.
+- name: ask the servers to close
+  ansible.windows.win_powershell:
+    script: "{{ lookup('file', 'Invoke-GameServer.ps1') }}"
+    parameters:
+      ServerPath: "{{ bannerlord_server_path }}"
+      InstancePrefix: "{{ crpg_instance_prefix }}"
+      Names: "{{ crpg_closing_names }}"
+      Command: crpg_shutdown
+  register: crpg_close_result
+  until: crpg_close_result.output | rejectattr('closing') | list | length == 0
+  retries: 12
+  delay: 10
+  ignore_errors: true
+
+- name: stop the servers that don't answer
+  ansible.windows.win_powershell:
+    script: |
+      param([int[]]$Ids)
+      Stop-Process -Id $Ids -Force
+    parameters:
+      Ids: "{{ crpg_close_result.output | rejectattr('closing') | map(attribute='processId') | list }}"
+  when: crpg_close_result is failed
+
+- name: wait for the servers to close
+  ansible.windows.win_powershell:
+    script: "{{ lookup('file', 'Invoke-GameServer.ps1') }}"
+    parameters:
+      ServerPath: "{{ bannerlord_server_path }}"
+      InstancePrefix: "{{ crpg_instance_prefix }}"
+      Names: "{{ crpg_closing_names }}"
+  register: crpg_running_result
+  until: crpg_running_result.output | length == 0
+  retries: "{{ crpg_close_timeout_minutes * 4 }}"
+  delay: 15
+  ignore_errors: true
+
+- name: stop the servers that are stuck
+  ansible.windows.win_powershell:
+    script: |
+      param([int[]]$Ids)
+      Stop-Process -Id $Ids -Force
+    parameters:
+      Ids: "{{ crpg_running_result.output | map(attribute='processId') | list }}"
+  when: crpg_running_result is failed

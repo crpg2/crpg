@@ -1,0 +1,5 @@
+---
+
+ansible_shell_type: powershell
+# Waiting for the end of a match takes many connections.
+ansible_ssh_retries: 3

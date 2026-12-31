@@ -1,10 +1,11 @@
 <#
 .SYNOPSIS
-Builds a tagged version of the mod in Release and deploys it from WSL.
+Builds the mod in Release and deploys it from WSL.
 
 .DESCRIPTION
-The version has to be bumped, committed, tagged v<cRPG version> and pushed before. Only a tagged commit is deployed, so
-that a version is always the same build. If master moved on since, check out the tag.
+Beta gets the commit checked out, that has to be on master. For production, the version has to be bumped, committed, tagged
+v<cRPG version> and pushed before: only a tagged commit is deployed, so that a version is always the same build. If master
+moved on since, check out the tag.
 
 Put the new or changed assets in the cRPG folders of the client and server before running it, see doc/update-mod.md.
 
@@ -125,7 +126,11 @@ function Invoke-InClone([string[]]$Arguments) {
     $env:CRPG_REPO_PATH = $repoPath
     $env:WSLENV = "${previousWslEnv}:MB_CLIENT_PATH/p:MB_SERVER_PATH/p:CRPG_REPO_PATH/p".TrimStart(":")
     try {
-        Invoke-Native wsl (@("-d", $WslDistro, "--cd", "~", "--") + $Arguments)
+        # In an array, PowerShell 7.5 replaces ~ by the home folder of Windows.
+        wsl -d $WslDistro --cd "~" -- @Arguments
+        if ($LASTEXITCODE -ne 0) {
+            throw "'$($Arguments -join " ")' failed in WSL with exit code $LASTEXITCODE"
+        }
     } finally {
         $env:WSLENV = $previousWslEnv
         Remove-Item Env:CRPG_REPO_PATH
@@ -149,7 +154,7 @@ try {
 
     $version = Get-Version
     $tag = "v$($version.Split(".")[-1])"
-    if (-not $CheckOnly) {
+    if ($Production -and -not $CheckOnly) {
         Assert-Tagged $tag
     }
 
@@ -179,7 +184,7 @@ try {
         Invoke-Native dotnet ("publish", "src/Launcher", "-c", "Release", "-r", "win-x64", "--nologo", "-v", "minimal")
     }
 
-    # The tag guarantees that a version already live is the same build.
+    # In production, the tag guarantees that a version already live is the same build. A beta doesn't need a new version.
     $deployArgs += "-e", "crpg_allow_same_version=true"
     if (-not $launcherChanged) {
         $deployArgs += "--skip-tags", "crpg-launcher"

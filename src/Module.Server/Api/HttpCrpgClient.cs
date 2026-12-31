@@ -24,6 +24,8 @@ namespace Crpg.Module.Api;
 /// </summary>
 internal class HttpCrpgClient : ICrpgClient
 {
+    private static int _pendingRequestsCount;
+
     private readonly HttpClient _httpClient;
     private readonly string _apiKey;
     private readonly JsonSerializerSettings _serializerSettings;
@@ -38,7 +40,7 @@ internal class HttpCrpgClient : ICrpgClient
             ConnectTimeout = TimeSpan.FromSeconds(30),
         };
         string version = typeof(HttpCrpgClient).Assembly.GetName().Version!.ToString();
-        _httpClient = new HttpClient(socketsHttpHandler)
+        _httpClient = new HttpClient(new PendingRequestsHandler(socketsHttpHandler))
         {
             BaseAddress = new Uri(apiUrl),
             Timeout = TimeSpan.FromSeconds(15),
@@ -65,6 +67,8 @@ internal class HttpCrpgClient : ICrpgClient
             },
         };
     }
+
+    public static bool HasPendingRequests => Volatile.Read(ref _pendingRequestsCount) > 0;
 
     public Task<CrpgResult<CrpgUser>> GetUserAsync(Platform platform, string platformUserId, CrpgRegion region, CrpgGameMode gameMode,
         CancellationToken cancellationToken = default)
@@ -222,6 +226,22 @@ internal class HttpCrpgClient : ICrpgClient
             string accessToken = JObject.Parse(tokenResponseBody)["access_token"]!.ToString();
             _httpClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
             Debug.Print("Access token successfully refreshed");
+        }
+    }
+
+    private class PendingRequestsHandler(HttpMessageHandler innerHandler) : DelegatingHandler(innerHandler)
+    {
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Interlocked.Increment(ref _pendingRequestsCount);
+            try
+            {
+                return await base.SendAsync(request, cancellationToken);
+            }
+            finally
+            {
+                Interlocked.Decrement(ref _pendingRequestsCount);
+            }
         }
     }
 }

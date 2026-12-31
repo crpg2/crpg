@@ -41,4 +41,7 @@ crpg_web_ui_datadog_client_token: "pub6c347722fb541b8beed517e5b73bc683"
 
 crpg_web_ui_datadog_logs_enabled: true
 
+crpg_domain_name: c-rpg.eu
 crpg_api_domain_name: api.c-rpg.eu
+
+crpg_publish_mod: true

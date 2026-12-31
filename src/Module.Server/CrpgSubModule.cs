@@ -26,6 +26,7 @@ using Crpg.Module.HarmonyPatches;
 
 #if CRPG_SERVER
 using Crpg.Module.Common.ChatCommands;
+using Crpg.Module.Common.ServerControl;
 #else
 #endif
 
@@ -62,6 +63,7 @@ internal class CrpgSubModule : MBSubModuleBase
     {
         base.OnBeforeMissionBehaviorInitialize(mission);
         Game.Current.GetGameHandler<MapPoolHandler>()?.OnBeforeMissionBehaviorInitialize(mission);
+        mission.AddMissionBehavior(new ServerShutdownBehavior());
     }
 #endif
 
@@ -95,6 +97,8 @@ internal class CrpgSubModule : MBSubModuleBase
 #if CRPG_SERVER
         CrpgServerConfiguration.Init();
         CrpgFeatureFlags.Init();
+        ServerShutdown.Init();
+        ServerCommandPipe.Start();
 #elif CRPG_CLIENT
         KeyBinder.Initialize();
         BannerlordPatches.Apply();
@@ -122,6 +126,10 @@ internal class CrpgSubModule : MBSubModuleBase
     protected override void OnApplicationTick(float delta)
     {
         base.OnApplicationTick(delta);
+#if CRPG_SERVER
+        ServerCommandPipe.Tick();
+        ServerShutdown.Tick();
+#endif
 #if CRPG_SERVER && DEBUG
         SelfTest.CaptainSelfTest.Tick(delta);
         SelfTest.CaptainShow.Tick();

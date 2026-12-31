@@ -57,6 +57,9 @@ These changes have to be on master before the version is bumped:
   client and server too
 - `src/Launcher/LauncherVersion.txt`, bumped if the launcher changed. Otherwise `patch.ps1` doesn't publish it
 
+The API is deployed before the game servers, which keep running with the previous version of the mod until the end of their
+round or match. A change of the endpoints they use has to work with both versions, or the players lose these rewards.
+
 ### Regular Patch
 
 1. Optionally, get the latest master and run `.\script\patch.ps1 -Production -CheckOnly`. It exports, builds and checks
@@ -65,21 +68,21 @@ These changes have to be on master before the version is bumped:
    master, updates `src/Directory.Build.props`, `src/Module.Server/SubModule.xml` and `src/Module.Editor/SubModule.xml`,
    commits, tags `vZ` and pushes both. Master is protected, so only admins can push it
 3. Run `.\script\patch.ps1 -Production`. It exports the items and thumbnails, builds that version in Release and deploys
-   the website, the API, the mod and, if it changed, the launcher to c-rpg.eu, then the mod to the Steam Workshop. If
-   master moved on since the bump, run `git checkout vZ` first
-4. Update Bannerlord on the game servers if needed:
-   `steamcmd +force_install_dir bannerlord +login anonymous +app_update 1863440 +exit`
-5. Write the patch notes by [drafting a new release](https://github.com/crpg2/crpg/releases/new) and choosing the tag
+   the website, the API, the mod and, if it changed, the launcher to c-rpg.eu, then updates the
+   [game servers](../deploy/README.md#windows-game-servers) at the end of their round, and uploads the mod to the Steam
+   Workshop. It can take the time of a match. If master moved on since the bump, run `git checkout vZ` first
+4. Write the patch notes by [drafting a new release](https://github.com/crpg2/crpg/releases/new) and choosing the tag
    `vZ`. The website shows them
 
 ### Beta
 
-1. Run `.\script\bump.ps1 W.X.Y.Z`, as for a regular patch. Only a tagged version can be deployed, so each beta takes a
-   cRPG version
-2. Run `.\script\patch.ps1 -Beta`. It does the same as for a regular patch, but deploys to namidaka.fr and never to the
-   Steam Workshop
-3. Test it with the Beta checkbox of the launcher. To fix something, start again from step 1 with a new version. The
-   launcher only offers its production version, so the one of a beta has to be downloaded from
-   https://namidaka.fr/LauncherV3.exe
+1. Get the latest master and run `.\script\patch.ps1 -Beta`. It does the same as for a regular patch, but deploys to
+   namidaka.fr and never to the Steam Workshop. No new version is needed. If only the binaries changed since the last beta,
+   bump the version anyway: the launcher doesn't see that change otherwise
+2. Turn on the servers to test with `.\script\beta-servers.ps1 -On`, see
+   [Deployment](../deploy/README.md#turn-the-beta-servers-on-or-off)
+3. Test it with the Beta checkbox of the launcher. To fix something, start again from step 1. The launcher only offers its
+   production version, so the one of a beta has to be downloaded from https://namidaka.fr/LauncherV3.exe
+4. Turn the servers off with `.\script\beta-servers.ps1 -Off`
 
 To deploy only the website and the API to beta, no version is needed: see [Deployment](../deploy/README.md#run).

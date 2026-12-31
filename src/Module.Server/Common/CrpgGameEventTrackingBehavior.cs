@@ -260,6 +260,24 @@ internal class CrpgGameEventTrackingBehavior : MissionBehavior
         }
     }
 
+    public void FlushBuffer()
+    {
+        if (_buffer.Count == 0)
+        {
+            return;
+        }
+
+        var events = _buffer.ToArray();
+        _buffer.Clear();
+        _ = _crpgClient.CreateGameEventsAsync(new CrpgGameEventsCreateRequest
+        {
+            GameMode = _gameMode,
+            Instance = CrpgServerConfiguration.Region.ToString().ToLowerInvariant(),
+            Events = events,
+        }); // Fire and forget
+        Debug.Print($"Sent {events.Length} game events");
+    }
+
     private static void SetWeaponClass(WeaponClass weaponClass, bool isRanged, CrpgGameEvent evt, MissionWeapon weapon)
     {
         // Unfortunately, the engine does not allow you to get the type of ranged weapon,
@@ -283,19 +301,6 @@ internal class CrpgGameEventTrackingBehavior : MissionBehavior
         {
             evt.EventData![CrpgGameEventField.WeaponClass] = weapon.CurrentUsageItem.WeaponClass.ToString();
         }
-    }
-
-    private void FlushBuffer()
-    {
-        var events = _buffer.ToArray();
-        _buffer.Clear();
-        _ = _crpgClient.CreateGameEventsAsync(new CrpgGameEventsCreateRequest
-        {
-            GameMode = _gameMode,
-            Instance = CrpgServerConfiguration.Region.ToString().ToLowerInvariant(),
-            Events = events,
-        }); // Fire and forget
-        Debug.Print($"Sent {events.Length} game events");
     }
 
     private static string? ToString(BoneBodyPartType partType)

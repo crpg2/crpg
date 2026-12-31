@@ -8,8 +8,6 @@ ansible_sudo_pass: !vault |
   3733376466396562650a633061383938306533316235366163356239356666656166396334663137
   3439
 
-crpg_domain_name: namidaka.fr
-
 crpg_db_user_password: !vault |
   $ANSIBLE_VAULT;1.1;AES256
   36666130613663333435323864656237653566383531326463383433343831363038303732656131
@@ -19,4 +17,3 @@ crpg_db_user_password: !vault |
   32666435623364313032643564306565646131346430336134613032393033336436
 
 # Don't define crpg_workshop_item_id here: it would send the beta to all the players.
-crpg_publish_mod: false

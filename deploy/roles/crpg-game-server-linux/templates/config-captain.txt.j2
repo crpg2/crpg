@@ -20,11 +20,11 @@ NumberOfBotsPerFormation 10
 RoundTotal 7
 MapTimeLimit 8
 RoundTimeLimit 300
-WarmupTimeLimit 10
+WarmupTimeLimitInSeconds 600
 SingleSpawn True
 start_game
 crpg_happy_hours {{ crpg_happy_hours }}
-crpg_experience_multiplier 1.35
+crpg_experience_multiplier {{ item.experience_multiplier | default(1.35) }}
 set_automated_battle_count -1
 enable_automated_battle_switching
 disable_map_voting
