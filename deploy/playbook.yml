@@ -54,6 +54,8 @@
 
 - hosts: gameservers_win
   gather_facts: false
+  # A slow machine doesn't hold up the others.
+  strategy: free
   tasks:
     - import_role:
         name: crpg-game-server-win

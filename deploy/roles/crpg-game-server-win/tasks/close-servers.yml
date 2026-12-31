@@ -12,7 +12,7 @@
       Command: crpg_shutdown
   register: crpg_close_result
   until: crpg_close_result.output | rejectattr('closing') | list | length == 0
-  retries: 12
+  retries: 4
   delay: 10
   ignore_errors: true
 
