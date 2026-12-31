@@ -88,6 +88,7 @@
   "captainDeploymentReadyPercentage": 80, /* When captains place their formations, the round starts early once this share of the captains, rounded up, is ready. */
   "captainDeploymentMinTeamsDistance": 120, /* Meters between the zones where the two teams can place their formations. */
   "captainDeploymentMinTeamsDistanceRatio": 0.6, /* On big maps, at least this share of the distance between their spawn points. */
+  "captainFlagHoldDuration": 75, /* Seconds a team has to hold the flag to win the round, when the other team never held it. */
   "captainBotStrengthPerArmor": 0.0015, /* Strengths are e^(sum). Per point of armor, all body parts together. */
   "captainMainWeaponMinWorth": 0.85, /* A weapon counts as the main one of a captain's bots only if they get this share of its strength out of it. Otherwise it's a backup. */
   "captainWeaponWorthWithoutDamageSkill": 0.82, /* That share is this without the skill that adds to the damage of the weapon (Power Strike, Power Draw or Power Throw), */

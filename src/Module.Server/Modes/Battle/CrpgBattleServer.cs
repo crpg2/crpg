@@ -32,6 +32,7 @@ internal class CrpgBattleServer : MissionMultiplayerGameModeBase
 
     public override bool IsGameModeHidingAllAgentVisuals => true;
     public override bool IsGameModeUsingOpposingTeams => true;
+    protected virtual float MoraleGainOnTick => _gametype == MultiplayerGameType.Skirmish ? SkirmishMoraleGainOnTick : BattleMoraleGainOnTick;
     public override bool AllowCustomPlayerBanners() => false;
     public override bool UseRoundController() => true;
 
@@ -273,9 +274,7 @@ internal class CrpgBattleServer : MissionMultiplayerGameModeBase
             return 0f;
         }
 
-        float moraleGainOnTick = _gametype == MultiplayerGameType.Skirmish ? SkirmishMoraleGainOnTick : BattleMoraleGainOnTick;
-
-        float moraleMultiplier = moraleGainOnTick * Math.Abs(teamFlagsDelta);
+        float moraleMultiplier = MoraleGainOnTick * Math.Abs(teamFlagsDelta);
         float moraleGain = teamFlagsDelta <= 0
             ? MBMath.ClampFloat(-1 - _morale, -2f, -1f) * moraleMultiplier
             : MBMath.ClampFloat(1 - _morale, 1f, 2f) * moraleMultiplier;
