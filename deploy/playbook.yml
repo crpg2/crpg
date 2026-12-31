@@ -1,5 +1,20 @@
 - import_playbook: checks.yml
 
+- hosts: gameservers_win
+  gather_facts: false
+  any_errors_fatal: true
+  tasks:
+    - import_role:
+        name: crpg-game-server-win
+        tasks_from: check-host
+      when: crpg_publish_mod | bool
+      tags: [crpg-game-server-win, crpg-game-server-update]
+    - import_role:
+        name: crpg-game-server-win
+        tasks_from: stop-scripts
+      when: crpg_publish_mod | bool
+      tags: [crpg-game-server-win, crpg-game-server-update]
+
 - hosts: centralservers
   become: yes
   roles:
@@ -36,6 +51,15 @@
       tags: datadog
     - role: crpg-game-server-linux
       tags: crpg-game-server-linux
+
+- hosts: gameservers_win
+  gather_facts: false
+  tasks:
+    - import_role:
+        name: crpg-game-server-win
+        tasks_from: host
+      when: crpg_publish_mod | bool
+      tags: [crpg-game-server-win, crpg-game-server-update]
 
 # Last, so that a failed upload doesn't leave the rest half deployed.
 - hosts: centralservers

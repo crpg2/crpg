@@ -1,0 +1,19 @@
+---
+# Fails before any server is touched when a Windows machine can't be updated.
+
+- name: assert that the token of the servers is set
+  assert:
+    that: bannerlord_token is defined
+    fail_msg: "bannerlord_token is not set. See \"Windows game servers\" in deploy/README.md."
+
+- name: get the user of the desktop session
+  ansible.windows.win_powershell:
+    error_action: stop
+    script: |
+      $Ansible.Changed = $false
+      $users = @(Get-Process explorer -IncludeUserName -ErrorAction Ignore | ForEach-Object UserName | Sort-Object -Unique)
+      if ($users.Count -ne 1) {
+          throw "Exactly one user has to be logged on to the desktop to run the servers. Logged on: $($users -join ", ")"
+      }
+      $Ansible.Result = $users[0]
+  register: crpg_host_check_result

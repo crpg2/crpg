@@ -1,0 +1,73 @@
+---
+# Turns servers on or off, or only shows them. Parameters:
+# - crpg_switch: on, off or status
+# - crpg_switch_names: names of the servers separated by commas, all of them if empty
+
+- name: assert that these servers can be switched
+  assert:
+    that:
+      - crpg_has_switch | bool
+      - crpg_switch in ['on', 'off', 'status']
+      - crpg_selected_names | difference(crpg_all_names) | length == 0
+    fail_msg: "Only the beta servers can be switched. They are {{ crpg_all_names | join(', ') }}."
+    quiet: true
+
+- import_tasks: check-host.yml
+  when: crpg_switch == 'on'
+
+- name: write the state of the servers
+  ansible.windows.win_powershell:
+    error_action: stop
+    script: |
+      param([string]$SwitchPath, [string[]]$Names, [bool]$IsOn)
+      $Ansible.Changed = $false
+      [void](New-Item -ItemType Directory -Force $SwitchPath)
+      foreach ($name in $Names) {
+          $path = "$SwitchPath\$name"
+          if ((Test-Path -LiteralPath $path) -ne $IsOn) {
+              if ($IsOn) { [void](New-Item $path) } else { Remove-Item -LiteralPath $path }
+              $Ansible.Changed = $true
+          }
+      }
+    parameters:
+      SwitchPath: "{{ crpg_switch_path }}"
+      Names: "{{ crpg_selected_names }}"
+      IsOn: "{{ crpg_switch == 'on' }}"
+  when: crpg_switch != 'status'
+
+- import_tasks: enabled-servers.yml
+
+- import_tasks: start-servers.yml
+  when: crpg_switch == 'on'
+
+- import_tasks: close-servers.yml
+  vars:
+    crpg_closing_names: "{{ crpg_selected_names }}"
+  when: crpg_switch == 'off'
+
+- name: look at the servers
+  ansible.windows.win_powershell:
+    script: "{{ lookup('file', 'Invoke-GameServer.ps1') }}"
+    parameters:
+      ServerPath: "{{ bannerlord_server_path }}"
+      InstancePrefix: "{{ crpg_instance_prefix }}"
+      Names: "{{ crpg_all_names }}"
+      Command: ""
+  register: crpg_status_result
+  until: >-
+    crpg_switch != 'on'
+    or crpg_status_result.output | selectattr('scene') | map(attribute='name') | list | intersect(crpg_selected_names) | length
+    == crpg_selected_names | length
+  retries: 30
+  delay: 10
+
+- name: show the servers
+  debug:
+    msg: >-
+      {{ item.name }} {{ item.game_type }}: {{ 'on' if item.name in crpg_enabled_names else 'off' }},
+      {{ 'not running' if not server else 'running but not answering' if not server.version else 'starting' if not server.scene else server.players ~ ' players on ' ~ server.scene }}
+  vars:
+    server: "{{ crpg_status_result.output | selectattr('name', 'equalto', item.name) | first | default({}) }}"
+  loop: "{{ crpg_game_server_instances }}"
+  loop_control:
+    label: "{{ item.name }}"

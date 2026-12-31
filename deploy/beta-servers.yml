@@ -1,0 +1,10 @@
+# Turns the beta game servers on or off. Run by script/beta-servers.ps1.
+- hosts: gameservers_win
+  gather_facts: false
+  vars:
+    crpg_all_names: "{{ crpg_game_server_instances | map(attribute='name') | list }}"
+    crpg_selected_names: "{{ crpg_switch_names.split(',') if crpg_switch_names | default('') else crpg_all_names }}"
+  tasks:
+    - import_role:
+        name: crpg-game-server-win
+        tasks_from: switch

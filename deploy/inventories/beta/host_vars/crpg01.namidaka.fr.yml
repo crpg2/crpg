@@ -1,0 +1,29 @@
+---
+
+crpg_region: eu
+# The boosts use the same time zone.
+crpg_happy_hours: "19:00-23:00,Central European Standard Time"
+
+# Same experience multipliers as crpg02.
+crpg_game_server_instances:
+  - name: a
+    port: 7228
+    game_type: battle
+    experience_multiplier: 1.35
+    # Placeholder: the hours of crpg02, in the time of this server.
+    boost:
+      experience_multiplier: 3.34
+      day: Saturday
+      start: "19:30"
+      end: "01:30"
+  - name: c
+    port: 7230
+    game_type: training-ground
+  - name: e
+    port: 7232
+    game_type: dtv
+    experience_multiplier: 1.25
+  - name: g
+    port: 7234
+    game_type: captain
+    experience_multiplier: 1.35

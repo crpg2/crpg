@@ -1,27 +1,30 @@
 ﻿---
 
 crpg_region: na
-crpg_happy_hours: "19:30-23:30,America/Chicago"
+# The boosts use the same time zone.
+crpg_happy_hours: "19:30-23:30,Central Standard Time"
 
 crpg_game_server_instances:
   - name: a
-    port: 7210
+    port: 7215
     game_type: battle
-  - name: b
-    port: 7211
-    game_type: battle
+    experience_multiplier: 1.35
+    boost:
+      experience_multiplier: 3.34
+      day: Saturday
+      start: "19:30"
+      end: "01:30"
   - name: c
-    port: 7212
-    game_type: duel
-  - name: d
-    port: 7213
-    game_type: skirmish
+    port: 7210
+    game_type: training-ground
   - name: e
     port: 7214
-    game_type: skirmish
+    game_type: dtv
+    experience_multiplier: 1.25
   - name: f
-    port: 7215
-    game_type: skirmish
+    port: 7213
+    game_type: teamdeathmatch
+    experience_multiplier: 1.35
 
 ansible_sudo_pass: !vault |
   $ANSIBLE_VAULT;1.1;AES256

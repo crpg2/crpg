@@ -45,4 +45,7 @@ crpg_web_ui_datadog_client_token: ""
 
 crpg_web_ui_datadog_logs_enabled: false
 
+crpg_domain_name: namidaka.fr
 crpg_api_domain_name: api.namidaka.fr
+
+crpg_publish_mod: false

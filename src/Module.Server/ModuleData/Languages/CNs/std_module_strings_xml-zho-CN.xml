@@ -99,6 +99,12 @@
     <string id="joWaOGco" text="到达时间限制，但仍有一些进攻者在旗帜周围。防守者需要消灭他们才能赢得游戏。" />
     <string id="I5MWE5AR" text="根据人口规模，已从地图中移除{ENTITY_COUNT}个实体。" />
     <string id="iN5cT1v3" text="你因长时间不活动已被移至观战！" />
+    <string id="uwE8pVqE" text="服务器将在本回合结束后关闭以进行更新。" />
+    <string id="Oo8RcVt3" text="服务器将在本场比赛结束后关闭以进行更新。" />
+    <string id="RxcKCiOh" text="服务器将在 {SECONDS} 秒后关闭以进行更新。" />
+    <string id="iytzWb5k" text="服务器将在本回合结束后重启。" />
+    <string id="2IFza7nW" text="服务器将在本场比赛结束后重启。" />
+    <string id="oxwTE3rA" text="服务器将在 {SECONDS} 秒后重启。" />
 
     <!-- Friendly Fire Reporting -->
     <string id="S4FzPA70" text="{VICTIM} 举报了你的队友伤害。（伤害：{DAMAGE}）再受到 {HITSACTIVE}/{HITSMAX} 次队友伤害将被踢出。" />

@@ -6,3 +6,7 @@ c-rpg.eu
 # fetch of the missing assets in check.yml and the archive /tmp/crpg.tgz in main.yml. They run once per server, so several
 # servers would write the same files at the same time.
 # crpg03.c-rpg.eu
+
+[gameservers_win]
+crpg01.namidaka.fr
+crpg02.c-rpg.eu

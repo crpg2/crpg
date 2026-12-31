@@ -1,0 +1,23 @@
+---
+# Stops the scripts that run servers on the ports of the deployment without being part of it. They would start their own
+# servers again during the update. Their servers keep running until host.yml replaces them.
+
+- name: stop the other scripts that run servers
+  ansible.windows.win_powershell:
+    error_action: stop
+    script: |
+      param([int[]]$Ports)
+      $Ansible.Changed = $false
+      $ids = @(Get-NetUDPEndpoint -LocalPort $Ports -ErrorAction Ignore | ForEach-Object OwningProcess | Sort-Object -Unique)
+      foreach ($id in $ids) {
+          $server = Get-CimInstance Win32_Process -Filter "ProcessId = $id AND Name = 'DedicatedCustomServer.Starter.exe'"
+          if (-not $server) { continue }
+          $script = Get-CimInstance Win32_Process -Filter "ProcessId = $($server.ParentProcessId)"
+          if ($script.Name -in "powershell.exe", "pwsh.exe" -and $script.CommandLine -notlike "*run-game-server.ps1*") {
+              Stop-Process -Id $script.ProcessId -Force
+              $Ansible.Changed = $true
+              "script $($script.ProcessId) of the server $id"
+          }
+      }
+    parameters:
+      Ports: "{{ crpg_game_server_instances | map(attribute='port') | list }}"

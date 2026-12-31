@@ -1,0 +1,68 @@
+# Runs a game server in the desktop session and restarts it when it stops, except during an update{{ ' or once switched off' if crpg_has_switch else '' }}.
+# Ansible deploys this file and the scheduled tasks that start it: the changes made here are lost.
+param([Parameter(Mandatory)][string]$Name)
+
+$port = @{
+{% for instance in crpg_game_server_instances %}
+    "{{ instance.name }}" = {{ instance.port }}
+{% endfor %}
+}[$Name]
+$boost = @{
+{% for instance in crpg_game_server_instances if instance.boost is defined %}
+    "{{ instance.name }}" = @{ Day = "{{ instance.boost.day }}"; Start = [TimeSpan]"{{ instance.boost.start }}"; End = [TimeSpan]"{{ instance.boost.end }}" }
+{% endfor %}
+}[$Name]
+$instance = "{{ crpg_instance_prefix }}$Name"
+$binPath = "{{ bannerlord_server_path }}\bin\Win64_Shipping_Server"
+$logPath = "$env:ProgramData\Mount and Blade II Bannerlord\logs"
+
+$documentsPath = [Environment]::GetFolderPath("MyDocuments")
+$tokenPath = "$documentsPath\Mount and Blade II Bannerlord\Tokens"
+
+$env:CRPG_REGION = "{{ crpg_region }}"
+$env:CRPG_SERVICE = "{{ crpg_game_server_service_name }}"
+$env:CRPG_INSTANCE = $instance
+$env:CRPG_API_BASE_URL = "https://{{ crpg_api_domain_name }}"
+$env:CRPG_API_KEY = '{{ crpg_game_server_api_secret | replace("'", "''") }}'
+
+function Test-Boost {
+    if (-not $boost) {
+        return $false
+    }
+    $now = [TimeZoneInfo]::ConvertTimeBySystemTimeZoneId([DateTime]::UtcNow, "{{ crpg_happy_hours.split(',') | last }}")
+    $endsNextDay = $boost.End -lt $boost.Start
+    if ($endsNextDay -and $now.TimeOfDay -lt $boost.End) {
+        return $now.AddDays(-1).DayOfWeek -eq $boost.Day
+    }
+    return $now.DayOfWeek -eq $boost.Day -and $now.TimeOfDay -ge $boost.Start -and ($endsNextDay -or $now.TimeOfDay -lt $boost.End)
+}
+
+$Host.UI.RawUI.WindowTitle = $instance
+
+New-Item -ItemType Directory -Force $tokenPath | Out-Null
+[IO.File]::WriteAllText("$tokenPath\DedicatedCustomServerAuthToken.txt", '{{ bannerlord_token | trim }}')
+
+while (-not (Test-Path -LiteralPath "{{ crpg_updating_path }}"){% if crpg_has_switch %} -and (Test-Path -LiteralPath "{{ crpg_switch_path }}\$Name"){% endif %}) {
+    $isBoosted = Test-Boost
+    $config = if ($isBoosted) { "$Name-boosted" } else { $Name }
+    Write-Host "$(Get-Date): starting $instance with $config.txt"
+    Copy-Item -LiteralPath "{{ crpg_windows_path }}\configs\$config.txt" -Destination "{{ crpg_module_path }}\$Name.txt"
+    $process = Start-Process -WorkingDirectory $binPath -FilePath "$binPath\DedicatedCustomServer.Starter.exe" -PassThru `
+        -ArgumentList "_MODULES_*Native*Multiplayer*cRPG*_MODULES_", "/dedicatedcustomserverconfigfile", "..\cRPG\$Name.txt",
+            "/DisableErrorReporting", "/port $port", "/no_watchdog", "/tickrate 240", "use_parent_console"
+    # The exit code is only available if the handle was read while the process was running.
+    [void]$process.Handle
+    while (-not $process.WaitForExit(30000)) {
+        if ((Test-Boost) -ne $isBoosted) {
+            # The server closes at the end of the round, then starts again with the other configuration.
+            [void](& "{{ crpg_windows_path }}\Invoke-GameServer.ps1" -ServerPath "{{ bannerlord_server_path }}" `
+                -InstancePrefix "{{ crpg_instance_prefix }}" -Names $Name -Command crpg_restart)
+        }
+    }
+    Write-Host "$(Get-Date): $instance stopped with exit code $($process.ExitCode)"
+
+    $logName = "$instance-$(Get-Date -Format yyyy-MM-ddTHH.mm.ss)"
+    Copy-Item -LiteralPath "$logPath\rgl_log_$($process.Id).txt" -Destination "$logPath\$logName.txt"
+    Copy-Item -LiteralPath "$logPath\rgl_log_errors_$($process.Id).txt" -Destination "$logPath\$logName-errors.txt"
+    Start-Sleep -Seconds 5
+}

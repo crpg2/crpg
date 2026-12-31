@@ -1,0 +1,46 @@
+---
+# Settings of the Windows machines. inventories/beta overrides some of them, so that a machine can have both production and
+# beta servers.
+
+crpg_game_server_service_name: crpg-game-server
+
+bannerlord_server_path: C:\bannerlord
+
+# SteamCMD, scripts and state of the deployment.
+crpg_windows_path: C:\crpg
+
+# The instance a of crpg01 is crpg01a for the API, and cRPG-EU-01A in the server list.
+crpg_instance_prefix: "{{ inventory_hostname_short }}"
+crpg_game_server_id: "{{ inventory_hostname_short | regex_replace('^crpg(\\d\\d)$', '\\1') }}"
+
+# The servers run in the desktop session of the user who is logged on.
+crpg_windows_user: "{{ crpg_host_check_result.result }}"
+
+crpg_module_path: '{{ bannerlord_server_path }}\Modules\cRPG'
+
+# While this file exists, the servers that stop are not restarted.
+crpg_updating_path: '{{ crpg_windows_path }}\updating'
+
+bannerlord_update_command:
+  - '{{ crpg_windows_path }}\steamcmd\steamcmd.exe'
+  - +force_install_dir
+  - "{{ bannerlord_server_path }}"
+  - +login
+  - anonymous
+  - +app_update
+  - "1863440"
+  - +exit
+
+# The version of .NET that Bannerlord uses.
+bannerlord_dotnet_version: 8.0.34
+
+# With a switch, a server only runs while the file with its name exists in crpg_switch_path. script/beta-servers.ps1 creates
+# and removes them.
+crpg_has_switch: false
+crpg_switch_path: '{{ crpg_windows_path }}\on'
+
+# These servers close at the end of the match, the others at the end of the round.
+crpg_match_game_types: [conquest, siege, teamdeathmatch]
+
+# Placeholder. The servers still running after that are stuck, so they are stopped.
+crpg_close_timeout_minutes: 120

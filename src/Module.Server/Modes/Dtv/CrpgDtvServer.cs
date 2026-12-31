@@ -1,6 +1,7 @@
 ﻿using System.Xml.Serialization;
 using Crpg.Module.Common;
 using Crpg.Module.Common.AiComponents;
+using Crpg.Module.Common.ServerControl;
 using Crpg.Module.Helpers;
 using Crpg.Module.Rewards;
 using NetworkMessages.FromServer;
@@ -382,7 +383,7 @@ internal class CrpgDtvServer : MissionMultiplayerGameModeBase
             durationUpkeep: roundDuration * UpkeepMultiplier,
             constantMultiplier: RewardMultiplier);
 
-        if (_currentRound < RoundsCount - 1)
+        if (_currentRound < RoundsCount - 1 && !ServerShutdown.IsRequested)
         {
             StartNextRound();
         }

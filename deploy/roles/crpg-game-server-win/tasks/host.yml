@@ -1,0 +1,216 @@
+---
+# Installs the servers of a Windows machine or updates them to the published version. They keep running until it is
+# downloaded, then close at the end of their round.
+
+- name: get the published archive
+  uri:
+    url: "https://{{ crpg_domain_name }}/cRPGServer.zip"
+    method: HEAD
+  register: crpg_archive_result
+  delegate_to: localhost
+
+- name: get the published version
+  uri:
+    url: "https://{{ crpg_domain_name }}/SubModule.xml"
+    return_content: true
+  register: crpg_published_module_result
+  delegate_to: localhost
+
+- name: set the version to install
+  set_fact:
+    crpg_server_version: "{{ crpg_published_module_result.content | regex_search('<Version value=\"v([0-9.]+)\"', '\\1') | first }}"
+
+- import_tasks: install.yml
+
+- name: get the installed archive
+  ansible.windows.win_powershell:
+    script: |
+      param([string]$ArchivePath)
+      $Ansible.Changed = $false
+      $Ansible.Result = if (Test-Path -LiteralPath $ArchivePath) { (Get-Content -LiteralPath $ArchivePath -Raw).Trim() } else { "" }
+    parameters:
+      ArchivePath: '{{ crpg_windows_path }}\installed-archive'
+  register: crpg_installed_result
+
+- name: create the start script
+  ansible.windows.win_template:
+    src: run-game-server.ps1.j2
+    dest: '{{ crpg_windows_path }}\run-game-server.ps1'
+
+- name: copy the script that sends commands to the servers
+  ansible.windows.win_copy:
+    src: Invoke-GameServer.ps1
+    dest: '{{ crpg_windows_path }}\Invoke-GameServer.ps1'
+
+# The start script copies them to the module, that is replaced by each update.
+- name: create the folder of the configurations
+  ansible.windows.win_file:
+    path: '{{ crpg_windows_path }}\configs'
+    state: directory
+
+- name: create the configurations of the servers
+  ansible.windows.win_template:
+    src: "{{ playbook_dir }}/roles/crpg-game-server-linux/templates/config-{{ item.game_type }}.txt.j2"
+    dest: '{{ crpg_windows_path }}\configs\{{ item.name }}.txt'
+  loop: "{{ crpg_game_server_instances }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: create the configurations of the boosted battles
+  ansible.windows.win_template:
+    src: "{{ playbook_dir }}/roles/crpg-game-server-linux/templates/config-{{ item.game_type }}.txt.j2"
+    dest: '{{ crpg_windows_path }}\configs\{{ item.name }}-boosted.txt'
+  vars:
+    crpg_is_boosted: true
+  loop: "{{ crpg_game_server_instances | selectattr('boost', 'defined') | list }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: update the servers
+  when: crpg_archive_result.etag != crpg_installed_result.result
+  block:
+    - name: download the game server
+      ansible.windows.win_get_url:
+        url: "https://{{ crpg_domain_name }}/cRPGServer.zip"
+        dest: '{{ crpg_windows_path }}\cRPGServer.zip'
+
+    - name: remove the files of an interrupted update
+      ansible.windows.win_file:
+        path: '{{ bannerlord_server_path }}\cRPG-next'
+        state: absent
+
+    - name: decompress the game server
+      community.windows.win_unzip:
+        src: '{{ crpg_windows_path }}\cRPGServer.zip'
+        dest: '{{ bannerlord_server_path }}\cRPG-next'
+        delete_archive: true
+
+    - name: keep the servers from restarting once closed
+      ansible.windows.win_file:
+        path: "{{ crpg_updating_path }}"
+        state: touch
+
+    # A match is longer than a round, so the servers that finish theirs close first and the others stay open meanwhile.
+    - name: close the servers
+      include_tasks:
+        file: close-servers.yml
+        apply:
+          tags: always
+      loop:
+        - "{{ crpg_game_server_instances | selectattr('game_type', 'in', crpg_match_game_types) | map(attribute='name') | list }}"
+        - "{{ crpg_game_server_instances | rejectattr('game_type', 'in', crpg_match_game_types) | map(attribute='name') | list }}"
+      loop_control:
+        loop_var: crpg_closing_names
+      when: crpg_closing_names | length > 0
+
+    - name: stop the servers of other installations that use the same ports
+      ansible.windows.win_powershell:
+        script: |
+          param([string]$ServerPath, [int[]]$Ports)
+          $Ansible.Changed = $false
+          $ids = @(Get-NetUDPEndpoint -LocalPort $Ports -ErrorAction Ignore | ForEach-Object OwningProcess | Sort-Object -Unique)
+          foreach ($id in $ids) {
+              $server = Get-CimInstance Win32_Process -Filter "ProcessId = $id AND Name = 'DedicatedCustomServer.Starter.exe'"
+              if ($server -and -not $server.ExecutablePath.StartsWith("$ServerPath\", [StringComparison]::OrdinalIgnoreCase)) {
+                  Stop-Process -Id $id -Force
+                  $Ansible.Changed = $true
+              }
+          }
+        parameters:
+          ServerPath: "{{ bannerlord_server_path }}"
+          Ports: "{{ crpg_game_server_instances | map(attribute='port') | list }}"
+
+    - name: wait for the start scripts to end
+      ansible.windows.win_powershell:
+        script: |
+          param([string[]]$Tasks)
+          $Ansible.Changed = $false
+          Get-ScheduledTask | Where-Object { $_.TaskName -in $Tasks -and $_.State -eq "Running" } | ForEach-Object TaskName
+        parameters:
+          Tasks: "{{ crpg_game_server_instances | map(attribute='name') | map('regex_replace', '^', crpg_instance_prefix) | list }}"
+      register: crpg_start_scripts_result
+      until: crpg_start_scripts_result.output | length == 0
+      retries: 12
+      delay: 5
+
+    - name: replace the module
+      ansible.windows.win_powershell:
+        error_action: stop
+        parameters:
+          ModulePath: "{{ crpg_module_path }}"
+          NextPath: '{{ bannerlord_server_path }}\cRPG-next'
+          PreviousPath: '{{ bannerlord_server_path }}\cRPG-previous'
+        script: |
+          param([string]$ModulePath, [string]$NextPath, [string]$PreviousPath)
+          # Move-Item would move a part of the folder when one of its files is still open.
+          if (Test-Path -LiteralPath $ModulePath) {
+              if (Test-Path -LiteralPath $PreviousPath) {
+                  Remove-Item -LiteralPath $PreviousPath -Recurse -Force
+              }
+              [IO.Directory]::Move($ModulePath, $PreviousPath)
+          }
+          [IO.Directory]::Move($NextPath, $ModulePath)
+      register: crpg_replace_result
+      until: crpg_replace_result is succeeded
+      retries: 5
+      delay: 5
+
+    # The players always have the latest version, and can't join another one.
+    - name: update Bannerlord
+      ansible.windows.win_command:
+        argv: "{{ bannerlord_update_command }}"
+      register: bannerlord_update_result
+      until: bannerlord_update_result is succeeded
+      retries: 3
+      delay: 5
+
+    - name: save the installed archive
+      ansible.windows.win_copy:
+        content: "{{ crpg_archive_result.etag }}"
+        dest: '{{ crpg_windows_path }}\installed-archive'
+
+- name: create the tasks that start the servers in the desktop session
+  community.windows.win_scheduled_task:
+    name: "{{ crpg_instance_prefix }}{{ item.name }}"
+    actions:
+      - path: powershell.exe
+        arguments: '-NoProfile -ExecutionPolicy Bypass -File "{{ crpg_windows_path }}\run-game-server.ps1" {{ item.name }}'
+    triggers:
+      - type: logon
+        user_id: "{{ crpg_windows_user }}"
+    username: "{{ crpg_windows_user }}"
+    logon_type: interactive_token
+    run_level: limited
+    priority: 4 # The default one makes the servers run below the normal priority.
+    execution_time_limit: PT0S
+    disallow_start_if_on_batteries: false
+    stop_if_going_on_batteries: false
+    state: present
+  loop: "{{ crpg_game_server_instances }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: let the servers start
+  ansible.windows.win_file:
+    path: "{{ crpg_updating_path }}"
+    state: absent
+
+- import_tasks: enabled-servers.yml
+
+- import_tasks: start-servers.yml
+
+- name: wait for the servers to run the new version
+  ansible.windows.win_powershell:
+    script: "{{ lookup('file', 'Invoke-GameServer.ps1') }}"
+    parameters:
+      ServerPath: "{{ bannerlord_server_path }}"
+      InstancePrefix: "{{ crpg_instance_prefix }}"
+      Names: "{{ crpg_enabled_names }}"
+      Command: ""
+  register: crpg_status_result
+  until: >-
+    crpg_status_result.output | selectattr('version', 'equalto', crpg_server_version) | selectattr('scene') | list | length
+    == crpg_enabled_names | length
+  retries: 30
+  delay: 10
+  when: crpg_enabled_names | length > 0

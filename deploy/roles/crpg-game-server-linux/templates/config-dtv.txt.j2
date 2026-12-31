@@ -1,5 +1,6 @@
 ﻿ServerName cRPG-{{ crpg_region | upper }}-{{ crpg_game_server_id }}{{ item.name | upper }} Defend The Viscount - c-rpg.eu
 GameType cRPGDTV
+WelcomeMessage Welcome to cRPG, visit https://c-rpg.eu/ to customise your character!
 AllowPollsToKickPlayers False
 disable_map_voting
 disable_culture_voting
@@ -17,6 +18,6 @@ NumberOfBotsTeam2 1
 WarmupTimeLimit 1
 start_game
 set_automated_battle_count -1
-crpg_experience_multiplier 1.00
+crpg_experience_multiplier {{ item.experience_multiplier | default('1.00') }}
 enable_automated_battle_switching
 crpg_apply_harmony_patches
