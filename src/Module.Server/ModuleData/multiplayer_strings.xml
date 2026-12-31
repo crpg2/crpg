@@ -182,6 +182,7 @@
   <!-- Captain Maps -->
   <string id="str_multiplayer_scene_name.crpg_captain_chauxforest" text="{=CH4XFORR}Chaux Forest" />
   <string id="str_multiplayer_scene_name.crpg_captain_howlingmeadow" text="{=vwrgB0YT}Howling Meadow" />
+  <string id="str_multiplayer_scene_name.crpg_captain_riverplain" text="{=YEoygABV}River Plain" />
 
   <!-- Duel Maps -->
   <string id="str_multiplayer_scene_name.crpg_duel_overgrown" text="{=0V3RGRO2}Overgrown" />

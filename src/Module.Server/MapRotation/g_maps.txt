@@ -1,2 +1,2 @@
 crpg_captain_howlingmeadow
-crpg_captain_chauxforest
+crpg_captain_riverplain
