@@ -1,9 +1,12 @@
+using System.Collections;
 using System.Globalization;
+using Crpg.Module.Api.Models.ActivityLogs;
 using Crpg.Module.Api.Models.Captains;
 using Crpg.Module.Api.Models.Characters;
 using Crpg.Module.Api.Models.Items;
 using Crpg.Module.Api.Models.Users;
 using Crpg.Module.Common;
+using Crpg.Module.Common.FriendlyFireReport;
 using Crpg.Module.Common.TeamSelect;
 using Crpg.Module.Helpers;
 using Crpg.Module.Modes.Captain;
@@ -11,6 +14,7 @@ using Crpg.Module.Modes.Captain.Ai;
 using Crpg.Module.Modes.Captain.Deployment;
 using Crpg.Module.Modes.Captain.TopDown;
 using Crpg.Module.Modes.Warmup;
+using Crpg.Module.Rewards;
 using Newtonsoft.Json.Linq;
 using TaleWorlds.Core;
 using TaleWorlds.Engine;
@@ -753,6 +757,14 @@ internal static class CaptainSelfTest
         Report(formations[1].GetReadonlyMovementOrderReference().OrderType == OrderType.Charge
                && formations[0].GetReadonlyMovementOrderReference().OrderType != OrderType.Charge,
             "captain gives orders from above");
+
+        NetworkCommunicator teammate = Captains.First(c => c != captain && c.ControlledAgent is { Team: var t } && t == peer.Team);
+        HitTeammate(mission, captain, teammate);
+        Report(GetTeamHitTraces(mission, captain, teammate) == (false, false, false), "the team hits of the AI aren't attributed to the captain",
+            $"(logged, compensated, can be reported): {GetTeamHitTraces(mission, captain, teammate)}");
+        HitTeammate(mission, teammate, captain);
+        Report(GetTeamHitTraces(mission, teammate, captain) == (true, true, true), "a team hit on a captain who looks from above leaves traces",
+            $"(logged, compensated, can be reported): {GetTeamHitTraces(mission, teammate, captain)}");
         orders.SetOrderWithAgent(OrderType.FollowMe, mainCaptain);
         Vec2 leftPosition = mainCaptain.Position.AsVec2;
         foreach (bool wait in Wait(5))
@@ -913,6 +925,41 @@ internal static class CaptainSelfTest
 
         Report(peer.Team == mission.SpectatorTeam && inactiveTime < inactiveTimeLimit + 3, "captain who does nothing from above is inactive", $"after {inactiveTime:0.0}s");
         Report(Captains.Where(c => c != captain).All(c => c.GetComponent<MissionPeer>().Team != mission.SpectatorTeam), "the other captains stay");
+    }
+
+    private static void HitTeammate(Mission mission, NetworkCommunicator attacker, NetworkCommunicator victim)
+    {
+        Agent agent = victim.ControlledAgent;
+        Blow blow = new(attacker.ControlledAgent.Index)
+        {
+            DamageType = DamageTypes.Blunt,
+            BoneIndex = agent.Monster.HeadLookDirectionBoneIndex,
+            GlobalPosition = agent.GetEyeGlobalPosition(),
+            BaseMagnitude = 5f,
+            InflictedDamage = 5,
+            SwingDirection = agent.LookDirection,
+            Direction = agent.LookDirection,
+            DamageCalculated = true,
+        };
+        blow.WeaponRecord.FillAsMeleeBlow(null, null, -1, -1);
+        AttackCollisionData collision = AttackCollisionData.GetAttackCollisionDataForDebugPurpose(false, false, false, true, false, false, false,
+            false, false, false, false, false, CombatCollisionResult.StrikeAgent, -1, 0, 2, blow.BoneIndex, BoneBodyPartType.Head,
+            attacker.ControlledAgent.Monster.MainHandItemBoneIndex, Agent.UsageDirection.AttackLeft, -1, CombatHitResultFlags.NormalHit, 0.5f, 1f,
+            0f, 0f, 0f, 0f, 0f, 0f, Vec3.Up, blow.Direction, blow.GlobalPosition, Vec3.Zero, Vec3.Zero, agent.Velocity, Vec3.Up);
+        collision.InflictedDamage = blow.InflictedDamage;
+        agent.RegisterBlow(blow, collision);
+    }
+
+    private static (bool isLogged, bool isCompensated, bool canBeReported) GetTeamHitTraces(Mission mission, NetworkCommunicator attacker, NetworkCommunicator victim)
+    {
+        int attackerId = attacker.GetComponent<CrpgPeer>().User!.Id;
+        int victimId = victim.GetComponent<CrpgPeer>().User!.Id;
+        var logs = (List<CrpgActivityLog>)ReflectionHelper.GetField(mission.GetMissionBehavior<CrpgActivityLogsBehavior>(), "_logsBuffer")!;
+        var hits = (Dictionary<int, AgentHitRegistry>)ReflectionHelper.GetField(mission.GetMissionBehavior<CrpgRewardServer>(), "_agentsThatGotTeamHitThisRoundByCrpgUserId")!;
+        var reports = (IDictionary)ReflectionHelper.GetField(mission.GetMissionBehavior<FriendlyFireReportServerBehavior>(), "_teamHitHistory")!;
+        return (logs.Any(l => l.Type == CrpgActivityLogType.TeamHit && l.UserId == attackerId && l.Metadata["targetUserId"] == victimId.ToString()),
+            hits.TryGetValue(victimId, out AgentHitRegistry? registry) && registry.DamageByUserId.ContainsKey(attackerId),
+            reports.Contains(attacker));
     }
 
     /// <summary>Captains place their formations, then start the round, then find them in the same places in the next one.</summary>

@@ -58,7 +58,7 @@ internal class CrpgActivityLogsBehavior : MissionLogic
             return;
         }
 
-        int? affectedUserId = affectedAgent?.GetResponsiblePlayer()?.GetComponent<CrpgPeer>()?.User?.Id;
+        int? affectedUserId = affectedAgent?.MissionPeer?.GetComponent<CrpgPeer>()?.User?.Id;
         int? affectorUserId = affectorAgent?.GetResponsiblePlayer()?.GetComponent<CrpgPeer>()?.User?.Id;
         if (affectedUserId == null || affectorUserId == null)
         {

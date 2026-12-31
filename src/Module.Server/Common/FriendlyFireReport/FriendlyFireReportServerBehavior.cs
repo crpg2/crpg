@@ -166,7 +166,7 @@ internal class FriendlyFireReportServerBehavior : MissionNetwork
         }
 
         // Check if both agents are player controlled, use rider (set above) if mount was the attacker or victim
-        if (affectedAgent.GetResponsiblePlayer() == null || affectorAgent.GetResponsiblePlayer() == null)
+        if (affectedAgent.MissionPeer == null || affectorAgent.GetResponsiblePlayer() == null)
         {
             return;
         }

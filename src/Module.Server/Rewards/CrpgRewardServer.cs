@@ -406,7 +406,8 @@ internal class CrpgRewardServer : MissionLogic
 
     private void RegisterHitForCompensation(Agent affectedAgent, Agent affectorAgent, int inflictedDamage)
     {
-        if (!TryGetCrpgUserId(affectedAgent, out int affectedCrpgUserId) || !TryGetCrpgUserId(affectorAgent, out int affectorCrpgUserId))
+        if (!TryGetCrpgUserId(affectedAgent.MissionPeer, out int affectedCrpgUserId)
+            || !TryGetCrpgUserId(affectorAgent.GetResponsiblePlayer(), out int affectorCrpgUserId))
         {
             return;
         }
@@ -427,10 +428,10 @@ internal class CrpgRewardServer : MissionLogic
         }
     }
 
-    private bool TryGetCrpgUserId(Agent agent, out int crpgUserId)
+    private bool TryGetCrpgUserId(MissionPeer? missionPeer, out int crpgUserId)
     {
         crpgUserId = 0;
-        var user = agent.GetResponsiblePlayer()?.GetComponent<CrpgPeer>()?.User;
+        var user = missionPeer?.GetComponent<CrpgPeer>()?.User;
         if (user == null)
         {
             return false;
