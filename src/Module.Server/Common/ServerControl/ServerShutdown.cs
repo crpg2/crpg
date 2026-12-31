@@ -55,6 +55,13 @@ internal static class ServerShutdown
 
     private static bool IsIdle()
     {
+        if (PlayersCount == 0)
+        {
+            // They only send what they still hold when the mission ends, which would be too late.
+            Mission.Current?.GetMissionBehavior<CrpgActivityLogsBehavior>()?.FlushLogs();
+            Mission.Current?.GetMissionBehavior<CrpgGameEventTrackingBehavior>()?.FlushBuffer();
+        }
+
         if (PlayersCount > 0 || HttpCrpgClient.HasPendingRequests)
         {
             _idleSince = null;

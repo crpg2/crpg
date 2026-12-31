@@ -150,11 +150,11 @@ The servers run in the session of the Windows user `crpg`, that the deployment c
 Windows starts. Scheduled tasks start them then, and they are restarted if they stop. Nobody has to stay connected. The first
 time, the deployment restarts Windows to open this session, only if no other game server is running.
 
-To restart a server without interrupting its round, run this on the machine in PowerShell as an administrator, for example
-for the beta of `crpg01`:
+To restart a server without interrupting its round, run this on the machine through SSH as `ansible`, or in PowerShell as an
+administrator, for example for the battle of the beta of `crpg01`:
 
 ```powershell
-C:\crpg-beta\Invoke-GameServer.ps1 -ServerPath C:\bannerlord-beta -InstancePrefix crpg01_beta -Names a -Command crpg_restart
+powershell -ExecutionPolicy Bypass -File C:\crpg-beta\Invoke-GameServer.ps1 -ServerPath C:\bannerlord-beta -InstancePrefix crpg01_beta -Names a -Command crpg_restart
 ```
 
 A battle server can have a `boost` in its settings: a day and hours, in the time zone of `crpg_happy_hours`, when it runs as

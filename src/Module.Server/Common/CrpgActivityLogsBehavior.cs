@@ -32,6 +32,18 @@ internal class CrpgActivityLogsBehavior : MissionLogic
             _chatBox.OnMessageReceivedAtDedicatedServer);
     }
 
+    public void FlushLogs()
+    {
+        if (_logsBuffer.Count == 0)
+        {
+            return;
+        }
+
+        _ = _crpgClient.CreateActivityLogsAsync(_logsBuffer.ToArray());
+        Debug.Print($"Sent {_logsBuffer.Count} activity logs");
+        _logsBuffer.Clear();
+    }
+
     public override void OnRemoveBehavior()
     {
         _chatBox.OnMessageReceivedAtDedicatedServer = (Action<NetworkCommunicator, string>)Delegate.Remove(
@@ -156,17 +168,5 @@ internal class CrpgActivityLogsBehavior : MissionLogic
         {
             FlushLogs();
         }
-    }
-
-    private void FlushLogs()
-    {
-        if (_logsBuffer.Count == 0)
-        {
-            return;
-        }
-
-        _ = _crpgClient.CreateActivityLogsAsync(_logsBuffer.ToArray());
-        Debug.Print($"Sent {_logsBuffer.Count} activity logs");
-        _logsBuffer.Clear();
     }
 }

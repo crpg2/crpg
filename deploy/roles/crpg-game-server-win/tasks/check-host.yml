@@ -10,25 +10,4 @@
 
 - import_tasks: enabled-servers.yml
 
-# Without a session, Windows has to restart before the servers can run, which is not possible if others are running.
-- name: look for the session of the servers and for other servers
-  ansible.windows.win_powershell:
-    script: |
-      param([string]$User, [int[]]$Ports)
-      $Ansible.Changed = $false
-      $replaced = @(Get-NetUDPEndpoint -LocalPort $Ports -ErrorAction Ignore | ForEach-Object OwningProcess)
-      $Ansible.Result = @{
-          hasSession = [bool](Get-Process explorer -IncludeUserName -ErrorAction Ignore | Where-Object UserName -like "*\$User")
-          others = @(Get-Process DedicatedCustomServer.Starter -ErrorAction Ignore | Where-Object Id -notin $replaced).Count
-      }
-    parameters:
-      User: "{{ crpg_windows_user }}"
-      Ports: "{{ crpg_game_server_instances | map(attribute='port') | list }}"
-  register: crpg_session_result
-
-- name: assert that the session can be opened
-  assert:
-    that: crpg_session_result.result.hasSession or crpg_session_result.result.others == 0 or crpg_enabled_names | length == 0
-    fail_msg: >-
-      Windows has to restart to log {{ crpg_windows_user }} on, but {{ crpg_session_result.result.others }} other game servers are
-      running. Restart the machine when nobody plays, then try again.
+- import_tasks: check-session.yml
