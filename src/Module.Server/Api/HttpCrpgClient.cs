@@ -128,31 +128,28 @@ internal class HttpCrpgClient : ICrpgClient
             requestUri += '?' + query;
         }
 
-        HttpRequestMessage msg = new(HttpMethod.Get, requestUri);
-        return Send<TResponse>(msg, cancellationToken);
+        return Send<TResponse>(() => new HttpRequestMessage(HttpMethod.Get, requestUri), cancellationToken);
     }
 
     private Task<CrpgResult<TResponse>> Put<TRequest, TResponse>(string requestUri, TRequest payload, CancellationToken cancellationToken) where TResponse : class
     {
-        HttpRequestMessage msg = new(HttpMethod.Put, requestUri)
+        string json = JsonConvert.SerializeObject(payload, _serializerSettings);
+        return Send<TResponse>(() => new HttpRequestMessage(HttpMethod.Put, requestUri)
         {
-            Content = new StringContent(JsonConvert.SerializeObject(payload, _serializerSettings), Encoding.UTF8, "application/json"),
-        };
-
-        return Send<TResponse>(msg, cancellationToken);
+            Content = new StringContent(json, Encoding.UTF8, "application/json"),
+        }, cancellationToken);
     }
 
     private Task<CrpgResult<TResponse>> Post<TRequest, TResponse>(string requestUri, TRequest payload, CancellationToken cancellationToken) where TResponse : class
     {
-        HttpRequestMessage msg = new(HttpMethod.Post, requestUri)
+        string json = JsonConvert.SerializeObject(payload, _serializerSettings);
+        return Send<TResponse>(() => new HttpRequestMessage(HttpMethod.Post, requestUri)
         {
-            Content = new StringContent(JsonConvert.SerializeObject(payload, _serializerSettings), Encoding.UTF8, "application/json"),
-        };
-
-        return Send<TResponse>(msg, cancellationToken);
+            Content = new StringContent(json, Encoding.UTF8, "application/json"),
+        }, cancellationToken);
     }
 
-    private async Task<CrpgResult<TResponse>> Send<TResponse>(HttpRequestMessage msg, CancellationToken cancellationToken) where TResponse : class
+    private async Task<CrpgResult<TResponse>> Send<TResponse>(Func<HttpRequestMessage> createRequest, CancellationToken cancellationToken) where TResponse : class
     {
         for (int retry = 0; retry < 2; retry += 1)
         {
@@ -161,6 +158,8 @@ internal class HttpCrpgClient : ICrpgClient
                 await RefreshAccessToken();
             }
 
+            // A request can only be sent once.
+            using HttpRequestMessage msg = createRequest();
             Debug.Print($"Sending {msg.Method} {msg.RequestUri}");
             var res = await _httpClient.SendAsync(msg, cancellationToken);
             string json = await res.Content.ReadAsStringAsync();
