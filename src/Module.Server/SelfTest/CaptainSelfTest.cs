@@ -9,6 +9,7 @@ using Crpg.Module.Helpers;
 using Crpg.Module.Modes.Captain;
 using Crpg.Module.Modes.Captain.Ai;
 using Crpg.Module.Modes.Captain.Deployment;
+using Crpg.Module.Modes.Captain.TopDown;
 using Crpg.Module.Modes.Warmup;
 using Newtonsoft.Json.Linq;
 using TaleWorlds.Core;
@@ -27,7 +28,7 @@ namespace Crpg.Module.SelfTest;
 /// <summary>
 /// Plays captain mode with fake players when the server is launched with <c>/crpg_captain_test section port results.txt</c>,
 /// writes what works to that file, then quits. Sections: orders, weapons, load, cavalry, solo,
-/// formations, deployment and simulation, see <see cref="CaptainSimulation"/>. Doesn't need a token, the cRPG API
+/// formations, deployment, topdown and simulation, see <see cref="CaptainSimulation"/>. Doesn't need a token, the cRPG API
 /// or any client.
 /// </summary>
 internal static class CaptainSelfTest
@@ -68,7 +69,7 @@ internal static class CaptainSelfTest
     private static readonly string Section = Arguments.FirstOrDefault()?.TrimEnd('0', '1', '2', '3', '4', '5', '6', '7', '8', '9') ?? string.Empty;
     private static readonly string Scene = Environment.GetEnvironmentVariable("CRPG_TEST_SCENE") ?? Section switch
     {
-        "orders" or "deployment" => "crpg_captain_howlingmeadow",
+        "orders" or "deployment" or "topdown" => "crpg_captain_howlingmeadow",
         "solo" => "crpg_captain_chauxforest",
         "simulation" => int.Parse(Arguments[1]) % 2 == 0 ? "mp_battle_map_001" : "mp_battle_map_003",
         _ => "mp_battle_map_001",
@@ -231,6 +232,7 @@ internal static class CaptainSelfTest
             "solo" => TestTeamWithoutCaptain(mission),
             "formations" => TestFormations(mission),
             "deployment" => TestDeployment(mission),
+            "topdown" => TestTopDown(mission),
             _ => throw new ArgumentException($"Unknown section {Section}"),
         };
         foreach (bool wait in section)
@@ -627,26 +629,7 @@ internal static class CaptainSelfTest
     /// <summary>All the captains have 8 formations of different troops, then one of them dies, then leaves.</summary>
     private static IEnumerable<bool> TestFormations(Mission mission)
     {
-        GameNetwork.HandleConsoleCommand($"crpg_controlled_bots_count {LoadTestBots}");
-        for (int i = 0; i < Captains.Count; i += 1)
-        {
-            CrpgUser user = Captains[i].GetComponent<CrpgPeer>().User!;
-            user.CaptainFormations = Enumerable.Range(1, 8).Select(number => new CrpgCaptainFormation
-            {
-                Number = number,
-                Share = number == 1 ? 30 : 10,
-                PresetName = Loadouts[(i + number) % Loadouts.Length].name,
-                Characteristics = new CrpgCharacterCharacteristics
-                {
-                    // So that the bots of each formation can be told apart.
-                    Attributes = new CrpgCharacterAttributes { Strength = 10 + number, Agility = 12 },
-                    Skills = user.Character.Characteristics.Skills,
-                    WeaponProficiencies = user.Character.Characteristics.WeaponProficiencies,
-                },
-                EquippedItems = CreateItems(Loadouts[(i + number) % Loadouts.Length].weapons),
-            }).ToArray();
-        }
-
+        GiveFormations();
         NetworkCommunicator mountedCaptain = Captains[Captains.Count - 1];
         Equip(mountedCaptain, Loadouts[0].weapons, GetHorseId());
 
@@ -728,6 +711,129 @@ internal static class CaptainSelfTest
         Report(formations.Where(f => f.formation.CountOfUnits > 0)
                 .All(f => f.formation.PlayerOwner == null && f.formation.GetReadonlyMovementOrderReference().OrderType == OrderType.Charge),
             "all the formations of a captain who left charge");
+    }
+
+    /// <summary>A captain looks from above, plays a subcaptain, dies as them, then dies as their main captain.</summary>
+    private static IEnumerable<bool> TestTopDown(Mission mission)
+    {
+        GiveFormations();
+        foreach (bool wait in StartNewRound(mission))
+        {
+            yield return wait;
+        }
+
+        foreach (bool wait in Wait(5))
+        {
+            yield return wait;
+        }
+
+        var spawning = (CrpgCaptainSpawningBehavior)mission.GetMissionBehavior<SpawnComponent>().SpawningBehavior;
+        var topDown = mission.GetMissionBehavior<CrpgCaptainTopDownServer>();
+        NetworkCommunicator captain = Captains.First(c => spawning.GetFormations(c.GetComponent<MissionPeer>()).Count > 2);
+        MissionPeer peer = captain.GetComponent<MissionPeer>();
+        Formation[] formations = spawning.GetFormations(peer).Select(f => f.formation).ToArray();
+        Agent mainCaptain = peer.ControlledAgent;
+        CaptainCharacters characters = topDown.GetCharacters(peer)!;
+        void SetView(bool isOpen) => ReflectionHelper.InvokeMethod(topDown, "HandleSetCaptainTopDownView", new object[] { captain, new SetCaptainTopDownView { IsOpen = isOpen } });
+        void Play(Agent agent) => ReflectionHelper.InvokeMethod(topDown, "HandlePlayCaptainCharacter", new object[] { captain, new PlayCaptainCharacter { AgentIndex = agent.Index } });
+
+        Report(formations.All(f => characters.Subcaptains.TryGetValue(f, out Agent? s) && s.IsActive() && s.Formation == f && s != mainCaptain),
+            "every formation has a subcaptain", $"{characters.Subcaptains.Count}/{formations.Length}");
+        Play(characters.Subcaptains[formations[1]]);
+        Report(peer.ControlledAgent == mainCaptain, "subcaptains can only be played from above");
+
+        SetView(true);
+        Report(characters.IsViewOpen && peer.ControlledAgent == mainCaptain && mainCaptain.IsAIControlled, "the AI moves the captain who looks from above");
+        var orders = peer.Team.GetOrderControllerOf(peer.ControlledAgent);
+        orders.ClearSelectedFormations();
+        orders.SelectFormation(formations[1]);
+        orders.SetOrder(OrderType.Charge);
+        Report(formations[1].GetReadonlyMovementOrderReference().OrderType == OrderType.Charge
+               && formations[0].GetReadonlyMovementOrderReference().OrderType != OrderType.Charge,
+            "captain gives orders from above");
+        orders.SetOrderWithAgent(OrderType.FollowMe, mainCaptain);
+        Vec2 leftPosition = mainCaptain.Position.AsVec2;
+        foreach (bool wait in Wait(5))
+        {
+            yield return wait;
+        }
+
+        Report(formations[1].GetReadonlyMovementOrderReference().OrderEnum == MovementOrder.MovementOrderEnum.Stop, "formations don't follow a captain nobody plays");
+        Report(mainCaptain.Position.AsVec2.Distance(leftPosition) < 2f, "captain stays where they were left", $"moved {mainCaptain.Position.AsVec2.Distance(leftPosition):0.0}m");
+
+        Agent enemy = mission.Agents.First(a => a.IsHuman && a.IsActive() && a.IsAIControlled && a.IsEnemyOf(mainCaptain));
+        Vec2 enemyPosition = leftPosition + (mission.GetAverageOf(enemy.Team) - leftPosition).Normalized() * 10f;
+        enemy.TeleportToPosition(CaptainFormationLayout.CreateWorldPosition(enemyPosition).GetGroundVec3());
+        // They may have to go through their own soldiers.
+        foreach (bool wait in Wait(6))
+        {
+            yield return wait;
+        }
+
+        float distanceToEnemy = mainCaptain.Position.AsVec2.Distance(enemyPosition);
+        Report(mainCaptain.IsActive() && distanceToEnemy > 15f, "captain runs from an enemy who gets close",
+            $"from 10m to {distanceToEnemy:0.0}m, {mainCaptain.Position.AsVec2.Distance(leftPosition):0.0}m away in 6s");
+        mission.KillAgentCheat(enemy);
+
+        int aliveBots = peer.BotsUnderControlAlive;
+        Agent subcaptain = characters.Subcaptains[formations[1]];
+        Play(subcaptain);
+        Report(peer.ControlledAgent == subcaptain && !subcaptain.IsAIControlled && !characters.IsViewOpen, "captain plays a subcaptain");
+        Report(mainCaptain.MissionPeer == null && mainCaptain.OwningAgentMissionPeer == peer && mainCaptain.IsAIControlled, "main captain becomes a bot");
+        Report(peer.BotsUnderControlAlive == aliveBots, "bot count after playing a subcaptain", $"{aliveBots} -> {peer.BotsUnderControlAlive}");
+        Report(formations.Where(f => f.CountOfUnits > 0).All(f => f.PlayerOwner == subcaptain), "subcaptain commands all the formations");
+        Formation closest = formations.OrderBy(f => f.CachedAveragePosition.Distance(mainCaptain.Position.AsVec2)).First();
+        Report(mainCaptain.Formation == closest, "main captain joins the closest formation");
+        foreach (bool wait in Wait(12))
+        {
+            yield return wait;
+        }
+
+        float slotDistance = mainCaptain.Position.AsVec2.Distance(closest.GetCurrentGlobalPositionOfUnit(mainCaptain, false));
+        Report(mainCaptain.Formation == closest && slotDistance < 2.5f, "main captain stands in the ranks", $"{slotDistance:0.0}m from their place");
+
+        Agent attacker = mission.Agents.First(a => a.IsHuman && a.IsActive() && a.IsAIControlled && a.IsEnemyOf(mainCaptain));
+        Vec2 attackerPosition = closest.CachedAveragePosition + closest.Direction * 15f;
+        attacker.TeleportToPosition(CaptainFormationLayout.CreateWorldPosition(attackerPosition).GetGroundVec3());
+        foreach (bool wait in Wait(4))
+        {
+            yield return wait;
+        }
+
+        float shelterDistance = closest.CachedAveragePosition.Distance(attackerPosition);
+        float captainDistance = mainCaptain.Position.AsVec2.Distance(attackerPosition);
+        Report(captainDistance > shelterDistance + closest.Depth / 2f, "main captain goes behind their formation when an enemy comes",
+            $"{captainDistance:0.0}m from the enemy, formation {shelterDistance:0.0}m");
+        mission.KillAgentCheat(attacker);
+
+        Agent oldSubcaptain = characters.Subcaptains[formations[2]];
+        mission.KillAgentCheat(oldSubcaptain);
+        foreach (bool wait in Wait(1))
+        {
+            yield return wait;
+        }
+
+        Report(characters.Subcaptains.TryGetValue(formations[2], out Agent? newSubcaptain) && newSubcaptain != oldSubcaptain && newSubcaptain.IsActive(),
+            "a dead subcaptain is replaced");
+
+        mission.KillAgentCheat(subcaptain);
+        foreach (bool wait in Wait(8))
+        {
+            yield return wait;
+        }
+
+        Report(characters.IsViewOpen && peer.ControlledAgent == mainCaptain, "captain who dies as a subcaptain looks from above");
+        mission.KillAgentCheat(mainCaptain);
+        foreach (bool wait in Wait(1))
+        {
+            yield return wait;
+        }
+
+        Agent nextAgent = peer.ControlledAgent;
+        Report(characters.IsViewOpen && nextAgent != null && nextAgent.IsActive() && characters.Subcaptains.ContainsValue(nextAgent),
+            "captain can still give orders from above without their main captain");
+        SetView(false);
+        Report(peer.ControlledAgent == nextAgent && !nextAgent!.IsAIControlled && !characters.IsViewOpen, "captain goes back to their character");
     }
 
     /// <summary>Captains place their formations, then start the round, then find them in the same places in the next one.</summary>
@@ -1139,6 +1245,30 @@ internal static class CaptainSelfTest
             Captains.ForEach(c => SetReady(mission, c));
             return round.IsRoundInProgress;
         });
+    }
+
+    /// <summary>All the captains have 8 formations of different troops from the next round.</summary>
+    private static void GiveFormations()
+    {
+        GameNetwork.HandleConsoleCommand($"crpg_controlled_bots_count {LoadTestBots}");
+        for (int i = 0; i < Captains.Count; i += 1)
+        {
+            CrpgUser user = Captains[i].GetComponent<CrpgPeer>().User!;
+            user.CaptainFormations = Enumerable.Range(1, 8).Select(number => new CrpgCaptainFormation
+            {
+                Number = number,
+                Share = number == 1 ? 30 : 10,
+                PresetName = Loadouts[(i + number) % Loadouts.Length].name,
+                Characteristics = new CrpgCharacterCharacteristics
+                {
+                    // So that the bots of each formation can be told apart.
+                    Attributes = new CrpgCharacterAttributes { Strength = 10 + number, Agility = 12 },
+                    Skills = user.Character.Characteristics.Skills,
+                    WeaponProficiencies = user.Character.Characteristics.WeaponProficiencies,
+                },
+                EquippedItems = CreateItems(Loadouts[(i + number) % Loadouts.Length].weapons),
+            }).ToArray();
+        }
     }
 
     private static NetworkCommunicator AddPlayer(int i)

@@ -46,6 +46,9 @@
     <Compile Remove="..\Module.Server\Modes\Captain\Deployment\CrpgCaptainDeploymentServer.cs" />
     <Compile Remove="..\Module.Server\Modes\Captain\Deployment\DeployingCaptain.cs" />
     <Compile Remove="..\Module.Server\Modes\Captain\CrpgCaptainSpawningBehavior.cs" />
+    <Compile Remove="..\Module.Server\Modes\Captain\TopDown\CaptainAutopilot.cs" />
+    <Compile Remove="..\Module.Server\Modes\Captain\TopDown\CaptainCharacters.cs" />
+    <Compile Remove="..\Module.Server\Modes\Captain\TopDown\CrpgCaptainTopDownServer.cs" />
     <Compile Remove="..\Module.Server\Modes\Conquest\CrpgConquestServer.cs" />
     <Compile Remove="..\Module.Server\Modes\Duel\CrpgDuelServer.cs" />
     <Compile Remove="..\Module.Server\Modes\Duel\CrpgDuelSpawningBehavior.cs" />

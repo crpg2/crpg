@@ -1,6 +1,7 @@
 ﻿using Crpg.Module.Api.Models.Users;
 using Crpg.Module.Common.TeamSelect;
 using Crpg.Module.Modes.Battle;
+using Crpg.Module.Modes.Captain.TopDown;
 using Crpg.Module.Notifications;
 using TaleWorlds.Library;
 using TaleWorlds.MountAndBlade;
@@ -21,6 +22,7 @@ internal class KickInactiveBehavior : MissionBehavior
     private readonly CrpgTeamSelectServerComponent? _crpgTeamSelectServerComponent;
     private bool _isBattleServer;
     private MultiplayerRoundController? _roundController;
+    private CrpgCaptainTopDownServer? _captainTopDown;
     private Timer? _checkTimer;
     private Timer? _battleTimer;
 
@@ -41,6 +43,7 @@ internal class KickInactiveBehavior : MissionBehavior
     {
         _isBattleServer = Mission.Current.GetMissionBehavior<CrpgBattleServer>()?.GetMissionType() == MultiplayerGameType.Battle;
         _roundController = Mission.Current.GetMissionBehavior<MultiplayerRoundController>();
+        _captainTopDown = Mission.Current.GetMissionBehavior<CrpgCaptainTopDownServer>();
     }
 
     public override void OnClearScene()
@@ -85,7 +88,10 @@ internal class KickInactiveBehavior : MissionBehavior
             var playerId = networkPeer.VirtualPlayer.Id;
             var agent = networkPeer.ControlledAgent;
             var crpgPeer = networkPeer.GetComponent<CrpgPeer>();
-            if (agent == null || !agent.IsActive() || crpgPeer.User!.Role == CrpgUserRole.Admin)
+            if (agent == null
+                || !agent.IsActive()
+                || crpgPeer.User!.Role == CrpgUserRole.Admin
+                || _captainTopDown?.GetCharacters(networkPeer.GetComponent<MissionPeer>()) is { IsViewOpen: true }) // Orders don't move the character.
             {
                 _lastActiveStatuses.Remove(playerId);
                 continue;

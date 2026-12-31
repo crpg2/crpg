@@ -37,6 +37,10 @@ internal class CrpgCaptainServer : CrpgBattleServer
                 option.SetValue(1);
             }
         }
+
+        // The game disconnects players who don't move for 3 minutes, even while they command from above. KickInactiveBehavior
+        // knows about that.
+        MultiplayerOptions.OptionType.DisableInactivityKick.SetValue(true);
     }
 
     public override void OnRemoveBehavior()
@@ -54,7 +58,6 @@ internal class CrpgCaptainServer : CrpgBattleServer
             && RoundController.IsRoundInProgress
             && CanGameModeSystemsTickThisFrame)
         {
-            ReplaceBotsWithDeadCaptains();
             _report.OnTick(Mission.CurrentTime);
         }
     }
@@ -131,63 +134,6 @@ internal class CrpgCaptainServer : CrpgBattleServer
             GameNetwork.BeginModuleEventAsServer(networkPeer);
             GameNetwork.WriteMessage(new SetAgentOwningMissionPeer(agent.Index, agent.OwningAgentMissionPeer.Peer));
             GameNetwork.EndModuleEventAsServer();
-        }
-    }
-
-    /// <summary>The bot the player is watching if it's one of theirs, or the healthiest one.</summary>
-    private static Agent? FindBotToReplace(MissionPeer missionPeer, IEnumerable<Formation> formations)
-    {
-        Agent? followedAgent = missionPeer.FollowedAgent;
-        Agent? healthiestBot = null;
-        bool isFollowingOwnBot = false;
-        foreach (Formation formation in formations)
-        {
-            formation.ApplyActionOnEachUnit(agent =>
-            {
-                if (!agent.IsActive() || !agent.IsAIControlled)
-                {
-                    return;
-                }
-
-                isFollowingOwnBot |= agent == followedAgent;
-                if (healthiestBot == null || agent.Health > healthiestBot.Health)
-                {
-                    healthiestBot = agent;
-                }
-            });
-        }
-
-        return isFollowingOwnBot ? followedAgent : healthiestBot;
-    }
-
-    private void ReplaceBotsWithDeadCaptains()
-    {
-        if (SpawnComponent.SpawningBehavior is not CrpgCaptainSpawningBehavior spawningBehavior)
-        {
-            return;
-        }
-
-        foreach (NetworkCommunicator networkPeer in GameNetwork.NetworkPeers)
-        {
-            var missionPeer = networkPeer.GetComponent<MissionPeer>();
-            if (!networkPeer.IsSynchronized
-                || missionPeer?.Team == null
-                || missionPeer.ControlledAgent != null
-                || missionPeer.ControlledFormation == null
-                || missionPeer.SpawnCountThisRound == 0
-                || !missionPeer.SpawnTimer.Check(Mission.CurrentTime))
-            {
-                continue;
-            }
-
-            Agent? bot = FindBotToReplace(missionPeer, spawningBehavior.GetFormations(missionPeer).Select(f => f.formation));
-            if (bot != null)
-            {
-                missionPeer.ControlledFormation = bot.Formation;
-                spawningBehavior.SendFormations(missionPeer);
-                Mission.ReplaceBotWithPlayer(bot, missionPeer);
-                spawningBehavior.TakeCommand(missionPeer);
-            }
         }
     }
 

@@ -1,0 +1,42 @@
+<Brushes>
+  <Brush Name="Crpg.Order.Troop.Icon.Bow">
+    <Layers>
+      <BrushLayer Name="Default" Sprite="General\EquipmentIcons\equipment_type_bow" Color="#FCF5EAFF" />
+    </Layers>
+  </Brush>
+  <Brush Name="Crpg.Order.Troop.Icon.Crossbow">
+    <Layers>
+      <BrushLayer Name="Default" Sprite="General\EquipmentIcons\equipment_type_crossbow" Color="#FCF5EAFF" />
+    </Layers>
+  </Brush>
+  <Brush Name="Crpg.Order.Troop.Icon.Shield">
+    <Layers>
+      <BrushLayer Name="Default" Sprite="General\EquipmentIcons\equipment_type_shield" Color="#FCF5EAFF" />
+    </Layers>
+  </Brush>
+  <Brush Name="Crpg.Order.Troop.Icon.Throwing">
+    <Layers>
+      <BrushLayer Name="Default" Sprite="General\EquipmentIcons\equipment_type_throwing" Color="#FCF5EAFF" />
+    </Layers>
+  </Brush>
+  <Brush Name="Crpg.Order.Troop.Icon.TwoHanded">
+    <Layers>
+      <BrushLayer Name="Default" Sprite="General\EquipmentIcons\equipment_type_two_handed" Color="#FCF5EAFF" />
+    </Layers>
+  </Brush>
+  <Brush Name="Crpg.Order.Troop.Icon.Polearm">
+    <Layers>
+      <BrushLayer Name="Default" Sprite="General\EquipmentIcons\equipment_type_polearm" Color="#FCF5EAFF" />
+    </Layers>
+  </Brush>
+  <Brush Name="Crpg.Order.Troop.Icon.OneHanded">
+    <Layers>
+      <BrushLayer Name="Default" Sprite="General\EquipmentIcons\equipment_type_one_handed" Color="#FCF5EAFF" />
+    </Layers>
+  </Brush>
+  <Brush Name="Crpg.Order.Troop.Icon.Mount">
+    <Layers>
+      <BrushLayer Name="Default" Sprite="General\EquipmentIcons\equipment_type_mount" Color="#FCF5EAFF" />
+    </Layers>
+  </Brush>
+</Brushes>

@@ -27,6 +27,7 @@ using Crpg.Module.Common.HotConstants;
 using Crpg.Module.Common.TeamSelect;
 using Crpg.Module.Modes.Captain;
 using Crpg.Module.Modes.Captain.Deployment;
+using Crpg.Module.Modes.Captain.TopDown;
 using Crpg.Module.Modes.Skirmish;
 using Crpg.Module.Modes.Warmup;
 using Crpg.Module.Notifications;
@@ -77,6 +78,7 @@ internal class CrpgBattleGameMode : MissionBasedMultiplayerGameMode
             .Append(new CaptainDeploymentView())
             .Append(new CaptainZoneMarkers())
             .Append(new CaptainFormationMarkersView())
+            .Append(new CaptainTopDownView())
             .ToArray();
     }
 
@@ -134,6 +136,7 @@ internal class CrpgBattleGameMode : MissionBasedMultiplayerGameMode
 
         MultiplayerRoundController roundController = new(); // starts/stops round, ends match
         CrpgCaptainDeploymentServer captainDeployment = new(_constants, roundController);
+        CrpgCaptainTopDownServer captainTopDown = new(roundController);
         SpawningBehaviorBase spawningBehavior = _gameType switch
         {
             MultiplayerGameType.Battle => new CrpgBattleSpawningBehavior(_constants, roundController),
@@ -163,6 +166,7 @@ internal class CrpgBattleGameMode : MissionBasedMultiplayerGameMode
         CrpgWarmupComponent warmupComponent = new(_constants, null);
         CrpgTeamSelectClientComponent teamSelectComponent = new();
         CrpgCaptainDeploymentClient captainDeployment = new();
+        CrpgCaptainTopDownClient captainTopDown = new();
 #endif
         CrpgBattleClient battleClient = _gameType == MultiplayerGameType.Captain
             ? new CrpgCaptainClient()
@@ -223,7 +227,7 @@ internal class CrpgBattleGameMode : MissionBasedMultiplayerGameMode
                     new AgentHumanAILogic(), // bot intelligence
                     new MultiplayerAdminComponent(), // admin UI to kick player or restart game
                     new CrpgUserManagerServer(crpgClient, _constants, crpgGameMode),
-                    new KickInactiveBehavior(inactiveTimeLimit: 30, warmupComponent, teamSelectComponent),
+                    new KickInactiveBehavior(inactiveTimeLimit: _gameType == MultiplayerGameType.Captain ? 300 : 30, warmupComponent, teamSelectComponent),
                     new CrpgActivityLogsBehavior(warmupComponent, chatBox, crpgClient),
                     new CrpgGameEventTrackingBehavior(warmupComponent, crpgClient, crpgGameMode),
                     new CrpgChamberBehaviorServer(),
@@ -245,6 +249,6 @@ internal class CrpgBattleGameMode : MissionBasedMultiplayerGameMode
                     new BreakableWeaponsBehaviorClient(),
                     new CrpgCustomTeamBannersAndNamesClient(),
 #endif
-                }.Concat(_gameType == MultiplayerGameType.Captain ? new[] { captainDeployment } : Array.Empty<MissionBehavior>()));
+                }.Concat(_gameType == MultiplayerGameType.Captain ? new MissionBehavior[] { captainDeployment, captainTopDown } : Array.Empty<MissionBehavior>()));
     }
 }
