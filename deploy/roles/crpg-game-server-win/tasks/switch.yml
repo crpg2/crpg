@@ -12,9 +12,6 @@
     fail_msg: "Only the beta servers can be switched. They are {{ crpg_all_names | join(', ') }}."
     quiet: true
 
-- import_tasks: check-host.yml
-  when: crpg_switch == 'on'
-
 - name: write the state of the servers
   ansible.windows.win_powershell:
     error_action: stop
@@ -36,6 +33,12 @@
   when: crpg_switch != 'status'
 
 - import_tasks: enabled-servers.yml
+
+- import_tasks: check-host.yml
+  when: crpg_switch == 'on'
+
+- import_tasks: open-session.yml
+  when: crpg_switch == 'on'
 
 - import_tasks: start-servers.yml
   when: crpg_switch == 'on'

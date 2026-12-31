@@ -5,6 +5,8 @@
 crpg_game_server_service_name: crpg-game-server
 
 bannerlord_server_path: C:\bannerlord
+# Logs of the game.
+bannerlord_data_path: C:\ProgramData\Mount and Blade II Bannerlord
 
 # SteamCMD, scripts and state of the deployment.
 crpg_windows_path: C:\crpg
@@ -13,8 +15,8 @@ crpg_windows_path: C:\crpg
 crpg_instance_prefix: "{{ inventory_hostname_short }}"
 crpg_game_server_id: "{{ inventory_hostname_short | regex_replace('^crpg(\\d\\d)$', '\\1') }}"
 
-# The servers run in the desktop session of the user who is logged on.
-crpg_windows_user: "{{ crpg_host_check_result.result }}"
+# The servers run in the session of this user. The deployment creates it, and Windows logs it on when it starts.
+crpg_windows_user: crpg
 
 crpg_module_path: '{{ bannerlord_server_path }}\Modules\cRPG'
 

@@ -1,0 +1,23 @@
+# Settings of the game servers. run-game-server.ps1 reads them each time a server starts. Deployed by Ansible: the changes made
+# here are lost.
+$serverPath = "{{ bannerlord_server_path }}"
+$instancePrefix = "{{ crpg_instance_prefix }}"
+$hasSwitch = ${{ crpg_has_switch | bool | lower }}
+$token = '{{ bannerlord_token | trim }}'
+$timeZone = "{{ crpg_happy_hours.split(',') | last }}"
+
+$ports = @{
+{% for instance in crpg_game_server_instances %}
+    "{{ instance.name }}" = {{ instance.port }}
+{% endfor %}
+}
+$boosts = @{
+{% for instance in crpg_game_server_instances if instance.boost is defined %}
+    "{{ instance.name }}" = @{ Day = "{{ instance.boost.day }}"; Start = [TimeSpan]"{{ instance.boost.start }}"; End = [TimeSpan]"{{ instance.boost.end }}" }
+{% endfor %}
+}
+
+$env:CRPG_REGION = "{{ crpg_region }}"
+$env:CRPG_SERVICE = "{{ crpg_game_server_service_name }}"
+$env:CRPG_API_BASE_URL = "https://{{ crpg_api_domain_name }}"
+$env:CRPG_API_KEY = '{{ crpg_game_server_api_secret | replace("'", "''") }}'

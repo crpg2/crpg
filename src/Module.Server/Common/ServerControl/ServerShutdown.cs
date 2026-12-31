@@ -1,3 +1,4 @@
+using Crpg.Module.Api;
 using Crpg.Module.Helpers;
 using JetBrains.Annotations;
 using TaleWorlds.Library;
@@ -8,7 +9,7 @@ namespace Crpg.Module.Common.ServerControl;
 
 /// <summary>
 /// Closes the server without interrupting the round. <see cref="ServerShutdownBehavior"/> ends the mission, then the
-/// process exits.
+/// process exits. An empty server exits right away.
 /// </summary>
 internal static class ServerShutdown
 {
@@ -16,10 +17,17 @@ internal static class ServerShutdown
     // missions, after which the lobby is told that the server is finished.
     private const int ExitDelaySeconds = 20;
 
+    // Covers the moment between two tries of a request to the API.
+    private static readonly TimeSpan IdleDuration = TimeSpan.FromSeconds(1);
+
+    private static DateTime? _idleSince;
     private static bool _isExiting;
 
     public static bool IsRequested { get; private set; }
     public static bool IsForUpdate { get; private set; }
+
+    /// <summary>Gets the number of players, including the ones who are loading.</summary>
+    public static int PlayersCount => GameNetwork.NetworkPeers?.Count(p => !p.IsServerPeer) ?? 0;
 
     public static void Init()
     {
@@ -30,14 +38,37 @@ internal static class ServerShutdown
     {
         if (!IsRequested
             || _isExiting
-            || Mission.Current != null
             || ServerSideIntermissionManager.Instance.AutomatedBattleState == AutomatedBattleState.StartingNextBattle)
         {
             return;
         }
 
+        if (IsIdle())
+        {
+            Exit(1);
+        }
+        else if (Mission.Current == null)
+        {
+            Exit(ExitDelaySeconds);
+        }
+    }
+
+    private static bool IsIdle()
+    {
+        if (PlayersCount > 0 || HttpCrpgClient.HasPendingRequests)
+        {
+            _idleSince = null;
+            return false;
+        }
+
+        _idleSince ??= DateTime.UtcNow;
+        return DateTime.UtcNow - _idleSince >= IdleDuration;
+    }
+
+    private static void Exit(int delaySeconds)
+    {
         _isExiting = true;
-        TaleWorlds.MountAndBlade.Module.CurrentModule.ShutDownWithDelay("Requested by a command", ExitDelaySeconds);
+        TaleWorlds.MountAndBlade.Module.CurrentModule.ShutDownWithDelay("Requested by a command", delaySeconds);
     }
 
     [UsedImplicitly]

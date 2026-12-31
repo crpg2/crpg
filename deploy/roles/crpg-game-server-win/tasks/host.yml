@@ -32,15 +32,18 @@
       ArchivePath: '{{ crpg_windows_path }}\installed-archive'
   register: crpg_installed_result
 
-- name: create the start script
-  ansible.windows.win_template:
-    src: run-game-server.ps1.j2
-    dest: '{{ crpg_windows_path }}\run-game-server.ps1'
-
-- name: copy the script that sends commands to the servers
+- name: copy the scripts of the servers
   ansible.windows.win_copy:
-    src: Invoke-GameServer.ps1
-    dest: '{{ crpg_windows_path }}\Invoke-GameServer.ps1'
+    src: "{{ item }}"
+    dest: '{{ crpg_windows_path }}\{{ item }}'
+  loop:
+    - run-game-server.ps1
+    - Invoke-GameServer.ps1
+
+- name: create the settings of the servers
+  ansible.windows.win_template:
+    src: settings.ps1.j2
+    dest: '{{ crpg_windows_path }}\settings.ps1'
 
 # The start script copies them to the module, that is replaced by each update.
 - name: create the folder of the configurations
@@ -90,13 +93,25 @@
         path: "{{ crpg_updating_path }}"
         state: touch
 
-    # A match is longer than a round, so the servers that finish theirs close first and the others stay open meanwhile.
+    - name: look for the empty servers
+      ansible.windows.win_powershell:
+        script: "{{ lookup('file', 'Invoke-GameServer.ps1') }}"
+        parameters:
+          ServerPath: "{{ bannerlord_server_path }}"
+          InstancePrefix: "{{ crpg_instance_prefix }}"
+          Names: "{{ crpg_game_server_instances | map(attribute='name') | list }}"
+          Command: ""
+      register: crpg_empty_result
+
+    # The empty servers close right away. A match is longer than a round, so the servers that finish theirs come next and the
+    # others stay open meanwhile.
     - name: close the servers
       include_tasks:
         file: close-servers.yml
         apply:
           tags: always
       loop:
+        - "{{ crpg_empty_result.output | selectattr('version') | selectattr('players', 'equalto', 0) | map(attribute='name') | list }}"
         - "{{ crpg_game_server_instances | selectattr('game_type', 'in', crpg_match_game_types) | map(attribute='name') | list }}"
         - "{{ crpg_game_server_instances | rejectattr('game_type', 'in', crpg_match_game_types) | map(attribute='name') | list }}"
       loop_control:
@@ -172,7 +187,7 @@
         content: "{{ crpg_archive_result.etag }}"
         dest: '{{ crpg_windows_path }}\installed-archive'
 
-- name: create the tasks that start the servers in the desktop session
+- name: create the tasks that start the servers when their user logs on
   community.windows.win_scheduled_task:
     name: "{{ crpg_instance_prefix }}{{ item.name }}"
     actions:
@@ -199,6 +214,9 @@
     state: absent
 
 - import_tasks: enabled-servers.yml
+
+- import_tasks: open-session.yml
+  when: crpg_enabled_names | length > 0
 
 - import_tasks: start-servers.yml
 

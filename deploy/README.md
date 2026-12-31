@@ -131,7 +131,7 @@ vault password: `secret` for production and `secret-beta` for beta.
 Publishing the mod also updates the Windows machines of the `gameservers_win` group, over SSH:
 
 1. The new version is downloaded while people play
-2. The players are warned, and each server closes at the end of its round. Conquest, siege and team deathmatch finish their
+2. The empty servers close right away. The players of the others are warned, and each server closes at the end of its round. Conquest, siege and team deathmatch finish their
    match, and the duel modes close after a minute. The deployment waits for them
 3. The module is replaced, and Bannerlord is updated to its latest version. The previous module is kept in
    `cRPG-previous`, next to `Modules`
@@ -146,16 +146,24 @@ If it is interrupted, the servers that closed stay closed. To resume it, or to r
 CRPG_REPO_PATH=/mnt/c/<path of the repository> bash script/deploy.sh production playbook.yml --tags crpg-game-server-update
 ```
 
-The servers run in the desktop session of a user, that has to stay logged on: disconnect from the remote desktop instead of
-signing out. Scheduled tasks start them when that user logs on, and restart them if they stop. To restart one by hand
-without interrupting its round, type `crpg_restart` in its window.
+The servers run in the session of the Windows user `crpg`, that the deployment creates and that logs on by itself when
+Windows starts. Scheduled tasks start them then, and they are restarted if they stop. Nobody has to stay connected. The first
+time, the deployment restarts Windows to open this session, only if no other game server is running.
+
+To restart a server without interrupting its round, run this on the machine in PowerShell as an administrator, for example
+for the beta of `crpg01`:
+
+```powershell
+C:\crpg-beta\Invoke-GameServer.ps1 -ServerPath C:\bannerlord-beta -InstancePrefix crpg01_beta -Names a -Command crpg_restart
+```
 
 A battle server can have a `boost` in its settings: a day and hours, in the time zone of `crpg_happy_hours`, when it runs as
 a boosted battle with another experience multiplier. It restarts at the end of the round to change its name in the list.
 The multipliers and the happy hours only apply to the experience, not to the gold.
 
 The API key, the token and the configurations come from this folder and are installed by the deployment. The changes made on
-the machine are lost. A new configuration is used the next time the server starts.
+the machine are lost. If the mod is the same, the servers are not restarted, and use the new settings the next time they
+start, for example with `crpg_restart`.
 
 ### Turn the beta servers on or off
 
@@ -207,6 +215,7 @@ time to time:
 2. Encrypt it, with `secret-beta` instead of `secret` for beta:
    `ansible-vault encrypt_string --vault-password-file ./secret --stdin-name bannerlord_token < <path of the token>`
 3. Put the result in `inventories/<environment>/group_vars/gameservers_win.yml`
+4. Deploy with `--tags crpg-game-server-update`, then restart the servers with `crpg_restart`
 
 ## Encrypt/Decrypt secret
 

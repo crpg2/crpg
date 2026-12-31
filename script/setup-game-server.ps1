@@ -114,5 +114,5 @@ if (-not $answer.Wait(10000) -or $answer.Result -notlike "SSH-*") {
 $client.Dispose()
 Write-Host "The SSH server answers: $($answer.Result)"
 
-Write-Host "`nREADY. Disconnect from this machine without signing out: the servers run in this session." -ForegroundColor Green
+Write-Host "`nREADY. The deployment does the rest." -ForegroundColor Green
 [void](Stop-Transcript)

@@ -67,9 +67,10 @@ internal class ServerShutdownBehavior : MissionNetwork
             Broadcast(CreateNotification());
         }
 
-        if (_roundController is { CurrentRoundState: MultiplayerRoundState.Ended, IsMatchEnding: false })
+        if (_roundController is { CurrentRoundState: MultiplayerRoundState.Ending or MultiplayerRoundState.Ended, IsMatchEnding: false })
         {
-            // Makes the round controller end the match instead of starting another round.
+            // Makes the round controller end the match instead of starting another round. Set from Ending so that the teams
+            // are not balanced after the last round.
             ReflectionHelper.SetProperty(_roundController, nameof(MultiplayerRoundController.IsMatchEnding), true);
         }
     }
@@ -126,7 +127,6 @@ internal class ServerShutdownBehavior : MissionNetwork
     private bool IsNothingInProgress()
     {
         return _lobbyComponent.CurrentMultiplayerState == MultiplayerGameState.WaitingFirstPlayers // Includes the warmup.
-               || _roundController?.CurrentRoundState == MultiplayerRoundState.WaitingForPlayers
-               || !GameNetwork.NetworkPeers.Any(p => p.IsSynchronized && !p.IsServerPeer);
+               || _roundController?.CurrentRoundState == MultiplayerRoundState.WaitingForPlayers;
     }
 }

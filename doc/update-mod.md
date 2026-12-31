@@ -57,6 +57,9 @@ These changes have to be on master before the version is bumped:
   client and server too
 - `src/Launcher/LauncherVersion.txt`, bumped if the launcher changed. Otherwise `patch.ps1` doesn't publish it
 
+The API is deployed before the game servers, which keep running with the previous version of the mod until the end of their
+round or match. A change of the endpoints they use has to work with both versions, or the players lose these rewards.
+
 ### Regular Patch
 
 1. Optionally, get the latest master and run `.\script\patch.ps1 -Production -CheckOnly`. It exports, builds and checks

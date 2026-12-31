@@ -1,6 +1,46 @@
 ---
 # Installs what the game servers need. Does nothing on a machine that already has it.
 
+- name: create the user of the servers
+  ansible.windows.win_user:
+    name: "{{ crpg_windows_user }}"
+    description: Runs the cRPG game servers
+    password: "{{ crpg_windows_password }}"
+    update_password: always
+    password_never_expires: true
+    user_cannot_change_password: true
+    state: present
+  no_log: true
+
+# By its SID, because the name of the group depends on the language of Windows.
+- name: allow the user of the servers to log on
+  ansible.windows.win_powershell:
+    error_action: stop
+    script: |
+      param([string]$User)
+      $Ansible.Changed = $true
+      try {
+          Add-LocalGroupMember -SID S-1-5-32-545 -Member $User
+      } catch {
+          if ($_.FullyQualifiedErrorId -notlike "MemberExists*") { throw }
+          $Ansible.Changed = $false
+      }
+    parameters:
+      User: "{{ crpg_windows_user }}"
+
+- name: log the user of the servers on when Windows starts
+  community.windows.win_auto_logon:
+    username: "{{ crpg_windows_user }}"
+    password: "{{ crpg_windows_password }}"
+  no_log: true
+
+- name: skip the questions of Windows at the first logon
+  ansible.windows.win_regedit:
+    path: HKLM:\SOFTWARE\Policies\Microsoft\Windows\OOBE
+    name: DisablePrivacyExperience
+    data: 1
+    type: dword
+
 - name: create the folders
   ansible.windows.win_file:
     path: "{{ item }}"
@@ -8,8 +48,9 @@
   loop:
     - "{{ crpg_windows_path }}"
     - "{{ bannerlord_server_path }}"
+    - "{{ bannerlord_data_path }}"
 
-# The start script contains the API key.
+# The settings contain the API key and the token.
 - name: restrict the folder of the deployment
   ansible.windows.win_command:
     argv:
@@ -22,13 +63,16 @@
       - "{{ crpg_windows_user }}:(OI)(CI)RX"
   changed_when: false
 
-- name: let the servers write in their folder
+- name: let the servers write in their folders
   ansible.windows.win_command:
     argv:
       - icacls.exe
-      - "{{ bannerlord_server_path }}"
+      - "{{ item }}"
       - /grant:r
       - "{{ crpg_windows_user }}:(OI)(CI)M"
+  loop:
+    - "{{ bannerlord_server_path }}"
+    - "{{ bannerlord_data_path }}"
   changed_when: false
 
 - name: install the Visual C++ runtime

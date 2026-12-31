@@ -47,7 +47,7 @@ internal static class ServerCommandPipe
         {
             version = typeof(ServerCommandPipe).Assembly.GetName().Version!.ToString(),
             scene = Mission.Current?.SceneName,
-            players = GameNetwork.NetworkPeers?.Count(p => p.IsSynchronized && !p.IsServerPeer) ?? 0,
+            players = ServerShutdown.PlayersCount,
             closing = ServerShutdown.IsRequested,
         });
     }

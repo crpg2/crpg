@@ -64,7 +64,8 @@ internal class CrpgWarmupComponent : MultiplayerWarmupComponent
 
     public override void OnPreDisplayMissionTick(float dt)
     {
-        if (!GameNetwork.IsServer)
+        if (!GameNetwork.IsServer
+            || LobbyComponentReflection.CurrentMultiplayerState == MissionLobbyComponent.MultiplayerGameState.Ending)
         {
             return;
         }
