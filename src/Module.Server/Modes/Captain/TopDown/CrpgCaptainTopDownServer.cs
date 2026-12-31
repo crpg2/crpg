@@ -175,6 +175,7 @@ internal class CrpgCaptainTopDownServer : MissionNetwork
     {
         CaptainAutopilot.Stop(missionPeer);
         characters.IsViewOpen = false;
+        characters.MustChooseCharacter = false;
         characters.IsMainCaptainSheltered &= missionPeer.ControlledAgent != characters.MainCaptain;
         characters.HasChanged = true;
     }
@@ -237,12 +238,14 @@ internal class CrpgCaptainTopDownServer : MissionNetwork
         {
             characters.HasChanged |= characters.IsViewOpen;
             characters.IsViewOpen = false;
+            characters.MustChooseCharacter = false;
             return;
         }
 
         missionPeer.ControlledAgent = null;
         TakeOver(missionPeer, nextAgent);
         OpenView(missionPeer, characters);
+        characters.MustChooseCharacter = true;
     }
 
     private void UpdateMainCaptain(MissionPeer missionPeer, CaptainCharacters characters, IEnumerable<Formation> formations)
@@ -282,6 +285,7 @@ internal class CrpgCaptainTopDownServer : MissionNetwork
         LeaveCharacter(missionPeer, characters);
         TakeOver(missionPeer, agent);
         characters.IsViewOpen = false;
+        characters.MustChooseCharacter = false;
         characters.IsMainCaptainSheltered = agent != characters.MainCaptain;
         characters.HasChanged = true;
     }
@@ -325,6 +329,7 @@ internal class CrpgCaptainTopDownServer : MissionNetwork
         GameNetwork.WriteMessage(new UpdateCaptainCharacters
         {
             IsViewOpen = characters.IsViewOpen,
+            MustChooseCharacter = characters.MustChooseCharacter,
             MainCaptainIndex = characters.MainCaptain.IsActive() ? characters.MainCaptain.Index : UpdateCaptainCharacters.NoAgentIndex,
             Subcaptains = SpawningBehavior!.GetFormations(missionPeer)
                 .GroupBy(f => f.formation, f => f.number)

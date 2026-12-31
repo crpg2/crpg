@@ -16,6 +16,10 @@ internal class CaptainTopDownVm : ViewModel
     private readonly Action<Agent> _play;
     private bool _isActive;
     private bool _isHintVisible;
+    private bool _mustChooseCharacter;
+    private string _choice = string.Empty;
+    private string _choiceWithCaptain = string.Empty;
+    private string _choiceWithoutCaptain = string.Empty;
     private string _help = string.Empty;
     private string _hint = string.Empty;
 
@@ -42,6 +46,21 @@ internal class CaptainTopDownVm : ViewModel
     {
         get => _isHintVisible;
         set => SetField(ref _isHintVisible, value, nameof(IsHintVisible));
+    }
+
+    /// <summary>Whether the captain is told to choose who to play, since their character died.</summary>
+    [DataSourceProperty]
+    public bool MustChooseCharacter
+    {
+        get => _mustChooseCharacter;
+        set => SetField(ref _mustChooseCharacter, value, nameof(MustChooseCharacter));
+    }
+
+    [DataSourceProperty]
+    public string Choice
+    {
+        get => _choice;
+        set => SetField(ref _choice, value, nameof(Choice));
     }
 
     [DataSourceProperty]
@@ -75,6 +94,8 @@ internal class CaptainTopDownVm : ViewModel
 
     public void Open(GameKey? viewKey)
     {
+        _choiceWithCaptain = AddKey(new TextObject("{=0Q5uHePe}You died. Click on a Takeover button, or press {KEY} to play your captain."), viewKey);
+        _choiceWithoutCaptain = new TextObject("{=boUClcbc}You died. Click on a Takeover button to play another character.").ToString();
         Help = AddKey(new TextObject("{=kIUOocxx}Click on Takeover to play the subcaptain of a formation. Press {KEY} to go back to your character."), viewKey);
         IsActive = true;
     }
@@ -86,11 +107,13 @@ internal class CaptainTopDownVm : ViewModel
     }
 
     /// <param name="topDown">Characters of the captain.</param>
-    /// <param name="playedAgent">The one they play.</param>
+    /// <param name="playedAgent">The one they play. Null if they have to choose one.</param>
     /// <param name="camera">Camera of the view.</param>
     /// <param name="areCardsOnSides">False with a gamepad, which moves the cards of the order bar.</param>
     public void Update(CrpgCaptainTopDownClient topDown, Agent? playedAgent, Camera camera, bool areCardsOnSides)
     {
+        MustChooseCharacter = topDown.MustChooseCharacter;
+        Choice = topDown.MainCaptain?.IsActive() == true ? _choiceWithCaptain : _choiceWithoutCaptain;
         List<(int? formationNumber, Agent agent)> characters = topDown.Subcaptains
             .Select(s => ((int?)s.formationNumber, s.agent))
             .ToList();

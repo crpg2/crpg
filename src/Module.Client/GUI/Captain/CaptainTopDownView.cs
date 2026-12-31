@@ -131,7 +131,9 @@ internal class CaptainTopDownView : MissionView, IUseKeyBinder
         if (_topDown.IsOpen)
         {
             ReportCameraMoves();
-            _dataSource.Update(_topDown, GameNetwork.MyPeer.ControlledAgent, MissionScreen.CombatCamera, !TaleWorlds.InputSystem.Input.IsGamepadActive);
+            // The character they get by default when theirs dies isn't shown as played, because they still have to click on it.
+            Agent? playedAgent = _topDown.MustChooseCharacter ? null : GameNetwork.MyPeer.ControlledAgent;
+            _dataSource.Update(_topDown, playedAgent, MissionScreen.CombatCamera, !TaleWorlds.InputSystem.Input.IsGamepadActive);
         }
 
         bool isHintVisible = _viewKey != null && _topDown.CanOpen && !BannerlordConfig.HideBattleUI;

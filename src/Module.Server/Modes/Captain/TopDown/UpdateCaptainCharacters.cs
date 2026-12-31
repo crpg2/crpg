@@ -13,6 +13,9 @@ internal sealed class UpdateCaptainCharacters : GameNetworkMessage
 
     public bool IsViewOpen { get; set; }
 
+    /// <summary>Whether their character died and they haven't chosen the next one yet.</summary>
+    public bool MustChooseCharacter { get; set; }
+
     /// <summary><see cref="NoAgentIndex"/> if they are dead.</summary>
     public int MainCaptainIndex { get; set; } = NoAgentIndex;
 
@@ -22,6 +25,7 @@ internal sealed class UpdateCaptainCharacters : GameNetworkMessage
     protected override void OnWrite()
     {
         WriteBoolToPacket(IsViewOpen);
+        WriteBoolToPacket(MustChooseCharacter);
         WriteAgentIndexToPacket(MainCaptainIndex);
         WriteIntToPacket(Subcaptains.Count, NumberCompressionInfo);
         foreach (var (formationNumber, agentIndex) in Subcaptains)
@@ -35,6 +39,7 @@ internal sealed class UpdateCaptainCharacters : GameNetworkMessage
     {
         bool bufferReadValid = true;
         IsViewOpen = ReadBoolFromPacket(ref bufferReadValid);
+        MustChooseCharacter = ReadBoolFromPacket(ref bufferReadValid);
         MainCaptainIndex = ReadAgentIndexFromPacket(ref bufferReadValid);
         int count = ReadIntFromPacket(NumberCompressionInfo, ref bufferReadValid);
         List<(int formationNumber, int agentIndex)> subcaptains = new(count);
