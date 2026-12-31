@@ -6,6 +6,11 @@
   apt:
     name: rsync
 
+- name: remove what an interrupted upload left
+  file:
+    path: "~{{ ansible_user }}/crpg-upload"
+    state: absent
+
 - name: create the folder of the uploads
   file:
     path: "~{{ ansible_user }}/crpg-upload"
@@ -21,7 +26,7 @@
     lists=$(mktemp -d)
     trap 'rm -rf "$lists"' EXIT
     find . -type f -printf '%s %P\n' | sort -rn | cut -d ' ' -f 2- | split -e -n r/4 - "$lists/"
-    find "$lists" -type f -print0 | xargs -r -0 -P 4 -I{} rsync --files-from={} --times --partial --stats \
+    find "$lists" -type f -print0 | xargs -r -0 -P 4 -I{} rsync --files-from={} --times --stats \
       "--compare-dest={{ crpg_ui_path }}/" ./ "{{ ansible_user }}@{{ inventory_hostname }}:crpg-upload/" |
       awk '{ gsub(",", "") }
         /^Number of regular files transferred/ { files += $NF }
@@ -39,13 +44,15 @@
   debug:
     msg: "{{ crpg_upload_result.stdout }}"
 
+# The identical files keep their date, so that the game servers don't update to the version they already have.
 - name: publish the files
   shell: |
+    set -eo pipefail
     find . -type f -print0 | while IFS= read -r -d '' file; do
       mkdir -p "$(dirname "{{ crpg_ui_path }}/$file")"
       chown nginx:nginx "$file"
       chmod 644 "$file"
-      mv -f "$file" "{{ crpg_ui_path }}/$file"
+      cmp -s "$file" "{{ crpg_ui_path }}/$file" || mv -f "$file" "{{ crpg_ui_path }}/$file"
     done
     chown nginx:nginx "{{ crpg_ui_path }}"/*/
   args:

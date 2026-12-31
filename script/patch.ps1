@@ -197,6 +197,7 @@ try {
         $deployArgs += "--skip-tags", "crpg-launcher"
     }
     if ($ModOnly) {
+        # TODO: add crpg-game-server-linux when the Linux servers are back, see inventories/production/hosts.
         $deployArgs += "--tags", "crpg-game-client,crpg-game-server-win"
     }
     $playbook = if ($CheckOnly) { "checks.yml" } else { "playbook.yml" }

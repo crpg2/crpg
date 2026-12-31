@@ -26,7 +26,11 @@ fi
 
 # The default congestion control slows down at each lost packet, which makes the uploads two to four times slower. This one is
 # kept until WSL restarts.
-modprobe tcp_bbr 2> /dev/null && sysctl -qw net.ipv4.tcp_congestion_control=bbr || echo "The uploads will be slower: BBR is not available"
+enable_bbr="modprobe tcp_bbr && sysctl -qw net.ipv4.tcp_congestion_control=bbr"
+sudo -n sh -c "$enable_bbr" 2> /dev/null || true
+if [ "$(cat /proc/sys/net/ipv4/tcp_congestion_control)" != bbr ]; then
+  echo "The uploads will be slower. To speed them up until WSL restarts, run: sudo sh -c '$enable_bbr'"
+fi
 
 export ANSIBLE_CONFIG=./ansible.cfg
 export ANSIBLE_VAULT_PASSWORD_FILE="$CRPG_REPO_PATH/deploy/secret"
