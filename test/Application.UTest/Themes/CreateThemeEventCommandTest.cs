@@ -177,6 +177,7 @@ public class CreateThemeEventCommandTest : TestBase
             GoldMultiplier = 1.0f,
             ExpMultiplier = 1.0f,
             ActiveFromUtc = DateTimeOffset.UtcNow,
+            MinimumThemedItemsEquipped = 1,
         };
 
         var result = validator.Validate(command);
@@ -302,6 +303,7 @@ public class CreateThemeEventCommandTest : TestBase
             GoldMultiplier = 1.0f,
             ExpMultiplier = 1.0f,
             ActiveFromUtc = DateTimeOffset.UtcNow,
+            MinimumThemedItemsEquipped = 1,
         };
 
         var result = validator.Validate(command);
@@ -368,5 +370,101 @@ public class CreateThemeEventCommandTest : TestBase
 
         Assert.That(result.Data, Is.Not.Null);
         Assert.That(result.Data!.Id, Is.GreaterThan(0));
+    }
+
+    [Test]
+    public void Should_reject_an_event_that_players_without_themed_items_would_qualify_for()
+    {
+        // Arrange
+        var command = new CreateThemeEventCommand
+        {
+            Name = "Test",
+            ActiveFromUtc = DateTimeOffset.UtcNow,
+            RequiredEquipmentSlotsMatchingTheme = [],
+            MinimumThemedItemsEquipped = null,
+        };
+
+        // Act
+        var result = new CreateThemeEventCommand.Validator().Validate(command);
+
+        // Assert
+        Assert.That(result.Errors.Select(e => e.PropertyName), Is.EqualTo(new[] { nameof(command.MinimumThemedItemsEquipped) }));
+    }
+
+    [Test]
+    public void Should_reject_an_event_with_a_minimum_below_one_themed_item()
+    {
+        // Arrange
+        var command = new CreateThemeEventCommand
+        {
+            Name = "Test",
+            ActiveFromUtc = DateTimeOffset.UtcNow,
+            RequiredEquipmentSlotsMatchingTheme = [ThemeEquipmentSlot.Head],
+            MinimumThemedItemsEquipped = 0,
+        };
+
+        // Act
+        var result = new CreateThemeEventCommand.Validator().Validate(command);
+
+        // Assert
+        Assert.That(result.Errors.Select(e => e.PropertyName), Is.EqualTo(new[] { nameof(command.MinimumThemedItemsEquipped) }));
+    }
+
+    [Test]
+    public void Should_accept_an_event_that_only_requires_themed_slots()
+    {
+        // Arrange
+        var command = new CreateThemeEventCommand
+        {
+            Name = "Test",
+            ActiveFromUtc = DateTimeOffset.UtcNow,
+            RequiredEquipmentSlotsMatchingTheme = [ThemeEquipmentSlot.Head],
+            MinimumThemedItemsEquipped = null,
+        };
+
+        // Act
+        var result = new CreateThemeEventCommand.Validator().Validate(command);
+
+        // Assert
+        Assert.That(result.IsValid, Is.True);
+    }
+
+    [Test]
+    public void Should_reject_an_event_that_requires_more_themed_items_than_a_player_can_equip()
+    {
+        // Arrange
+        var command = new CreateThemeEventCommand
+        {
+            Name = "Test",
+            ActiveFromUtc = DateTimeOffset.UtcNow,
+            RequiredEquipmentSlotsMatchingTheme = [],
+            MinimumThemedItemsEquipped = 13,
+        };
+
+        // Act
+        var result = new CreateThemeEventCommand.Validator().Validate(command);
+
+        // Assert
+        Assert.That(result.Errors.Select(e => e.PropertyName), Is.EqualTo(new[] { nameof(command.MinimumThemedItemsEquipped) }));
+    }
+
+    [Test]
+    public void Should_reject_an_event_that_requires_more_weapons_than_a_player_can_equip()
+    {
+        // Arrange
+        var sixWeapons = Enumerable.Repeat(ThemeEquipmentSlot.Weapon, 6).ToList();
+        var command = new CreateThemeEventCommand
+        {
+            Name = "Test",
+            ActiveFromUtc = DateTimeOffset.UtcNow,
+            RequiredEquipmentSlotsMatchingTheme = sixWeapons,
+            MinimumThemedItemsEquipped = null,
+        };
+
+        // Act
+        var result = new CreateThemeEventCommand.Validator().Validate(command);
+
+        // Assert
+        Assert.That(result.Errors.Select(e => e.PropertyName), Is.EqualTo(new[] { nameof(command.RequiredEquipmentSlotsMatchingTheme) }));
     }
 }

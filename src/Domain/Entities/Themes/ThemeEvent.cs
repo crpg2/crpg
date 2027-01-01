@@ -4,6 +4,12 @@ namespace Crpg.Domain.Entities.Themes;
 
 public class ThemeEvent : AuditableEntity
 {
+    /// <summary>The number of item slots a character has.</summary>
+    public const int MaxThemedItems = 12;
+
+    /// <summary>The number of those slots that can hold a weapon or a banner.</summary>
+    public const int MaxThemedWeapons = 5;
+
     public ThemeEvent(
             string name,
             float goldMultiplier,

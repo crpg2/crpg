@@ -46,6 +46,15 @@ public class UpdateThemeEventCommand : IMediatorRequest<ThemeEventViewModel>
                 .WithMessage("ActiveUntilUTC must be UTC.")
                 .Must((cmd, until) => until == null || until > cmd.ActiveFromUtc)
                 .WithMessage("ActiveUntilUtc must be after ActiveFromUtc.");
+
+            RuleFor(t => t.MinimumThemedItemsEquipped)
+                .Must((cmd, minimum) => (minimum ?? cmd.RequiredEquipmentSlotsMatchingTheme.Count) >= 1)
+                .WithMessage("The event must require at least one themed item.")
+                .LessThanOrEqualTo(ThemeEvent.MaxThemedItems);
+
+            RuleFor(t => t.RequiredEquipmentSlotsMatchingTheme)
+                .Must(slots => slots.Count(slot => slot == ThemeEquipmentSlot.Weapon) <= ThemeEvent.MaxThemedWeapons)
+                .WithMessage($"The event can't require more than {ThemeEvent.MaxThemedWeapons} themed weapons.");
         }
     }
 

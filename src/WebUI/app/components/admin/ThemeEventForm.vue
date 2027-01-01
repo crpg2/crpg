@@ -16,6 +16,7 @@ const emit = defineEmits<{
 }>()
 
 const MAX_WEAPON_SLOTS = 5
+const MAX_THEMED_ITEMS = 12
 
 const toInputValue = (date?: Date | string | null): string => {
   if (!date) {
@@ -41,7 +42,7 @@ const buildModel = () => {
     activeUntilUtc: toInputValue(props.event?.activeUntilUtc),
     requiredNonWeaponSlots: requiredSlots.filter(slot => slot !== THEME_EQUIPMENT_SLOT.Weapon),
     requiredThemedWeapons: requiredSlots.filter(slot => slot === THEME_EQUIPMENT_SLOT.Weapon).length,
-    minimumThemedItemsEquipped: props.event?.minimumThemedItemsEquipped ?? null,
+    minimumThemedItemsEquipped: props.event?.minimumThemedItemsEquipped ?? 1,
   }
 }
 
@@ -172,7 +173,8 @@ const onSubmit = () => {
     >
       <UInputNumber
         v-model="model.minimumThemedItemsEquipped"
-        :min="0"
+        :min="1"
+        :max="MAX_THEMED_ITEMS"
         size="xl"
         class="w-full"
       />

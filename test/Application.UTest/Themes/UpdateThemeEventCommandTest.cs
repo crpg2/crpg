@@ -231,6 +231,82 @@ public class UpdateThemeEventCommandTest : TestBase
         Assert.That(result.Errors.Any(e => e.PropertyName == "ActiveUntilUtc"), Is.True);
     }
 
+    [Test]
+    public void Should_reject_an_event_that_players_without_themed_items_would_qualify_for()
+    {
+        // Arrange
+        var command = CreateDefaultUpdateThemeEventCommand(
+            requiredEquipmentSlotsMatchingTheme: [],
+            minimumThemedItemsEquipped: null);
+
+        // Act
+        var result = new UpdateThemeEventCommand.Validator().Validate(command);
+
+        // Assert
+        Assert.That(result.Errors.Select(e => e.PropertyName), Is.EqualTo(new[] { nameof(command.MinimumThemedItemsEquipped) }));
+    }
+
+    [Test]
+    public void Should_reject_an_event_with_a_minimum_below_one_themed_item()
+    {
+        // Arrange
+        var command = CreateDefaultUpdateThemeEventCommand(
+            requiredEquipmentSlotsMatchingTheme: [ThemeEquipmentSlot.Head],
+            minimumThemedItemsEquipped: 0);
+
+        // Act
+        var result = new UpdateThemeEventCommand.Validator().Validate(command);
+
+        // Assert
+        Assert.That(result.Errors.Select(e => e.PropertyName), Is.EqualTo(new[] { nameof(command.MinimumThemedItemsEquipped) }));
+    }
+
+    [Test]
+    public void Should_accept_an_event_that_only_requires_themed_slots()
+    {
+        // Arrange
+        var command = CreateDefaultUpdateThemeEventCommand(
+            requiredEquipmentSlotsMatchingTheme: [ThemeEquipmentSlot.Head],
+            minimumThemedItemsEquipped: null);
+
+        // Act
+        var result = new UpdateThemeEventCommand.Validator().Validate(command);
+
+        // Assert
+        Assert.That(result.IsValid, Is.True);
+    }
+
+    [Test]
+    public void Should_reject_an_event_that_requires_more_themed_items_than_a_player_can_equip()
+    {
+        // Arrange
+        var command = CreateDefaultUpdateThemeEventCommand(
+            requiredEquipmentSlotsMatchingTheme: [],
+            minimumThemedItemsEquipped: 13);
+
+        // Act
+        var result = new UpdateThemeEventCommand.Validator().Validate(command);
+
+        // Assert
+        Assert.That(result.Errors.Select(e => e.PropertyName), Is.EqualTo(new[] { nameof(command.MinimumThemedItemsEquipped) }));
+    }
+
+    [Test]
+    public void Should_reject_an_event_that_requires_more_weapons_than_a_player_can_equip()
+    {
+        // Arrange
+        var sixWeapons = Enumerable.Repeat(ThemeEquipmentSlot.Weapon, 6).ToList();
+        var command = CreateDefaultUpdateThemeEventCommand(
+            requiredEquipmentSlotsMatchingTheme: sixWeapons,
+            minimumThemedItemsEquipped: null);
+
+        // Act
+        var result = new UpdateThemeEventCommand.Validator().Validate(command);
+
+        // Assert
+        Assert.That(result.Errors.Select(e => e.PropertyName), Is.EqualTo(new[] { nameof(command.RequiredEquipmentSlotsMatchingTheme) }));
+    }
+
     private static UpdateThemeEventCommand CreateDefaultUpdateThemeEventCommand(
             int id = 1,
             string name = "Theme event",
