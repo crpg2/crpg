@@ -69,6 +69,38 @@
   loop_control:
     label: "{{ item.name }}"
 
+# They would keep the files of the module open during the update. Their start script ends by itself, because they have no port
+# in the settings anymore.
+- name: get the servers that are not in the list anymore
+  ansible.windows.win_powershell:
+    script: |
+      param([string]$TaskPrefix, [string[]]$Names)
+      $Ansible.Changed = $false
+      foreach ($task in Get-ScheduledTask) {
+          if ($task.TaskName -match "^$([regex]::Escape($TaskPrefix))([a-z]+)$" -and $Matches[1] -notin $Names) {
+              $Matches[1]
+          }
+      }
+    parameters:
+      TaskPrefix: "{{ crpg_instance_prefix }}"
+      Names: "{{ crpg_game_server_instances | map(attribute='name') | list }}"
+  register: crpg_removed_result
+
+- name: close the servers that are not in the list anymore
+  include_tasks:
+    file: close-servers.yml
+    apply:
+      tags: always
+  vars:
+    crpg_closing_names: "{{ crpg_removed_result.output }}"
+  when: crpg_removed_result.output | length > 0
+
+- name: remove the tasks that start them
+  community.windows.win_scheduled_task:
+    name: "{{ crpg_instance_prefix }}{{ item }}"
+    state: absent
+  loop: "{{ crpg_removed_result.output }}"
+
 - name: update the servers
   when: crpg_archive_result.etag != crpg_installed_result.result
   block:

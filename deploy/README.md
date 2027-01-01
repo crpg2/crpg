@@ -144,6 +144,9 @@ Publishing the mod also updates the Windows machines of the `gameservers_win` gr
 The servers of a machine share the same files, so they are all closed until the last one has finished. The ones that
 finish a match are closed first, and the others stay open meanwhile.
 
+The servers of each machine are listed in its `inventories/<environment>/host_vars` file. The next deployment starts the
+ones that were added. The ones that were removed close the same way and don't start again.
+
 If it is interrupted, the servers that closed stay closed. To resume it, or to retry it alone, run this in the clone:
 
 ```bash
