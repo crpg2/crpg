@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Crpg.Application.Common.Interfaces;
 using Crpg.Application.Common.Mediator;
 using Crpg.Application.Common.Results;
@@ -2816,9 +2817,19 @@ public record SeedDataCommand : IMediatorRequest
             var dbThemesById = await _db.Themes.ToDictionaryAsync(t => t.Id, cancellationToken);
             var themes = new Dictionary<int, Theme>(dbThemesById);
 
+            var themesByReworkedItemFamily = dbItemsById.Values
+                .Where(i => !itemsById.ContainsKey(i.Id))
+                .ToLookup(i => GetBaseIdWithoutVersion(i.BaseId), i => i.Themes);
+
             foreach (ItemCreation item in itemsById.Values)
             {
                 Item itemToCreate = ItemCreationToItem(item, themes);
+                if (!dbItemsById.ContainsKey(item.Id))
+                {
+                    var previousThemes = themesByReworkedItemFamily[GetBaseIdWithoutVersion(item.BaseId)].SelectMany(t => t);
+                    itemToCreate.Themes = itemToCreate.Themes.Union(previousThemes).ToList();
+                }
+
                 CreateOrUpdateItem(dbItemsById, itemToCreate);
             }
 
@@ -2841,6 +2852,9 @@ public record SeedDataCommand : IMediatorRequest
             }
         }
 
+        /// <summary>Reworking an item gives it a new version suffix (e.g. crpg_voulge_v2 becomes crpg_voulge_v3).</summary>
+        private static string GetBaseIdWithoutVersion(string baseId) => Regex.Replace(baseId, @"_v\d+$", string.Empty);
+
         private void CreateOrUpdateItem(Dictionary<string, Item> dbItemsByMbId, Item item)
         {
             if (dbItemsByMbId.TryGetValue(item.Id, out Item? dbItem))
@@ -2856,7 +2870,8 @@ public record SeedDataCommand : IMediatorRequest
                 dbItem.SecondaryWeapon = item.SecondaryWeapon;
                 dbItem.TertiaryWeapon = item.TertiaryWeapon;
                 // Preserve themes already on the item (e.g. tagged through the API). Only add themes coming from the
-                // items source that aren't present yet; never remove. Themes are dropped only when the item is removed.
+                // items source that aren't present yet; never remove. Themes are dropped only when the item is removed
+                // without being replaced by a new version.
                 foreach (var theme in item.Themes)
                 {
                     if (dbItem.Themes.All(t => t.Id != theme.Id))
