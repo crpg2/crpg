@@ -1,4 +1,5 @@
 ﻿using Crpg.Module.Helpers;
+using Crpg.Module.Modes.Captain;
 using TaleWorlds.Core;
 using TaleWorlds.Library;
 using TaleWorlds.MountAndBlade;
@@ -15,6 +16,24 @@ internal class CrpgAgentApplyDamageModel : MultiplayerAgentApplyDamageModel
     public CrpgAgentApplyDamageModel(CrpgConstants constants)
     {
         _constants = constants;
+    }
+
+    /// <summary>In captain mode, applies the friendly fire setting to the missiles of bots: the game only does it for players.</summary>
+    public override float ApplyDamageReductions(
+        in AttackInformation attackInformation,
+        in AttackCollisionData collisionData,
+        float baseDamage)
+    {
+        float damage = base.ApplyDamageReductions(attackInformation, collisionData, baseDamage);
+        if (attackInformation.IsFriendlyFire
+            && attackInformation.IsAttackerAIControlled
+            && collisionData.IsMissile
+            && Mission.Current.GetMissionBehavior<CrpgCaptainClient>() != null)
+        {
+            damage *= MultiplayerOptions.OptionType.FriendlyFireDamageRangedFriendPercent.GetIntValue() / 100f;
+        }
+
+        return damage;
     }
 
     public override float ApplyGeneralDamageModifiers(
