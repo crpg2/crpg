@@ -72,11 +72,8 @@ internal class DatadogGameServerStatsService : IGameServerStatsService
 
             var res = await _ddHttpClient.GetFromJsonAsync<DatadogQueryResponse>("api/v1/query?" + queryStr, cancellationToken);
 
-            double latestTimestamp;
-
             foreach (var serie in res!.Series)
             {
-                latestTimestamp = serie.PointList.Max(point => (int)point[0]!);
                 string? regionStr = GetTagValue(serie, "region");
                 string? instanceAliasStr = GetTagValue(serie, "instance")?[^1..];
 
@@ -84,11 +81,7 @@ internal class DatadogGameServerStatsService : IGameServerStatsService
                 {
                     if (Enum.TryParse(instanceAliasStr, ignoreCase: true, out GameModeAlias instanceAlias))
                     {
-                        var pointsInLast15Minutes = serie.PointList
-                            .Where(point => point[1] != null && latestTimestamp - point[0] <= 600 * 1000)
-                            .Select(point => (int)point[1]!);
-
-                        int maxPlayingCount = pointsInLast15Minutes.Any() ? pointsInLast15Minutes.Max() : 0;
+                        int maxPlayingCount = serie.PointList.Max(point => (int?)point[1]) ?? 0;
 
                         serverStats.Total.PlayingCount += maxPlayingCount;
 

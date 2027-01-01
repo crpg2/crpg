@@ -96,22 +96,6 @@
   loop_control:
     label: "{{ item.framework }}"
 
-# win_package downloads the agent before it looks for the service.
-- name: look for the Datadog agent
-  ansible.windows.win_service_info:
-    name: datadogagent
-  register: crpg_datadog_service_result
-  when: datadog_api_key is defined
-
-# The servers send their number of players to it, and the website gets it from Datadog.
-- name: install the Datadog agent
-  ansible.windows.win_package:
-    path: https://windows-agent.datadoghq.com/datadog-agent-7-latest.amd64.msi
-    arguments: ["APIKEY={{ datadog_api_key | trim }}"]
-    state: present
-  no_log: true
-  when: datadog_api_key is defined and not crpg_datadog_service_result.exists
-
 - name: download SteamCMD
   ansible.windows.win_get_url:
     url: https://steamcdn-a.akamaihd.net/client/installer/steamcmd.zip
