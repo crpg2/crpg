@@ -4,7 +4,7 @@ using TaleWorlds.MountAndBlade;
 
 namespace Crpg.Module.Modes.Captain.Ai;
 
-/// <summary>Finds where formations can go. Agents die outside the boundaries of the map and under water.</summary>
+/// <summary>Finds where formations can go: inside the boundaries of the map, because agents die outside, and out of deep water.</summary>
 internal static class CaptainGround
 {
     /// <summary>Room for the men around the middle of the formation.</summary>
@@ -13,7 +13,7 @@ internal static class CaptainGround
     private const float MinHeight = 2.5f;
     private const int Directions = 12;
 
-    /// <summary>Men drown once their chest is under water.</summary>
+    /// <summary>Deeper, men can't fight normally: missiles disappear under water.</summary>
     private const float MaxWaterDepth = 0.7f;
 
     private static readonly Vec2[] MarginOffsets = { new(0f, 0f), new(1f, 0f), new(-1f, 0f), new(0f, 1f), new(0f, -1f) };
