@@ -18,6 +18,7 @@ if [ -f "$CRPG_REPO_PATH/$launcher" ]; then
   cp "$CRPG_REPO_PATH/$launcher" "$launcher"
 fi
 
+export SSH_AUTH_SOCK="${SSH_AUTH_SOCK:-$HOME/.ssh/agent.sock}"
 if [ "$playbook" = playbook.yml ] && ! ssh-add -l > /dev/null 2>&1; then
   eval "$(ssh-agent -s)" > /dev/null
   trap 'ssh-agent -k > /dev/null' EXIT

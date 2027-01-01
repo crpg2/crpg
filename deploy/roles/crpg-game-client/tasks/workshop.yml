@@ -46,13 +46,18 @@
       delegate_to: localhost
       become: false
 
-    # The uploader exits with 0 even when it fails.
+    # The uploader exits with 0 even when it fails. The deployment fails after the block, once the answer is shown.
     - name: Upload mod to Steam Workshop
       shell: 'script -qc "\"{{ crpg_game_client_local_path }}/bin/Win64_Shipping_Client/TaleWorlds.MountAndBlade.SteamWorkshop.exe\" \"{{ crpg_game_client_windows_path }}\\WorkshopUpdate.xml\"" /dev/null'
       delegate_to: localhost
       become: false
       register: crpg_workshop_result
       failed_when: "'Uploading done!' not in crpg_workshop_result.stdout"
+      ignore_errors: true
+
+    - name: Show the answer of the Steam Workshop
+      debug:
+        msg: "{{ (crpg_workshop_result.stdout_lines | map('trim') | select | list)[-10:] }}"
   always:
     - name: Remove local WorkshopUpdate.xml
       file:
@@ -60,3 +65,8 @@
         state: absent
       delegate_to: localhost
       become: false
+
+- name: Fail if the Steam Workshop didn't get the version
+  fail:
+    msg: v{{ crpg_version }} is deployed everywhere except on the Steam Workshop. Retry with --tags crpg-workshop.
+  when: crpg_workshop_result is failed
