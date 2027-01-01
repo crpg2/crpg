@@ -238,7 +238,13 @@ internal class CrpgBattleClient : MissionMultiplayerGameModeBaseClient, ICommand
             return 0;
         }
 
-        int warningTimer = MathF.Ceiling(30.0f - timerEnd - RoundComponent.RemainingRoundTime);
+        bool hasFlagSpawnedEarly = GameType != MultiplayerGameType.Skirmish && _flags.Any(f => !f.IsDeactivated);
+        if (hasFlagSpawnedEarly)
+        {
+            return 0;
+        }
+
+        int warningTimer = MathF.Ceiling(RoundComponent.RemainingRoundTime - timerStart);
         if (!_notifiedForFlagRemoval)
         {
             _notifiedForFlagRemoval = true;
