@@ -12,6 +12,8 @@ namespace Crpg.Module.Modes.Captain;
 /// them by priority, positions last. With hundreds of bots they are always full, so positions arrive seconds late and bots
 /// teleport, mostly for spectators. This changes the function of Game.dll that sends them: everyone gets the rate of living
 /// players, and more packets while they are full, up to <see cref="CrpgServerConfiguration.CaptainMaxPacketsPerFrame"/>.
+/// The rate is the tick rate the server was launched with: eliminated players don't follow <c>set_server_tickrate</c>, nor the
+/// slowdown of living ones with <c>/serverbandwidthlimitmbps</c>.
 /// </summary>
 internal static class CaptainNetworkPatch
 {
@@ -21,7 +23,13 @@ internal static class CaptainNetworkPatch
     private const string SpectatorIntervalCode = "F2 44 0F 10 0D ?? ?? ?? ?? 0F 57 FF F2 44 0F 10 05 ?? ?? ?? ??";
 
     /// <summary>Calls the function that sends one packet, and calls it again up to 30 times while it returns true.</summary>
-    private const string SendPacketCode = "48 8B CB E8 ?? ?? ?? ?? FF C7 84 C0 74 05 83 FF 1E 7C";
+    private const string SendPacketCode = "48 8D 94 24 A0 00 00 00 48 8B CB E8 ?? ?? ?? ?? FF C7 84 C0 74 05 83 FF 1E 7C";
+
+    /// <summary>Resets <see cref="ClientPacketsSentThisFrame"/>.</summary>
+    private const string PacketsSentCode = "C7 43 34 00 00 00 00 40 84 F6 74";
+
+    /// <summary>Reads <see cref="PacketSizeInBits"/>: the packet is at 0xA0 on the stack, see <see cref="SendPacketCode"/>.</summary>
+    private const string PacketSizeCode = "8B 84 24 68 06 00 00 01 43 4C FF 43 48";
 
     private const double SpectatorInterval = 1.0 / 30.0;
     private const int MinTickRate = 60;
@@ -82,7 +90,12 @@ internal static class CaptainNetworkPatch
         Marshal.Copy(library.BaseAddress, code, 0, code.Length);
 
         IntPtr intervalOffset = library.BaseAddress + FindCode(code, SpectatorIntervalCode) + 17;
-        IntPtr sendPacketOffset = library.BaseAddress + FindCode(code, SendPacketCode) + 4;
+        IntPtr sendPacketOffset = library.BaseAddress + FindCode(code, SendPacketCode) + 12;
+
+        // Only to be sure that the fields are still where SendPacket reads them.
+        FindCode(code, PacketsSentCode);
+        FindCode(code, PacketSizeCode);
+
         double interval = BitConverter.Int64BitsToDouble(Marshal.ReadInt64(ReadTarget(intervalOffset)));
         if (interval != SpectatorInterval)
         {

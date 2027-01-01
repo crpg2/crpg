@@ -1,8 +1,9 @@
 """network.py <players:packets> [...]: speed and traffic of captain mode with 800 bots and real connections.
 
 One server per argument, all at the same time. 100:1,2,3 has 100 players and tries 1, 2 then 3 packets per frame. With 0, the
-network code of the game isn't patched. Needs the .NET 10 SDK. See TestNetwork in CaptainSelfTest.cs and
-FakeClients.cs. Each server gets CRPG_NETWORK_CORES cores of the second half of the processor, and the clients get the last two.
+network code of the game isn't patched, so it can't be tried with other numbers on the same server. Needs the .NET 10 SDK.
+See TestNetwork in CaptainSelfTest.cs and FakeClients.cs. Each server gets CRPG_NETWORK_CORES cores of the second half of the
+processor, and the clients get the last two.
 """
 import os, subprocess, sys, time
 from datetime import datetime, timedelta
@@ -36,6 +37,10 @@ def received(clients, end):
 
 
 def main(variants):
+    for variant in variants:
+        packets = variant.split(':')[1].split(',')
+        if '0' in packets and len(packets) > 1:
+            raise SystemExit(f'The patch stays for as long as the server runs, give 0 its own server: {variant}')
     half = os.cpu_count() // 4  # First core of the second half, with two threads per core.
     if half + CORES * len(variants) > 2 * half - 2:
         raise SystemExit('Not enough cores, lower CRPG_NETWORK_CORES or try fewer variants')
@@ -48,17 +53,19 @@ def main(variants):
         if os.path.exists(results):
             os.remove(results)
         os.environ['CRPG_TEST_MAX_PACKETS'] = packets
-        handle, _ = fleet.launch_test(f'network{players}', 7271 + i, results, '/tickrate 240')  # Like the real servers.
+        handle, pid = fleet.launch_test(f'network{players}', 7271 + i, results, '/tickrate 240')  # Like the real servers.
         keep_on(handle, threads(half + i * CORES, CORES))
         with open(results.replace('.txt', '_clients.txt'), 'w') as output:
             clients = subprocess.Popen(['dotnet', 'run', '--no-build', CLIENTS, '--', str(7271 + i), results, f'{threads(2 * half - 2, 2):x}'], stdout=output)
-        tests.append((variant, results, handle, clients))
+        fleet.check(fleet.k.AssignProcessToJobObject(fleet.JOB, int(clients._handle)))  # They stop with the servers.
+        tests.append((variant, results, handle, clients, pid))
     start, failed = time.time(), False
     try:
-        for variant, results, handle, clients in tests:
+        for variant, results, handle, clients, _ in tests:
             lines, exited = [], False
             while 'DONE' not in lines and not exited and time.time() - start < TIMEOUT:
                 time.sleep(1)
+                fleet.check_connections({pid for *_, pid in tests})
                 exited = fleet.k.WaitForSingleObject(handle, 0) == 0
                 lines = open(results).read().splitlines() if os.path.exists(results) else []
             failed |= report(variant, lines, open(results.replace('.txt', '_clients.txt')).read().splitlines())
