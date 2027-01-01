@@ -129,9 +129,10 @@
     <string id="80yneKQy" text="Расставьте отряды - {TIME}" />
     <string id="W8xOeUBH" text="Выберите отряд щелчком по солдату или его клавишей ({KEYS}), затем проведите мышью по земле, чтобы расставить его. Удерживайте правую кнопку мыши, чтобы повернуть камеру." />
     <string id="07xApKHw" text="Нажмите, когда будете готовы" />
-    <string id="CfSeS3LQ" text="Готово капитанов: {READY}/{REQUIRED}" />
+    <string id="CfSeS3LQ" text="Готовы: {READY}, нужно для начала: {REQUIRED}" />
     <string id="7sILkmlL" text="Вы готовы" />
-    <string id="mLADPDnA" text="Готово капитанов: {READY}/{REQUIRED} - нажмите для отмены" />
+    <string id="mLADPDnA" text="Готовы: {READY}, нужно для начала: {REQUIRED} - нажмите для отмены" />
+    <string id="n4SViTVd" text="Раунд начинается" />
     <string id="DrvjUzct" text="Капитан: режим командира" />
     <string id="SPeWkaTQ" text="Посмотреть на бой сверху в режиме капитана, чтобы командовать отрядами, и вернуться к своему персонажу" />
     <string id="kIUOocxx" text="Щёлкните «Занять», чтобы играть за помощника капитана отряда. Нажмите {KEY}, чтобы вернуться к своему персонажу." />

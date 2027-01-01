@@ -130,9 +130,10 @@
     <string id="80yneKQy" text="部署你的编队 - {TIME}" />
     <string id="W8xOeUBH" text="点击士兵或按编队按键（{KEYS}）选择编队，然后在地面上拖动以部署。按住鼠标右键转动视角。" />
     <string id="07xApKHw" text="准备好后点击" />
-    <string id="CfSeS3LQ" text="已准备的队长：{READY}/{REQUIRED}" />
+    <string id="CfSeS3LQ" text="已准备 {READY} 人，开始需要 {REQUIRED} 人" />
     <string id="7sILkmlL" text="已准备" />
-    <string id="mLADPDnA" text="已准备的队长：{READY}/{REQUIRED} - 点击取消" />
+    <string id="mLADPDnA" text="已准备 {READY} 人，开始需要 {REQUIRED} 人 - 点击取消" />
+    <string id="n4SViTVd" text="回合即将开始" />
     <string id="DrvjUzct" text="队长：指挥官视角" />
     <string id="SPeWkaTQ" text="在队长模式中俯视战场并指挥编队，再按一次返回你的角色" />
     <string id="kIUOocxx" text="点击“接管”即可操控该编队的副队长。按 {KEY} 返回你的角色。" />

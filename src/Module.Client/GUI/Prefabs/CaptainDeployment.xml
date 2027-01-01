@@ -62,7 +62,7 @@
                           UpdateChildrenStates="true"
                           WidthSizePolicy="Fixed"
                           HeightSizePolicy="Fixed"
-                          SuggestedWidth="340"
+                          SuggestedWidth="400"
                           SuggestedHeight="66"
                           HorizontalAlignment="Center"
                           MarginTop="8"

@@ -122,13 +122,24 @@ internal class CaptainDeploymentVm : ViewModel
         _timeNotReady = IsReady ? 0f : _timeNotReady + dt;
         IsPulsing = !IsReady && (deployment.ReadyCount > 0 || _timeNotReady >= PulseDelay);
         ReadyText = (IsReady ? new TextObject("{=7sILkmlL}Ready") : new TextObject("{=07xApKHw}Click when ready")).ToString();
-        TextObject readyCountText = IsReady
-            ? new TextObject("{=mLADPDnA}{READY}/{REQUIRED} captains ready - click to cancel")
-            : new TextObject("{=CfSeS3LQ}{READY}/{REQUIRED} captains ready");
-        readyCountText.SetTextVariable("READY", deployment.ReadyCount);
-        readyCountText.SetTextVariable("REQUIRED", deployment.RequiredReadyCount);
-        ReadyCountText = readyCountText.ToString();
+        ReadyCountText = GetReadyCountText(deployment).ToString();
     }
 
     public void ExecuteToggleReady() => _toggleReady();
+
+    private static TextObject GetReadyCountText(CrpgCaptainDeploymentClient deployment)
+    {
+        if (deployment.ReadyCount >= deployment.RequiredReadyCount)
+        {
+            // From then on, nobody can stop it.
+            return new TextObject("{=n4SViTVd}The round is starting");
+        }
+
+        TextObject text = deployment.IsReady
+            ? new TextObject("{=mLADPDnA}{READY} ready, {REQUIRED} needed to start - click to cancel")
+            : new TextObject("{=CfSeS3LQ}{READY} ready, {REQUIRED} needed to start");
+        text.SetTextVariable("READY", deployment.ReadyCount);
+        text.SetTextVariable("REQUIRED", deployment.RequiredReadyCount);
+        return text;
+    }
 }
