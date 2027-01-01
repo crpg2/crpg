@@ -1,8 +1,11 @@
+using System.Text.Json.Serialization;
 using Crpg.Application.Common.Interfaces;
 using Crpg.Application.Common.Mediator;
 using Crpg.Application.Common.Results;
 using FluentValidation;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using LoggerFactory = Crpg.Logging.LoggerFactory;
 
 namespace Crpg.Application.Items.Commands;
 
@@ -15,6 +18,8 @@ public record AddThemesToItemsCommand : IMediatorRequest
 {
     public IList<string> BaseIds { get; init; } = new List<string>();
     public IList<int> ThemeIds { get; init; } = new List<int>();
+    [JsonIgnore]
+    public int UserId { get; init; }
 
     public class Validator : AbstractValidator<AddThemesToItemsCommand>
     {
@@ -27,6 +32,8 @@ public record AddThemesToItemsCommand : IMediatorRequest
 
     internal class Handler(ICrpgDbContext db) : IMediatorRequestHandler<AddThemesToItemsCommand>
     {
+        private static readonly ILogger Logger = LoggerFactory.CreateLogger<AddThemesToItemsCommand>();
+
         public async ValueTask<Result> Handle(AddThemesToItemsCommand req, CancellationToken cancellationToken)
         {
             var baseIds = req.BaseIds.Distinct().ToList();
@@ -63,6 +70,8 @@ public record AddThemesToItemsCommand : IMediatorRequest
 
             await db.SaveChangesAsync(cancellationToken);
 
+            Logger.LogInformation("User '{0}' added themes '{1}' to items '{2}'", req.UserId,
+                string.Join(", ", themeIds), string.Join(", ", baseIds));
             return Result.NoErrors;
         }
     }

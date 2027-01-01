@@ -1,4 +1,5 @@
-﻿using AutoMapper;
+﻿using System.Text.Json.Serialization;
+using AutoMapper;
 using Crpg.Application.Common.Interfaces;
 using Crpg.Application.Common.Mediator;
 using Crpg.Application.Common.Results;
@@ -6,10 +7,12 @@ using Crpg.Application.Themes.Models;
 using Crpg.Domain.Entities.Themes;
 using FluentValidation;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using LoggerFactory = Crpg.Logging.LoggerFactory;
 
 namespace Crpg.Application.Themes.Commands;
 
-public class UpdateThemeEventCommand : IMediatorRequest<ThemeEventViewModel>
+public record UpdateThemeEventCommand : IMediatorRequest<ThemeEventViewModel>
 {
     public int Id { get; init; }
     public string Name { get; set; } = default!;
@@ -24,6 +27,8 @@ public class UpdateThemeEventCommand : IMediatorRequest<ThemeEventViewModel>
     /// </summary>
     public int? MinimumThemedItemsEquipped { get; set; }
     public int ThemeId { get; set; }
+    [JsonIgnore]
+    public int UserId { get; init; }
 
     public class Validator : AbstractValidator<UpdateThemeEventCommand>
     {
@@ -60,6 +65,8 @@ public class UpdateThemeEventCommand : IMediatorRequest<ThemeEventViewModel>
 
     internal class Handler(ICrpgDbContext db, IMapper mapper) : IMediatorRequestHandler<UpdateThemeEventCommand, ThemeEventViewModel>
     {
+        private static readonly ILogger Logger = LoggerFactory.CreateLogger<UpdateThemeEventCommand>();
+
         public async ValueTask<Result<ThemeEventViewModel>> Handle(UpdateThemeEventCommand req, CancellationToken cancellationToken)
         {
             var themeEvent = await db.ThemeEvents
@@ -92,6 +99,7 @@ public class UpdateThemeEventCommand : IMediatorRequest<ThemeEventViewModel>
 
             await db.SaveChangesAsync(cancellationToken);
 
+            Logger.LogInformation("User '{0}' updated theme event '{1}' ({2})", req.UserId, themeEvent.Id, themeEvent.Name);
             return new(mapper.Map<ThemeEventViewModel>(themeEvent));
         }
     }

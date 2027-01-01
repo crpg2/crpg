@@ -1,10 +1,13 @@
-﻿using AutoMapper;
+﻿using System.Text.Json.Serialization;
+using AutoMapper;
 using Crpg.Application.Common.Interfaces;
 using Crpg.Application.Common.Mediator;
 using Crpg.Application.Common.Results;
 using Crpg.Application.Themes.Models;
 using FluentValidation;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using LoggerFactory = Crpg.Logging.LoggerFactory;
 
 namespace Crpg.Application.Themes.Commands;
 
@@ -12,6 +15,8 @@ public record UpdateThemeCommand : IMediatorRequest<ThemeViewModel>
 {
     public int Id { get; set; }
     public string Name { get; set; } = default!;
+    [JsonIgnore]
+    public int UserId { get; init; }
 
     public class Validator : AbstractValidator<UpdateThemeCommand>
     {
@@ -25,6 +30,8 @@ public record UpdateThemeCommand : IMediatorRequest<ThemeViewModel>
 
     internal class Handler(ICrpgDbContext db, IMapper mapper) : IMediatorRequestHandler<UpdateThemeCommand, ThemeViewModel>
     {
+        private static readonly ILogger Logger = LoggerFactory.CreateLogger<UpdateThemeCommand>();
+
         public async ValueTask<Result<ThemeViewModel>> Handle(UpdateThemeCommand req, CancellationToken cancellationToken)
         {
             var theme = await db.Themes.SingleOrDefaultAsync(t => t.Id == req.Id, cancellationToken);
@@ -37,6 +44,7 @@ public record UpdateThemeCommand : IMediatorRequest<ThemeViewModel>
 
             await db.SaveChangesAsync(cancellationToken);
 
+            Logger.LogInformation("User '{0}' updated theme '{1}' ({2})", req.UserId, theme.Id, theme.Name);
             return new(mapper.Map<ThemeViewModel>(theme));
         }
     }

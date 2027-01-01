@@ -78,7 +78,7 @@ public class ItemsController : BaseController
     [HttpPut("{baseId}/themes")]
     public Task<ActionResult<Result<ItemViewModel>>> SetItemThemes([FromRoute] string baseId, [FromBody] SetItemThemesCommand req)
     {
-        req = req with { BaseId = baseId };
+        req = req with { BaseId = baseId, UserId = CurrentUser.User!.Id };
         return ResultToActionAsync(Mediator.Send(req));
     }
 
@@ -91,7 +91,11 @@ public class ItemsController : BaseController
     /// <response code="404">An item or theme was not found.</response>
     [Authorize(Policy = AdminPolicy)]
     [HttpPut("themes")]
-    public Task<ActionResult> AddThemesToItems([FromBody] AddThemesToItemsCommand req) => ResultToActionAsync(Mediator.Send(req));
+    public Task<ActionResult> AddThemesToItems([FromBody] AddThemesToItemsCommand req)
+    {
+        req = req with { UserId = CurrentUser.User!.Id };
+        return ResultToActionAsync(Mediator.Send(req));
+    }
 
     /// <summary>
     /// Removes a set of themes from several item families at once (each BaseId covers all its rank variants),
@@ -102,5 +106,9 @@ public class ItemsController : BaseController
     /// <response code="404">An item or theme was not found.</response>
     [Authorize(Policy = AdminPolicy)]
     [HttpDelete("themes")]
-    public Task<ActionResult> RemoveThemesFromItems([FromBody] RemoveThemesFromItemsCommand req) => ResultToActionAsync(Mediator.Send(req));
+    public Task<ActionResult> RemoveThemesFromItems([FromBody] RemoveThemesFromItemsCommand req)
+    {
+        req = req with { UserId = CurrentUser.User!.Id };
+        return ResultToActionAsync(Mediator.Send(req));
+    }
 }

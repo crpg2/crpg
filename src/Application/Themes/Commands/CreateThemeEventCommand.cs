@@ -1,10 +1,13 @@
-﻿using AutoMapper;
+﻿using System.Text.Json.Serialization;
+using AutoMapper;
 using Crpg.Application.Common.Interfaces;
 using Crpg.Application.Common.Mediator;
 using Crpg.Application.Common.Results;
 using Crpg.Application.Themes.Models;
 using Crpg.Domain.Entities.Themes;
 using FluentValidation;
+using Microsoft.Extensions.Logging;
+using LoggerFactory = Crpg.Logging.LoggerFactory;
 
 namespace Crpg.Application.Themes.Commands;
 
@@ -29,6 +32,9 @@ public record CreateThemeEventCommand : IMediatorRequest<ThemeEventViewModel>
     public int? MinimumThemedItemsEquipped { get; set; }
 
     public int ThemeId { get; set; } = default!;
+
+    [JsonIgnore]
+    public int UserId { get; init; }
 
     public class Validator : AbstractValidator<CreateThemeEventCommand>
     {
@@ -65,6 +71,8 @@ public record CreateThemeEventCommand : IMediatorRequest<ThemeEventViewModel>
 
     internal class Handler(ICrpgDbContext db, IMapper mapper) : IMediatorRequestHandler<CreateThemeEventCommand, ThemeEventViewModel>
     {
+        private static readonly ILogger Logger = LoggerFactory.CreateLogger<CreateThemeEventCommand>();
+
         public async ValueTask<Result<ThemeEventViewModel>> Handle(CreateThemeEventCommand req, CancellationToken cancellationToken)
         {
             var theme = await db.Themes.FindAsync([req.ThemeId], cancellationToken: cancellationToken);
@@ -86,6 +94,7 @@ public record CreateThemeEventCommand : IMediatorRequest<ThemeEventViewModel>
             await db.ThemeEvents.AddAsync(themeEventToAdd, cancellationToken);
             await db.SaveChangesAsync(cancellationToken);
 
+            Logger.LogInformation("User '{0}' created theme event '{1}' ({2})", req.UserId, themeEventToAdd.Id, themeEventToAdd.Name);
             return new(mapper.Map<ThemeEventViewModel>(themeEventToAdd));
         }
     }

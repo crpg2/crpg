@@ -23,7 +23,11 @@ public class ThemesController : BaseController
     /// <response code="200">Ok.</response>
     [HttpPost]
     [Authorize(Policy = AdminPolicy)]
-    public Task<ActionResult<Result<ThemeViewModel>>> CreateTheme([FromBody] CreateThemeCommand req) => ResultToActionAsync(Mediator.Send(req));
+    public Task<ActionResult<Result<ThemeViewModel>>> CreateTheme([FromBody] CreateThemeCommand req)
+    {
+        req = req with { UserId = CurrentUser.User!.Id };
+        return ResultToActionAsync(Mediator.Send(req));
+    }
 
     /// <summary>
     /// Updates a theme.
@@ -31,7 +35,11 @@ public class ThemesController : BaseController
     /// <response code="200">Ok.</response>
     [HttpPut]
     [Authorize(Policy = AdminPolicy)]
-    public Task<ActionResult<Result<ThemeViewModel>>> UpdateTheme([FromBody] UpdateThemeCommand req) => ResultToActionAsync(Mediator.Send(req));
+    public Task<ActionResult<Result<ThemeViewModel>>> UpdateTheme([FromBody] UpdateThemeCommand req)
+    {
+        req = req with { UserId = CurrentUser.User!.Id };
+        return ResultToActionAsync(Mediator.Send(req));
+    }
 
     /// <summary>
     /// Deletes a theme in a cascade, also removing all theme event based on that theme, and untags all items tagged with it.
@@ -39,7 +47,8 @@ public class ThemesController : BaseController
     /// <response code="200">Ok.</response>
     [HttpDelete("{id}")]
     [Authorize(Policy = AdminPolicy)]
-    public Task<ActionResult> DeleteTheme([FromRoute] int id) => ResultToActionAsync(Mediator.Send(new DeleteThemeCommand { Id = id }));
+    public Task<ActionResult> DeleteTheme([FromRoute] int id) =>
+        ResultToActionAsync(Mediator.Send(new DeleteThemeCommand { Id = id, UserId = CurrentUser.User!.Id }));
 
     /// <summary>
     ///  Gets all theme events.
@@ -55,7 +64,11 @@ public class ThemesController : BaseController
     /// <response code="200">Ok.</response>
     [HttpPost("events")]
     [Authorize(Policy = AdminPolicy)]
-    public Task<ActionResult<Result<ThemeEventViewModel>>> CreateThemeEvent([FromBody] CreateThemeEventCommand req) => ResultToActionAsync(Mediator.Send(req));
+    public Task<ActionResult<Result<ThemeEventViewModel>>> CreateThemeEvent([FromBody] CreateThemeEventCommand req)
+    {
+        req = req with { UserId = CurrentUser.User!.Id };
+        return ResultToActionAsync(Mediator.Send(req));
+    }
 
     /// <summary>
     /// Updates a theme event.
@@ -63,7 +76,11 @@ public class ThemesController : BaseController
     /// <response code="200">Ok.</response>
     [HttpPut("events")]
     [Authorize(Policy = AdminPolicy)]
-    public Task<ActionResult<Result<ThemeEventViewModel>>> UpdateThemeEvent([FromBody] UpdateThemeEventCommand req) => ResultToActionAsync(Mediator.Send(req));
+    public Task<ActionResult<Result<ThemeEventViewModel>>> UpdateThemeEvent([FromBody] UpdateThemeEventCommand req)
+    {
+        req = req with { UserId = CurrentUser.User!.Id };
+        return ResultToActionAsync(Mediator.Send(req));
+    }
 
     /// <summary>
     /// Deletes a theme event.
@@ -71,5 +88,6 @@ public class ThemesController : BaseController
     /// <response code="200">Ok.</response>
     [HttpDelete("events/{id}")]
     [Authorize(Policy = AdminPolicy)]
-    public Task<ActionResult> DeleteThemeEvent([FromRoute] int id) => ResultToActionAsync(Mediator.Send(new DeleteThemeEventCommand { Id = id }));
+    public Task<ActionResult> DeleteThemeEvent([FromRoute] int id) =>
+        ResultToActionAsync(Mediator.Send(new DeleteThemeEventCommand { Id = id, UserId = CurrentUser.User!.Id }));
 }

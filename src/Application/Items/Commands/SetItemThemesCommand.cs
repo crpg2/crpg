@@ -5,6 +5,8 @@ using Crpg.Application.Common.Mediator;
 using Crpg.Application.Common.Results;
 using Crpg.Application.Items.Models;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using LoggerFactory = Crpg.Logging.LoggerFactory;
 
 namespace Crpg.Application.Items.Commands;
 
@@ -17,9 +19,13 @@ public record SetItemThemesCommand : IMediatorRequest<ItemViewModel>
     [JsonIgnore]
     public string BaseId { get; init; } = string.Empty;
     public IList<int> ThemeIds { get; init; } = new List<int>();
+    [JsonIgnore]
+    public int UserId { get; init; }
 
     internal class Handler(ICrpgDbContext db, IMapper mapper) : IMediatorRequestHandler<SetItemThemesCommand, ItemViewModel>
     {
+        private static readonly ILogger Logger = LoggerFactory.CreateLogger<SetItemThemesCommand>();
+
         public async ValueTask<Result<ItemViewModel>> Handle(SetItemThemesCommand req, CancellationToken cancellationToken)
         {
             var items = await db.Items
@@ -46,6 +52,9 @@ public record SetItemThemesCommand : IMediatorRequest<ItemViewModel>
             }
 
             await db.SaveChangesAsync(cancellationToken);
+
+            Logger.LogInformation("User '{0}' set themes '{1}' on item '{2}'", req.UserId,
+                string.Join(", ", themeIds), req.BaseId);
 
             var representative = items.OrderBy(i => i.Rank).First();
             return new(mapper.Map<ItemViewModel>(representative));
