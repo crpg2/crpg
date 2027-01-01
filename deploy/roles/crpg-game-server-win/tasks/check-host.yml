@@ -1,0 +1,13 @@
+---
+# Fails before any server is touched when a Windows machine can't be updated.
+
+- name: assert that the secrets of the servers are set
+  assert:
+    that:
+      - bannerlord_token is defined
+      - crpg_windows_password is defined
+    fail_msg: "bannerlord_token or crpg_windows_password is not set. See \"Windows game servers\" in deploy/README.md."
+
+- import_tasks: enabled-servers.yml
+
+- import_tasks: check-session.yml

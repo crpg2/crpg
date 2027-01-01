@@ -1,19 +1,74 @@
+- import_playbook: checks.yml
+
+- hosts: gameservers_win
+  gather_facts: false
+  any_errors_fatal: true
+  tasks:
+    - import_role:
+        name: crpg-game-server-win
+        tasks_from: check-host
+      when: crpg_publish_mod | bool
+      tags: [crpg-game-server-win, crpg-game-server-update]
+    - import_role:
+        name: crpg-game-server-win
+        tasks_from: stop-scripts
+      when: crpg_publish_mod | bool
+      tags: [crpg-game-server-win, crpg-game-server-update]
+
 - hosts: centralservers
   become: yes
   roles:
-    - nginx
-    - postgresql
-    - datadog
-    - geoip
-    - dotnet
-    - crpg-web-ui
-    - crpg-launcher
-    - crpg-game-client
-    - crpg-game-server-win
-    - crpg-web-api
+    - role: nginx
+      tags: nginx
+    - role: postgresql
+      tags: postgresql
+    - role: datadog
+      when: datadog_api_key is defined
+      tags: datadog
+    - role: geoip
+      when: maxmind_license_key is defined
+      tags: geoip
+    - role: dotnet
+      tags: dotnet
+    - role: crpg-web-ui
+      tags: crpg-web-ui
+    - role: crpg-launcher
+      when: crpg_publish_mod | bool
+      tags: crpg-launcher
+    - role: crpg-game-client
+      when: crpg_publish_mod | bool
+      tags: crpg-game-client
+    - role: crpg-game-server-win
+      when: crpg_publish_mod | bool
+      tags: crpg-game-server-win
+    - role: crpg-web-api
+      tags: crpg-web-api
 
 - hosts: gameservers
   become: yes
   roles:
-    - datadog
-    - crpg-game-server-linux
+    - role: datadog
+      tags: datadog
+    - role: crpg-game-server-linux
+      tags: crpg-game-server-linux
+
+- hosts: gameservers_win
+  gather_facts: false
+  # A slow machine doesn't hold up the others.
+  strategy: free
+  tasks:
+    - import_role:
+        name: crpg-game-server-win
+        tasks_from: host
+      when: crpg_publish_mod | bool
+      tags: [crpg-game-server-win, crpg-game-server-update]
+
+# Last, so that a failed upload doesn't leave the rest half deployed.
+- hosts: centralservers
+  gather_facts: false
+  tasks:
+    - import_role:
+        name: crpg-game-client
+        tasks_from: workshop
+      when: crpg_publish_mod | bool and crpg_workshop_item_id is defined
+      tags: [crpg-game-client, crpg-workshop]

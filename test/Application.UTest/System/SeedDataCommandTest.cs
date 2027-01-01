@@ -1,4 +1,5 @@
 ﻿using Crpg.Application.Common;
+using Crpg.Application.Common.Files;
 using Crpg.Application.Common.Interfaces;
 using Crpg.Application.Common.Services;
 using Crpg.Application.Items.Models;
@@ -368,6 +369,29 @@ public class SeedDataCommandTest : TestBase
     }
 
     [Test]
+    public async Task ShouldSeedDevelopmentCharacterThatCanJoinServers()
+    {
+        SeedDataCommand.Handler handler = CreateSeedDataCommandHandler(
+            itemsSource: new FileItemsSource(),
+            settlementsSource: new FileSettlementsSource(),
+            campaignMap: new CampaignMap(new FileConstantsSource().LoadConstants(), Mock.Of<IRandom>()),
+            activityLogService: new ActivityLogService(new MetadataService()),
+            userNotificationsService: new UserNotificationService(new MetadataService()),
+            environment: HostingEnvironment.Development);
+        await handler.Handle(new SeedDataCommand(), CancellationToken.None);
+
+        var user = await AssertDb.Users
+            .Include(u => u.Items).ThenInclude(ui => ui.Item)
+            .Include(u => u.ActiveCharacter!.EquippedItems)
+            .FirstAsync(u => u.Name == "Namidaka");
+        Assert.That(user.ActiveCharacter!.Level, Is.EqualTo(30));
+        Assert.That(user.ActiveCharacter.EquippedItems.Select(ei => ei.Slot), Has.Member(ItemSlot.Weapon0));
+        Assert.That(user.Items, Has.All.Matches<UserItem>(ui => ui.Item is { Enabled: true }));
+        Assert.That(user.Items.Select(ui => ui.Item!.Type).Distinct(), Is.EquivalentTo(Enum.GetValues<ItemType>()
+            .Except([ItemType.Undefined, ItemType.Pistol, ItemType.Banner])));
+    }
+
+    [Test]
     public async Task Should_carry_themes_over_to_the_new_version_of_a_reworked_item()
     {
         // Arrange
@@ -466,12 +490,13 @@ public class SeedDataCommandTest : TestBase
         IUserNotificationService? userNotificationsService = null,
         IItemService? itemService = null,
         IMarketplaceService? marketplaceService = null,
-        IQuestsSource? questsSource = null)
+        IQuestsSource? questsSource = null,
+        HostingEnvironment environment = HostingEnvironment.Production)
     {
         return new SeedDataCommand.Handler(
             ActDb,
             itemsSource ?? Mock.Of<IItemsSource>(),
-            CreateAppEnv(),
+            CreateAppEnv(environment),
             CharacterService,
             ExperienceTable,
             campaignMap ?? CampaignMap,
@@ -483,10 +508,10 @@ public class SeedDataCommandTest : TestBase
             questsSource ?? Mock.Of<IQuestsSource>());
     }
 
-    private static IApplicationEnvironment CreateAppEnv()
+    private static IApplicationEnvironment CreateAppEnv(HostingEnvironment environment)
     {
         Mock<IApplicationEnvironment> appEnv = new();
-        appEnv.Setup(e => e.Environment).Returns(HostingEnvironment.Production);
+        appEnv.Setup(e => e.Environment).Returns(environment);
         return appEnv.Object;
     }
 }

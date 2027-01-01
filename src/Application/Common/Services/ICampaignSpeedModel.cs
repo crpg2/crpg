@@ -80,6 +80,7 @@ internal class CampaignSpeedModel(ICampaignRouting campaignRouting) : ICampaignS
         // This is in case there is not enough mounts for every soldier to be mounted the model for this is assuming
         // some of the soldiers have to walk. Since they can change places with someone that is already on a mount,
         // they can afford to walk faster the more the ratio troops / mounts is close to 1 , the more they can afford.
-        return forcedMarchSpeed * mounts / troops + (1 - mounts / troops);
+        float mountedRatio = Math.Min(mounts / troops, 1);
+        return forcedMarchSpeed * mountedRatio + (1 - mountedRatio);
     }
 }

@@ -1,0 +1,24 @@
+---
+
+- import_tasks: check-build.yml
+
+- name: get the live version
+  uri:
+    url: "https://{{ crpg_domain_name }}/SubModule.xml"
+    return_content: true
+    status_code: [200, 404]
+  register: crpg_live_result
+  delegate_to: localhost
+  become: false
+
+# The copy of the binaries for Xbox cancels them out in hash.xml, so only a new version makes the launcher update them.
+- name: assert that the version is not live yet
+  assert:
+    that: >-
+      crpg_allow_same_version | default(false) | bool
+      or 'value="v' + crpg_build_result.stdout_lines[2] + '"' not in crpg_live_result.content
+    fail_msg: >-
+      {{ crpg_build_result.stdout_lines[2] }} is already live. Bump the version, or if the binaries didn't change,
+      add -e crpg_allow_same_version=true
+  delegate_to: localhost
+  become: false

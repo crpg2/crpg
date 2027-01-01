@@ -1,5 +1,7 @@
+import type { InjectionKey } from 'vue'
+
 import { createSharedComposable, useToggle } from '@vueuse/core'
-import { readonly, ref } from 'vue'
+import { inject, provide, readonly, ref } from 'vue'
 
 import type { EquippedItemId } from '~/models/character'
 import type { ItemSlot } from '~/models/item'
@@ -10,7 +12,10 @@ import { useCharacterItems } from '~/composables/character/use-character-items'
 import { useUser } from '~/composables/user/use-user'
 import { getAvailableSlotsByItem, getUnEquipItems } from '~/services/item-service'
 
-export const _useInventoryDnD = () => {
+/** What items are equipped on, by default the current character. */
+export type InventoryTarget = Pick<ReturnType<typeof useCharacterItems>, 'equippedItemsBySlot' | 'onUpdateCharacterItems'>
+
+export const _useInventoryDnD = (target?: InventoryTarget) => {
   const { user } = useUser()
 
   const focusedItemId = ref<number | null>(null)
@@ -22,7 +27,7 @@ export const _useInventoryDnD = () => {
   const toast = useToast()
   const { t } = useI18n()
 
-  const { onUpdateCharacterItems, equippedItemsBySlot } = useCharacterItems()
+  const { onUpdateCharacterItems, equippedItemsBySlot } = target ?? useCharacterItems()
 
   const onDragStart = (item: UserItem | null = null, slot: ItemSlot | null = null) => {
     toggleDragging(true)
@@ -98,4 +103,15 @@ export const _useInventoryDnD = () => {
   }
 }
 
-export const useInventoryDnD = createSharedComposable(_useInventoryDnD)
+const _useSharedInventoryDnD = createSharedComposable(() => _useInventoryDnD())
+
+const inventoryDnDKey: InjectionKey<ReturnType<typeof _useInventoryDnD>> = Symbol('inventoryDnD')
+
+/** For pages that equip something else than the current character. The components of the page get it from {@link useInventoryDnD}. */
+export const provideInventoryDnD = (target: InventoryTarget) => {
+  const inventoryDnD = _useInventoryDnD(target)
+  provide(inventoryDnDKey, inventoryDnD)
+  return inventoryDnD
+}
+
+export const useInventoryDnD = () => inject(inventoryDnDKey, null) ?? _useSharedInventoryDnD()

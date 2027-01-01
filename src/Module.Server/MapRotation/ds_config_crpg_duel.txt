@@ -7,3 +7,4 @@ MaxNumberOfPlayers 32
 MinScoreToWinDuel 3
 end_game_after_mission_is_over
 start_game_and_mission
+crpg_apply_harmony_patches

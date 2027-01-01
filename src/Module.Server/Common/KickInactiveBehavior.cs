@@ -1,6 +1,7 @@
 ﻿using Crpg.Module.Api.Models.Users;
 using Crpg.Module.Common.TeamSelect;
 using Crpg.Module.Modes.Battle;
+using Crpg.Module.Modes.Captain.TopDown;
 using Crpg.Module.Notifications;
 using TaleWorlds.Library;
 using TaleWorlds.MountAndBlade;
@@ -20,6 +21,8 @@ internal class KickInactiveBehavior : MissionBehavior
     private readonly Dictionary<PlayerId, ActivityStatus> _lastActiveStatuses;
     private readonly CrpgTeamSelectServerComponent? _crpgTeamSelectServerComponent;
     private bool _isBattleServer;
+    private MultiplayerRoundController? _roundController;
+    private CrpgCaptainTopDownServer? _captainTopDown;
     private Timer? _checkTimer;
     private Timer? _battleTimer;
 
@@ -39,6 +42,8 @@ internal class KickInactiveBehavior : MissionBehavior
     public override void OnBehaviorInitialize()
     {
         _isBattleServer = Mission.Current.GetMissionBehavior<CrpgBattleServer>()?.GetMissionType() == MultiplayerGameType.Battle;
+        _roundController = Mission.Current.GetMissionBehavior<MultiplayerRoundController>();
+        _captainTopDown = Mission.Current.GetMissionBehavior<CrpgCaptainTopDownServer>();
     }
 
     public override void OnClearScene()
@@ -62,6 +67,13 @@ internal class KickInactiveBehavior : MissionBehavior
             return;
         }
 
+        if (_roundController?.CurrentRoundState == MultiplayerRoundState.Preparation)
+        {
+            // Captains place their formations without moving.
+            _lastActiveStatuses.Clear();
+            return;
+        }
+
         if (_isBattleServer)
         {
             _battleTimer ??= new Timer(Mission.CurrentTime, 65f, false);
@@ -76,9 +88,16 @@ internal class KickInactiveBehavior : MissionBehavior
             var playerId = networkPeer.VirtualPlayer.Id;
             var agent = networkPeer.ControlledAgent;
             var crpgPeer = networkPeer.GetComponent<CrpgPeer>();
+            var missionPeer = networkPeer.GetComponent<MissionPeer>();
+            CaptainCharacters? captain = missionPeer == null ? null : _captainTopDown?.GetCharacters(missionPeer);
             if (agent == null || !agent.IsActive() || crpgPeer.User!.Role == CrpgUserRole.Admin)
             {
-                _lastActiveStatuses.Remove(playerId);
+                // Captains who lose their character get another one, which doesn't make them active.
+                if (captain == null)
+                {
+                    _lastActiveStatuses.Remove(playerId);
+                }
+
                 continue;
             }
 
@@ -95,6 +114,13 @@ internal class KickInactiveBehavior : MissionBehavior
                 continue;
             }
 
+            if (captain != null && captain.LastActivity > lastActiveStatus.LastActive)
+            {
+                lastActiveStatus.LastActive = captain.LastActivity;
+                lastActiveStatus.Warned = false;
+                _lastActiveStatuses[playerId] = lastActiveStatus;
+            }
+
             ActivityStatus newActiveStatus = new()
             {
                 LastActive = MissionTime.Now,
@@ -105,10 +131,12 @@ internal class KickInactiveBehavior : MissionBehavior
                 Warned = false,
             };
 
-            if (newActiveStatus.IsUsingGameObject
-                || lastActiveStatus.MovementFlags != newActiveStatus.MovementFlags
-                || lastActiveStatus.MovementInputVector.DistanceSquared(newActiveStatus.MovementInputVector) > 1E-05f
-                || lastActiveStatus.LookDirection.DistanceSquared(newActiveStatus.LookDirection) > 1E-05f)
+            bool isMovedByPlayer = captain is not { IsViewOpen: true };
+            if (isMovedByPlayer
+                && (newActiveStatus.IsUsingGameObject
+                    || lastActiveStatus.MovementFlags != newActiveStatus.MovementFlags
+                    || lastActiveStatus.MovementInputVector.DistanceSquared(newActiveStatus.MovementInputVector) > 1E-05f
+                    || lastActiveStatus.LookDirection.DistanceSquared(newActiveStatus.LookDirection) > 1E-05f))
             {
                 _lastActiveStatuses[playerId] = newActiveStatus;
                 continue;

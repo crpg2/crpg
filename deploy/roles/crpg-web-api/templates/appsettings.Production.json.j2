@@ -67,28 +67,36 @@
     "ApiKey": "{{ steam_api_key }}"
   },
   "EpicGames": {
-    "ClientId": "xyza7891uFZIUtMyPgvJtTvD0KKUdiTc",
+    "ClientId": "{{ epic_games_client_id }}",
     "ClientSecret": "{{ epic_games_client_secret }}"
   },
   "Microsoft": {
     "ClientId" : "d1f3b228-90b4-4c7a-bd0a-8827b1583697",
     "ClientSecret" : "{{ microsoft_client_secret }}"
   },
+{% if patreon_access_token is defined %}
   "Patreon": {
     "AccessToken": "{{ patreon_access_token }}",
     "CampaignId": 4388277
   },
+{% endif %}
+{% if afdian_token is defined %}
   "Afdian": {
     "Token": "{{ afdian_token }}",
     "UserId": "aaddb008722111eda43c52540025c377"
   },
+{% endif %}
+{% if datadog_api_key is defined %}
   "Datadog": {
     "ApiKey": "{{ datadog_api_key }}",
     "ApplicationKey": "{{ datadog_application_key }}"
   },
+{% endif %}
+{% if github_access_token is defined %}
   "Github": {
     "AccessToken": "{{ github_access_token }}"
   },
+{% endif %}
   "AllowedOrigins": "https://{{ crpg_domain_name }}",
   "Urls": "http://localhost:{{ crpg_api_port }}",
   "ConnectionStrings": {

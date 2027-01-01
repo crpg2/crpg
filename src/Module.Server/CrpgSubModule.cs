@@ -15,6 +15,9 @@ using Debug = TaleWorlds.Library.Debug;
 #if CRPG_CLIENT
 using Crpg.Module.Common.KeyBinder;
 using Crpg.Module.HarmonyPatches;
+#if DEBUG
+using Crpg.Module.DataExport;
+#endif
 #endif
 
 #if CRPG_EDITOR
@@ -23,6 +26,7 @@ using Crpg.Module.HarmonyPatches;
 
 #if CRPG_SERVER
 using Crpg.Module.Common.ChatCommands;
+using Crpg.Module.Common.ServerControl;
 #else
 #endif
 
@@ -59,6 +63,21 @@ internal class CrpgSubModule : MBSubModuleBase
     {
         base.OnBeforeMissionBehaviorInitialize(mission);
         Game.Current.GetGameHandler<MapPoolHandler>()?.OnBeforeMissionBehaviorInitialize(mission);
+        mission.AddMissionBehavior(new ServerShutdownBehavior());
+    }
+#endif
+
+#if CRPG_CLIENT && DEBUG
+    public override void OnInitialState()
+    {
+        base.OnInitialState();
+        UnattendedExport.OnMainMenuOpened();
+    }
+
+    protected override void OnBeforeInitialModuleScreenSetAsRoot()
+    {
+        base.OnBeforeInitialModuleScreenSetAsRoot();
+        UnattendedExport.SkipIntroVideo();
     }
 #endif
 
@@ -78,6 +97,8 @@ internal class CrpgSubModule : MBSubModuleBase
 #if CRPG_SERVER
         CrpgServerConfiguration.Init();
         CrpgFeatureFlags.Init();
+        ServerShutdown.Init();
+        ServerCommandPipe.Start();
 #elif CRPG_CLIENT
         KeyBinder.Initialize();
         BannerlordPatches.Apply();
@@ -105,13 +126,25 @@ internal class CrpgSubModule : MBSubModuleBase
     protected override void OnApplicationTick(float delta)
     {
         base.OnApplicationTick(delta);
+#if CRPG_SERVER
+        ServerCommandPipe.Tick();
+        ServerShutdown.Tick();
+#endif
+#if CRPG_SERVER && DEBUG
+        SelfTest.CaptainSelfTest.Tick(delta);
+        SelfTest.CaptainShow.Tick();
+#endif
+#if CRPG_CLIENT && DEBUG
+        ItemThumbnailExporter.Tick(delta);
+        UnattendedExport.Tick();
+#endif
         // Uncomment to hot reload UI after changes.
 #if CRPG_CLIENT
         // UIResourceManager.ResourceDepot.CheckForChanges();
 #endif
     }
 
-    private CrpgConstants LoadCrpgConstants()
+    internal static CrpgConstants LoadCrpgConstants()
     {
         string path = ModuleHelper.GetModuleFullPath("cRPG") + "ModuleData/constants.json";
         return JsonConvert.DeserializeObject<CrpgConstants>(File.ReadAllText(path))!;

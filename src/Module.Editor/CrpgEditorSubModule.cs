@@ -3,6 +3,9 @@ using TaleWorlds.Core;
 using TaleWorlds.Library;
 using TaleWorlds.ModuleManager;
 using TaleWorlds.MountAndBlade;
+#if DEBUG
+using Crpg.Module.DataExport;
+#endif
 
 namespace Crpg.Module;
 
@@ -27,5 +30,8 @@ internal class CrpgEditorSubModule : MBSubModuleBase
     protected override void OnApplicationTick(float delta)
     {
         base.OnApplicationTick(delta);
+#if DEBUG
+        ItemThumbnailExporter.Tick(delta);
+#endif
     }
 }

@@ -24,7 +24,8 @@
     <ContentWithTargetPath Include="..\..\data\constants.json" Link="ModuleData\constants.json" TargetPath="..\..\ModuleData\constants.json" CopyToOutputDirectory="Always" />
     <ContentWithTargetPath Include="..\Module.Server\SubModule.xml" Link="SubModule.xml" TargetPath="..\..\SubModule.xml" CopyToOutputDirectory="Always" />
     <ContentWithTargetPath Include="..\Module.Server\ModuleData\**\*" TargetPath="..\..\ModuleData\%(RecursiveDir)\%(FileName)%(Extension)" CopyToOutputDirectory="Always" />
-    <ContentWithTargetPath Include="ModuleData\**\*;GUI\**\*.xml" TargetPath="..\..\%(Identity)" CopyToOutputDirectory="Always" />
+    <ContentWithTargetPath Include="ModuleData\**\*;GUI\**\*.xml;SceneObj\**\*" TargetPath="..\..\%(Identity)" CopyToOutputDirectory="Always" />
+    <ContentWithTargetPath Include="..\Module.Server\Sounds\**\*" TargetPath="..\..\Sounds\%(RecursiveDir)\%(FileName)%(Extension)" CopyToOutputDirectory="Always" />
     <Compile Include="..\Module.Server\**\*$(DefaultLanguageSourceExtension)" />
     <Compile Remove="..\Module.Server\$(BaseIntermediateOutputPath)\**;..\Module.Server\$(BaseOutputPath)\**" />
     <Compile Remove="..\Module.Server\Rating\**" />
@@ -32,6 +33,23 @@
     <Compile Remove="..\Module.Server\Common\Commander\CommanderBehaviorServer.cs" />
     <Compile Remove="..\Module.Server\Common\KickInactiveBehavior.cs" />
     <Compile Remove="..\Module.Server\Modes\Battle\CrpgBattleServer.cs" />
+    <Compile Remove="..\Module.Server\SelfTest\**" />
+    <Compile Remove="..\Module.Server\Modes\Captain\CaptainArmy.cs" />
+    <Compile Remove="..\Module.Server\Modes\Captain\CaptainArmyFormation.cs" />
+    <Compile Remove="..\Module.Server\Modes\Captain\Ai\**" />
+    <Compile Remove="..\Module.Server\Modes\Captain\CaptainBotAllocator.cs" />
+    <Compile Remove="..\Module.Server\Modes\Captain\CaptainBotStrength.cs" />
+    <Compile Remove="..\Module.Server\Modes\Captain\CaptainRoundReport.cs" />
+    <Compile Remove="..\Module.Server\Modes\Captain\CrpgCaptainServer.cs" />
+    <Compile Remove="..\Module.Server\Modes\Captain\CrpgCaptainTeamSelectServer.cs" />
+    <Compile Remove="..\Module.Server\Modes\Captain\Deployment\CaptainLane.cs" />
+    <Compile Remove="..\Module.Server\Modes\Captain\Deployment\CaptainReadiness.cs" />
+    <Compile Remove="..\Module.Server\Modes\Captain\Deployment\CrpgCaptainDeploymentServer.cs" />
+    <Compile Remove="..\Module.Server\Modes\Captain\Deployment\DeployingCaptain.cs" />
+    <Compile Remove="..\Module.Server\Modes\Captain\CrpgCaptainSpawningBehavior.cs" />
+    <Compile Remove="..\Module.Server\Modes\Captain\TopDown\CaptainAutopilot.cs" />
+    <Compile Remove="..\Module.Server\Modes\Captain\TopDown\CaptainCharacters.cs" />
+    <Compile Remove="..\Module.Server\Modes\Captain\TopDown\CrpgCaptainTopDownServer.cs" />
     <Compile Remove="..\Module.Server\Modes\Conquest\CrpgConquestServer.cs" />
     <Compile Remove="..\Module.Server\Modes\Duel\CrpgDuelServer.cs" />
     <Compile Remove="..\Module.Server\Modes\Duel\CrpgDuelSpawningBehavior.cs" />
@@ -52,12 +70,17 @@
     <Compile Remove="..\Module.Server\Common\ServerMetricsBehavior.cs" />
     <Compile Remove="..\Module.Server\Common\NotAllPlayersReadyComponent.cs" />
     <Compile Remove="..\Module.Server\Common\MapPoolHandler.cs" />
+    <Compile Remove="..\Module.Server\Common\Chambers\**\*" />
     <Compile Remove="..\Module.Server\Common\ChatCommands\**\*" />
+    <Compile Remove="..\Module.Server\Common\ServerControl\**\*" />
     <Compile Remove="..\Module.Server\Rewards\CrpgRewardServer.cs" />
     <Compile Remove="..\Module.Server\Rewards\Themes\**" />
     <Compile Remove="..\Module.Server\Common\CrpgCustomBannerServer.cs" />
     <Compile Remove="..\Module.Server\Common\FriendlyFireReport\FriendlyFireReportServerBehavior.cs" />
+    <Compile Remove="..\Module.Server\Common\VoiceCommands\CrpgVoiceCommandsBehaviorServer.cs" />
+    <Compile Remove="..\Module.Server\HarmonyPatches\CaptainFormationsPatch.cs" />
     <Compile Remove="..\Module.Server\HarmonyPatches\ChargeDamageCallbackPatch.cs" />
+    <Compile Remove="..\Module.Server\HarmonyPatches\MeleeHitCallbackPatch.cs" />
     <Compile Remove="..\Module.Server\HarmonyPatches\MissionNetworkComponentPatch.cs" />
     <Compile Remove="..\Module.Server\HarmonyPatches\SendPeerInformationsToPeerPatch.cs" />
   </ItemGroup>
@@ -87,6 +110,14 @@
 
   <ItemGroup>
     <PackageReference Include="Lib.Harmony" GeneratePathProperty="true" />
+  </ItemGroup>
+
+  <!-- Only developers export thumbnails, don't make players download an image library for it. -->
+  <ItemGroup Condition="'$(Configuration)' == 'Release'">
+    <Compile Remove="DataExport\ItemThumbnailExporter.cs;DataExport\UnattendedExport.cs;DataExport\ExportGraphics.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(Configuration)' != 'Release'">
+    <PackageReference Include="Magick.NET-Q8-x64" />
   </ItemGroup>
 
   <ItemGroup>

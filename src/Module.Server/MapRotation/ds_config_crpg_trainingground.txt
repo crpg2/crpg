@@ -5,3 +5,4 @@ Map mp_duel_001
 MapTimeLimit 40
 MaxNumberOfPlayers 32
 start_game_and_mission
+crpg_apply_harmony_patches

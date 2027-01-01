@@ -1,5 +1,6 @@
 ﻿using Crpg.Module.Api;
 using Crpg.Module.Api.Models.ActivityLogs;
+using Crpg.Module.Helpers;
 using Crpg.Module.Modes.Warmup;
 using TaleWorlds.Core;
 using TaleWorlds.Library;
@@ -31,6 +32,18 @@ internal class CrpgActivityLogsBehavior : MissionLogic
             _chatBox.OnMessageReceivedAtDedicatedServer);
     }
 
+    public void FlushLogs()
+    {
+        if (_logsBuffer.Count == 0)
+        {
+            return;
+        }
+
+        _ = _crpgClient.CreateActivityLogsAsync(_logsBuffer.ToArray());
+        Debug.Print($"Sent {_logsBuffer.Count} activity logs");
+        _logsBuffer.Clear();
+    }
+
     public override void OnRemoveBehavior()
     {
         _chatBox.OnMessageReceivedAtDedicatedServer = (Action<NetworkCommunicator, string>)Delegate.Remove(
@@ -58,7 +71,7 @@ internal class CrpgActivityLogsBehavior : MissionLogic
         }
 
         int? affectedUserId = affectedAgent?.MissionPeer?.GetComponent<CrpgPeer>()?.User?.Id;
-        int? affectorUserId = affectorAgent?.MissionPeer?.GetComponent<CrpgPeer>()?.User?.Id;
+        int? affectorUserId = affectorAgent?.GetResponsiblePlayer()?.GetComponent<CrpgPeer>()?.User?.Id;
         if (affectedUserId == null || affectorUserId == null)
         {
             return;
@@ -155,17 +168,5 @@ internal class CrpgActivityLogsBehavior : MissionLogic
         {
             FlushLogs();
         }
-    }
-
-    private void FlushLogs()
-    {
-        if (_logsBuffer.Count == 0)
-        {
-            return;
-        }
-
-        _ = _crpgClient.CreateActivityLogsAsync(_logsBuffer.ToArray());
-        Debug.Print($"Sent {_logsBuffer.Count} activity logs");
-        _logsBuffer.Clear();
     }
 }

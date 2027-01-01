@@ -2,11 +2,11 @@
 <Module>
   <Name value="cRPG"/>
   <Id value="cRPG"/>
-  <Version value="v1.4.6.133"/>
+  <Version value="v1.5.8.137"/>
   <ModuleCategory value="Multiplayer"/>
   <DependedModules>
-    <DependedModule Id="Native" DependentVersion="v1.4.6" Optional="false"/>
-    <DependedModule Id="Multiplayer" DependentVersion="v1.4.6" Optional="false"/>
+    <DependedModule Id="Native" DependentVersion="v1.5.8" Optional="false"/>
+    <DependedModule Id="Multiplayer" DependentVersion="v1.5.8" Optional="false"/>
   </DependedModules>
   <SubModules>
     <SubModule>
@@ -82,6 +82,9 @@
     </XmlNode>
     <XmlNode>
       <XmlName id="Items" path="dtv/dtv_weapons"/>
+    </XmlNode>
+    <XmlNode>
+      <XmlName id="Items" path="crpg_captain_weapons"/>
     </XmlNode>
     <XmlNode>
       <XmlName id="Monsters" path="monsters"/>

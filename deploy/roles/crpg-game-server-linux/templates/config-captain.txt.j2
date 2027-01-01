@@ -1,0 +1,34 @@
+﻿ServerName cRPG-{{ crpg_region | upper }}-{{ crpg_game_server_id }}{{ item.name | upper }} Captain - c-rpg.eu
+GameType cRPGCaptain
+WelcomeMessage Welcome to cRPG, visit https://c-rpg.eu/ to customise your character!
+AllowPollsToKickPlayers False
+AllowPollsToChangeMaps True
+disable_culture_voting
+CultureTeam1 vlandia
+CultureTeam2 sturgia
+RoundPreparationTimeLimit 2
+MaxNumberOfPlayers 200
+AutoTeamBalanceThreshold 0
+FriendlyFireDamageMeleeFriendPercent 50
+FriendlyFireDamageMeleeSelfPercent 0
+FriendlyFireDamageRangedFriendPercent 50
+FriendlyFireDamageRangedSelfPercent 0
+MinNumberOfPlayersForMatchStart 1
+NumberOfBotsTeam1 0
+NumberOfBotsTeam2 0
+NumberOfBotsPerFormation 10
+RoundTotal 7
+MapTimeLimit 8
+RoundTimeLimit 300
+WarmupTimeLimitInSeconds 600
+SingleSpawn True
+start_game
+crpg_happy_hours {{ crpg_happy_hours }}
+crpg_experience_multiplier {{ item.experience_multiplier | default(1.35) }}
+set_automated_battle_count -1
+enable_automated_battle_switching
+disable_map_voting
+crpg_team_balancer_clan_group_size_penalty 0.03
+crpg_team_balance_once False
+crpg_captain_deployment_duration 150
+crpg_apply_harmony_patches

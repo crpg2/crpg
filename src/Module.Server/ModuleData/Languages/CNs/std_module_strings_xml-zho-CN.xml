@@ -99,6 +99,12 @@
     <string id="joWaOGco" text="到达时间限制，但仍有一些进攻者在旗帜周围。防守者需要消灭他们才能赢得游戏。" />
     <string id="I5MWE5AR" text="根据人口规模，已从地图中移除{ENTITY_COUNT}个实体。" />
     <string id="iN5cT1v3" text="你因长时间不活动已被移至观战！" />
+    <string id="uwE8pVqE" text="服务器将在本回合结束后关闭以进行更新。" />
+    <string id="Oo8RcVt3" text="服务器将在本场比赛结束后关闭以进行更新。" />
+    <string id="RxcKCiOh" text="服务器将在 {SECONDS} 秒后关闭以进行更新。" />
+    <string id="iytzWb5k" text="服务器将在本回合结束后重启。" />
+    <string id="2IFza7nW" text="服务器将在本场比赛结束后重启。" />
+    <string id="oxwTE3rA" text="服务器将在 {SECONDS} 秒后重启。" />
 
     <!-- Friendly Fire Reporting -->
     <string id="S4FzPA70" text="{VICTIM} 举报了你的队友伤害。（伤害：{DAMAGE}）再受到 {HITSACTIVE}/{HITSMAX} 次队友伤害将被踢出。" />
@@ -121,5 +127,20 @@
     <string id="KORWOuG4" text="修饰键，例如：Ctrl" />
     <string id="KORWOuG5" text="更换箭袋" />
     <string id="KORWOuG6" text="更换弹药箭袋" />
+    <string id="80yneKQy" text="部署你的编队 - {TIME}" />
+    <string id="W8xOeUBH" text="点击士兵或按编队按键（{KEYS}）选择编队，然后在地面上拖动以部署。按住鼠标右键转动视角。" />
+    <string id="jUJ1rMRS" text="准备就绪（{READY}/{REQUIRED}）" />
+    <string id="DrvjUzct" text="队长：指挥官视角" />
+    <string id="SPeWkaTQ" text="在队长模式中俯视战场并指挥编队，再按一次返回你的角色" />
+    <string id="kIUOocxx" text="点击“接管”即可操控该编队的副队长。按 {KEY} 返回你的角色。" />
+    <string id="0Q5uHePe" text="你已阵亡。点击“接管”按钮，或按 {KEY} 操控你的队长。" />
+    <string id="boUClcbc" text="你已阵亡。点击“接管”按钮即可操控其他角色。" />
+    <string id="MK4sr8Ax" text="队长" />
+    <string id="SIGzfSX5" text="接管 {NUMBER}" />
+    <string id="GhUjifda" text="你" />
+    <string id="ef3Am10F" text="按 {KEY} 切换到指挥官视角" />
+    <string id="cCByhoY0" text="你无法加入队伍：你的角色没有可用的武器" />
+    <string id="5hW4Xtvu" text="你无法加入队伍：编队 {NUMBERS} 没有可用的武器" />
+    <string id="rXu47LcJ" text="请在 c-rpg.eu 上装备或修理近战或投掷武器，或带有弹药的远程武器。之后你将在下一回合开始前自动加入队伍。" />
   </strings>
 </base>

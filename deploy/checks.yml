@@ -1,0 +1,30 @@
+# Fails before any server is touched when a file to deploy is missing or wrong.
+- hosts: all
+  gather_facts: false
+  any_errors_fatal: true
+  tasks:
+    - import_role:
+        name: crpg-web-ui
+        tasks_from: check
+      when: "'centralservers' in group_names"
+      tags: crpg-web-ui
+    - import_role:
+        name: crpg-launcher
+        tasks_from: check
+      when: "'centralservers' in group_names and crpg_publish_mod | bool"
+      tags: crpg-launcher
+    - import_role:
+        name: crpg-game-client
+        tasks_from: check
+      when: "'centralservers' in group_names and crpg_publish_mod | bool"
+      tags: crpg-game-client
+    - import_role:
+        name: crpg-game-server-win
+        tasks_from: check
+      when: "'centralservers' in group_names and crpg_publish_mod | bool"
+      tags: crpg-game-server-win
+    - import_role:
+        name: crpg-game-server-linux
+        tasks_from: check
+      when: "'gameservers' in group_names"
+      tags: crpg-game-server-linux

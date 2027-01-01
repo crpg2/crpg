@@ -1,4 +1,4 @@
-import type { CharacterOverallItemsStats, EquippedItem, EquippedItemId } from '~/models/character'
+import type { EquippedItem, EquippedItemId } from '~/models/character'
 import type { UserItemsBySlot } from '~/models/user'
 
 import { useUser } from '~/composables/user/use-user'
@@ -6,13 +6,7 @@ import { useAsyncCallback } from '~/composables/utils/use-async-callback'
 import { CHARACTER_QUERY_KEYS } from '~/queries'
 import {
   checkUpkeepIsHigh,
-  computeLongestWeaponLength,
-  computeMountHarnessWeight,
-  computeMountSpeedBase,
-  computeOverallArmor,
-  computeOverallAverageRepairCostByHour,
-  computeOverallPrice,
-  computeOverallWeight,
+  computeOverallItemsStats,
   getCharacterItems,
   updateCharacterItems,
 } from '~/services/character-service'
@@ -56,18 +50,7 @@ export const useCharacterItems = () => {
     },
   )
 
-  const itemsOverallStats = computed<CharacterOverallItemsStats>(() => {
-    const items = characterItems.value.map(ei => ei.userItem.item)
-    return {
-      averageRepairCostByHour: computeOverallAverageRepairCostByHour(items),
-      longestWeaponLength: computeLongestWeaponLength(items),
-      price: computeOverallPrice(items),
-      weight: computeOverallWeight(items),
-      mountSpeedBase: computeMountSpeedBase(items),
-      mountHarnessWeight: computeMountHarnessWeight(items),
-      ...computeOverallArmor(items),
-    }
-  })
+  const itemsOverallStats = computed(() => computeOverallItemsStats(characterItems.value.map(ei => ei.userItem.item)))
 
   const equippedItemIds = computed(() => characterItems.value.map(ei => ei.userItem.id))
 

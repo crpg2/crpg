@@ -34,7 +34,12 @@ internal static class CrpgServerConfiguration
     public static bool TeamBalanceOnce { get; private set; }
     public static bool DisableClanBalancing { get; private set; }
     public static bool FrozenBots { get; private set; } = false;
-    public static int ControlledBotsCount { get; private set; } = 0;
+
+    /// <summary>Overrides <see cref="CrpgConstants.CaptainBotsCount"/>.</summary>
+    public static int? ControlledBotsCount { get; private set; }
+
+    /// <summary>Seconds to place formations before each round in captain mode. 0 for no deployment.</summary>
+    public static int CaptainDeploymentDuration { get; private set; } = 150;
     public static Tuple<TimeSpan, TimeSpan, TimeZoneInfo>? HappyHours { get; private set; }
     public static bool DisableAllChargeDamage { get; set; } = false;
     public static bool AllowFriendlyChargeDamage { get; set; } = true;
@@ -144,23 +149,10 @@ internal static class CrpgServerConfiguration
     }
 
     [UsedImplicitly]
-    [ConsoleCommandMethod("crpg_base_naked_equipment_value", "Sets the equipment value of a naked character. used to combat dagger builds in captain.")]
-    private static void SetBaseNakedEquipmentValue(string? baseNakedEquipmentValueStr)
-    {
-        if (baseNakedEquipmentValueStr == null || !int.TryParse(baseNakedEquipmentValueStr, out int baseNakedEquipmentValue))
-        {
-            Debug.Print($"Invalid Controlled Bots Count: {baseNakedEquipmentValueStr}");
-            return;
-        }
-
-        ControlledBotsCount = baseNakedEquipmentValue;
-        Debug.Print($"Sets baseNakedEquipmentValue to {baseNakedEquipmentValue}");
-    }
-
-    [ConsoleCommandMethod("crpg_controlled_bots_count", "Sets ControlledBotsCount in captain  and battle.")]
+    [ConsoleCommandMethod("crpg_controlled_bots_count", "Sets the total number of bots shared between all captains in captain mode.")]
     private static void SetControlledBotsCount(string? botsCountStr)
     {
-        if (botsCountStr == null || !int.TryParse(botsCountStr, out int botsCount))
+        if (botsCountStr == null || !int.TryParse(botsCountStr, out int botsCount) || botsCount < 0)
         {
             Debug.Print($"Invalid Controlled Bots Count: {botsCountStr}");
             return;
@@ -168,6 +160,20 @@ internal static class CrpgServerConfiguration
 
         ControlledBotsCount = botsCount;
         Debug.Print($"Sets ControlledBotsCount to {botsCount}");
+    }
+
+    [UsedImplicitly]
+    [ConsoleCommandMethod("crpg_captain_deployment_duration", "Sets the time in seconds that captains have to place their formations before each round. 0 to start rounds right away.")]
+    private static void SetCaptainDeploymentDuration(string? durationStr)
+    {
+        if (durationStr == null || !int.TryParse(durationStr, out int duration) || duration < 0)
+        {
+            Debug.Print($"Invalid captain deployment duration: {durationStr}");
+            return;
+        }
+
+        CaptainDeploymentDuration = duration;
+        Debug.Print($"Set captain deployment duration to {duration}");
     }
 
     [UsedImplicitly]

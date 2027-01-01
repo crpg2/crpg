@@ -14,13 +14,19 @@ internal class CrpgBattleSpawningBehavior : CrpgSpawningBehaviorBase
     private MissionTimer? _spawnTimer;
     private MissionTimer? _cavalrySpawnDelayTimer;
     private bool _botsSpawned;
-    public CrpgBattleSpawningBehavior(CrpgConstants constants, MultiplayerRoundController roundController, MultiplayerGameType currentGameType)
+    private bool _cavalrySpawned;
+    public CrpgBattleSpawningBehavior(CrpgConstants constants, MultiplayerRoundController roundController)
         : base(constants)
     {
         _roundController = roundController;
         _notifiedPlayersAboutSpawnRestriction = new HashSet<PlayerId>();
-        CurrentGameMode = currentGameType;
     }
+
+    /// <summary>Whether players with a mount spawn later than the others.</summary>
+    protected virtual bool IsCavalryDelayed => true;
+
+    /// <summary>Whether players without a weapon can't spawn.</summary>
+    protected virtual bool IsWeaponRequired => true;
 
     public override void Initialize(SpawnComponent spawnComponent)
     {
@@ -45,30 +51,50 @@ internal class CrpgBattleSpawningBehavior : CrpgSpawningBehaviorBase
 
         if (_spawnTimer!.Check())
         {
+            _cavalrySpawned = true;
             return;
         }
 
         if (!_botsSpawned)
         {
-            SpawnBotAgents();
+            SpawnRoundBots();
             _botsSpawned = true;
         }
 
+        bool cavalrySpawnDelayEnded = _cavalrySpawnDelayTimer!.Check();
         SpawnAgents();
+        _cavalrySpawned = cavalrySpawnDelayEnded;
     }
 
     public override void RequestStartSpawnSession()
     {
         base.RequestStartSpawnSession();
         _botsSpawned = false;
-        _spawnTimer = new MissionTimer(TotalSpawnDuration); // Limit spawning for 30 seconds.
+        _cavalrySpawned = false;
+        RestartSpawnTimer();
         _cavalrySpawnDelayTimer = new MissionTimer(GetCavalrySpawnDelay()); // Cav will spawn X seconds later.
         _notifiedPlayersAboutSpawnRestriction.Clear();
     }
 
+    /// <summary>
+    /// True once cavalry had the opportunity to spawn, and not as soon as they are allowed to. Otherwise a team with only
+    /// cavalry would be considered dead in between.
+    /// </summary>
     public bool SpawnDelayEnded()
     {
-        return _cavalrySpawnDelayTimer != null && _cavalrySpawnDelayTimer!.Check();
+        return _cavalrySpawned;
+    }
+
+    /// <summary>Lets players spawn for 30 seconds from now.</summary>
+    protected void RestartSpawnTimer()
+    {
+        _spawnTimer = new MissionTimer(TotalSpawnDuration);
+    }
+
+    /// <summary>Spawns the bots that don't belong to a player. Called once per round, before players spawn.</summary>
+    protected virtual void SpawnRoundBots()
+    {
+        SpawnBotAgents();
     }
 
     protected override bool IsRoundInProgress()
@@ -88,7 +114,7 @@ internal class CrpgBattleSpawningBehavior : CrpgSpawningBehaviorBase
         }
 
         var characterEquipment = CrpgCharacterBuilder.CreateCharacterEquipment(crpgPeer.User.Character.EquippedItems);
-        if (!DoesEquipmentContainWeapon(characterEquipment)) // Disallow spawning without weapons.
+        if (IsWeaponRequired && !DoesEquipmentContainWeapon(characterEquipment)) // Disallow spawning without weapons.
         {
             if (_notifiedPlayersAboutSpawnRestriction.Add(networkPeer.VirtualPlayer.Id))
             {
@@ -108,7 +134,7 @@ internal class CrpgBattleSpawningBehavior : CrpgSpawningBehaviorBase
 
         bool hasMount = characterEquipment[EquipmentIndex.Horse].Item != null;
         // Disallow spawning cavalry before the cav spawn delay ended.
-        if (hasMount && _cavalrySpawnDelayTimer != null && !_cavalrySpawnDelayTimer.Check())
+        if (IsCavalryDelayed && hasMount && _cavalrySpawnDelayTimer != null && !_cavalrySpawnDelayTimer.Check())
         {
             if (_notifiedPlayersAboutSpawnRestriction.Add(networkPeer.VirtualPlayer.Id))
             {

@@ -1,16 +1,20 @@
 ﻿#if CRPG_SERVER
 using Crpg.Module.Api;
 using Crpg.Module.Api.Models;
+using Crpg.Module.Common.Chambers;
 using Crpg.Module.Common.ChatCommands;
 using Crpg.Module.Rewards;
 #else
 using Crpg.Module.GUI;
 using Crpg.Module.GUI.AmmoQuiverChange;
+using Crpg.Module.GUI.VoiceCommands;
 using TaleWorlds.MountAndBlade.Multiplayer.View.MissionViews;
 using TaleWorlds.MountAndBlade.View;
 using TaleWorlds.MountAndBlade.View.MissionViews;
 #endif
 using Crpg.Module.Common;
+using Crpg.Module.Common.HotConstants;
+using Crpg.Module.Common.VoiceCommands;
 using Crpg.Module.Common.AmmoQuiverChange;
 using Crpg.Module.Notifications;
 using TaleWorlds.Core;
@@ -50,7 +54,6 @@ internal class CrpgDuelGameMode : MissionBasedMultiplayerGameMode
             MultiplayerViewCreator.CreateMissionKillNotificationUIHandler(),
             ViewCreator.CreateMissionAgentStatusUIHandler(mission),
             ViewCreator.CreateMissionMainAgentEquipmentController(mission),
-            ViewCreator.CreateMissionMainAgentCheerBarkControllerView(mission),
             crpgEscapeMenu,
             MultiplayerViewCreator.CreateMultiplayerEndOfBattleUIHandler(),
             MultiplayerViewCreator.CreateMissionScoreBoardUIHandler(mission, true),
@@ -61,6 +64,7 @@ internal class CrpgDuelGameMode : MissionBasedMultiplayerGameMode
             ViewCreator.CreateMissionMainAgentEquipDropView(mission),
             ViewCreator.CreateMissionBoundaryCrossingView(),
             new AmmoQuiverChangeUiHandler(),
+            new CrpgVoiceCommandsUiHandler(),
             new MissionBoundaryWallView(),
             new MissionItemContourControllerView(),
             new MissionAgentContourControllerView(),
@@ -111,6 +115,7 @@ internal class CrpgDuelGameMode : MissionBasedMultiplayerGameMode
                     new CrpgScoreboardComponent(new CrpgDuelScoreboardData()), // score board
                     new MultiplayerPreloadHelper(),
 #if CRPG_SERVER
+                    new CrpgVoiceCommandsBehaviorServer(),
                     duelServer,
                     // SpawnFrameBehaviour: where to spawn, SpawningBehaviour: when to spawn
                     new SpawnComponent(new DuelSpawnFrameBehavior(), new CrpgDuelSpawningBehavior(_constants, duelServer)),
@@ -120,6 +125,7 @@ internal class CrpgDuelGameMode : MissionBasedMultiplayerGameMode
                     new EquipmentControllerLeaveLogic(),
                     new CrpgUserManagerServer(crpgClient, _constants, CrpgGameMode.CRPGDuel),
                     new CrpgActivityLogsBehavior(null, chatBox, crpgClient),
+                    new CrpgChamberBehaviorServer(),
                     new ServerMetricsBehavior(),
                     new NotAllPlayersReadyComponent(),
                     new PopulationBasedEntityVisibilityBehavior(lobbyComponent),
@@ -127,6 +133,7 @@ internal class CrpgDuelGameMode : MissionBasedMultiplayerGameMode
                     new MultiplayerAchievementComponent(),
                     MissionMatchHistoryComponent.CreateIfConditionsAreMet(),
                     new MissionRecentPlayersComponent(),
+                    new HotConstantsClient(),
 #endif
                 });
     }

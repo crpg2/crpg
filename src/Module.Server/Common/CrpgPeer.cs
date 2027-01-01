@@ -9,7 +9,7 @@ namespace Crpg.Module.Common;
 internal class CrpgPeer : PeerComponent
 {
     private CrpgUser? _user;
-    private int _rewardMultiplier;
+    private int _rewardMultiplier = 1;
     private CrpgClan? _clan;
     public CrpgClan? Clan
     {

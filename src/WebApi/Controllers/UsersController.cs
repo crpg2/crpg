@@ -1,5 +1,8 @@
 using System.Net;
 using Crpg.Application.ActivityLogs.Models;
+using Crpg.Application.Captains.Commands;
+using Crpg.Application.Captains.Models;
+using Crpg.Application.Captains.Queries;
 using Crpg.Application.Characters.Commands;
 using Crpg.Application.Characters.Models;
 using Crpg.Application.Characters.Queries;
@@ -545,6 +548,86 @@ public class UsersController : BaseController
             UserId = CurrentUser.User!.Id,
             UserItemPresetId = id,
         }));
+    }
+
+    /// <summary>
+    /// Gets the captain mode presets of the current user.
+    /// </summary>
+    /// <response code="200">Ok.</response>
+    [HttpGet("self/captain/presets")]
+    public Task<ActionResult<Result<IList<CaptainPresetViewModel>>>> GetCaptainPresets()
+    {
+        return ResultToActionAsync(Mediator.Send(new GetCaptainPresetsQuery { UserId = CurrentUser.User!.Id }));
+    }
+
+    /// <summary>
+    /// Creates a captain mode preset for the current user.
+    /// </summary>
+    /// <param name="preset">The preset to create.</param>
+    /// <returns>The created preset.</returns>
+    [HttpPost("self/captain/presets")]
+    public Task<ActionResult<Result<CaptainPresetViewModel>>> CreateCaptainPreset([FromBody] CaptainPresetUpdateViewModel preset)
+    {
+        CreateCaptainPresetCommand cmd = new() { UserId = CurrentUser.User!.Id, Preset = preset };
+        return ResultToCreatedAtActionAsync(nameof(GetCaptainPresets), null, p => new { id = p.Id }, Mediator.Send(cmd));
+    }
+
+    /// <summary>
+    /// Updates a captain mode preset of the current user.
+    /// </summary>
+    /// <param name="id">Captain preset id.</param>
+    /// <param name="preset">The whole preset with the updated values.</param>
+    /// <returns>The updated preset.</returns>
+    /// <response code="200">Updated.</response>
+    /// <response code="400">Bad Request.</response>
+    /// <response code="404">Preset was not found.</response>
+    [HttpPut("self/captain/presets/{id}")]
+    public Task<ActionResult<Result<CaptainPresetViewModel>>> UpdateCaptainPreset([FromRoute] int id,
+        [FromBody] CaptainPresetUpdateViewModel preset)
+    {
+        UpdateCaptainPresetCommand cmd = new() { UserId = CurrentUser.User!.Id, CaptainPresetId = id, Preset = preset };
+        return ResultToActionAsync(Mediator.Send(cmd));
+    }
+
+    /// <summary>
+    /// Deletes a captain mode preset of the current user and the formations that use it.
+    /// </summary>
+    /// <param name="id">Captain preset id.</param>
+    /// <response code="204">Deleted.</response>
+    /// <response code="404">Preset was not found.</response>
+    [HttpDelete("self/captain/presets/{id}")]
+    public Task<ActionResult> DeleteCaptainPreset([FromRoute] int id)
+    {
+        return ResultToActionAsync(Mediator.Send(new DeleteCaptainPresetCommand
+        {
+            UserId = CurrentUser.User!.Id,
+            CaptainPresetId = id,
+        }));
+    }
+
+    /// <summary>
+    /// Gets the captain mode formations of the current user.
+    /// </summary>
+    /// <response code="200">Ok.</response>
+    [HttpGet("self/captain/formations")]
+    public Task<ActionResult<Result<IList<CaptainFormationViewModel>>>> GetCaptainFormations()
+    {
+        return ResultToActionAsync(Mediator.Send(new GetCaptainFormationsQuery { UserId = CurrentUser.User!.Id }));
+    }
+
+    /// <summary>
+    /// Replaces the captain mode formations of the current user.
+    /// </summary>
+    /// <param name="req">All the formations. Their shares must add up to 100.</param>
+    /// <returns>The updated formations.</returns>
+    /// <response code="200">Updated.</response>
+    /// <response code="400">Bad Request.</response>
+    [HttpPut("self/captain/formations")]
+    public Task<ActionResult<Result<IList<CaptainFormationViewModel>>>> UpdateCaptainFormations(
+        [FromBody] UpdateCaptainFormationsCommand req)
+    {
+        req = req with { UserId = CurrentUser.User!.Id };
+        return ResultToActionAsync(Mediator.Send(req));
     }
 
     /// <summary>

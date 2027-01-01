@@ -1,0 +1,223 @@
+<Prefab>
+  <Constants>
+  </Constants>
+  <Window>
+    <Widget DoNotAcceptEvents="true"
+            WidthSizePolicy="StretchToParent"
+            HeightSizePolicy="StretchToParent">
+      <Children>
+        <Widget DataSource="{Markers}"
+                DoNotAcceptEvents="true"
+                WidthSizePolicy="StretchToParent"
+                HeightSizePolicy="StretchToParent">
+          <ItemTemplate>
+            <CaptainMarkerButtonWidget DoNotPassEventsToChildren="true"
+                                       UpdateChildrenStates="true"
+                                       WidthSizePolicy="Fixed"
+                                       HeightSizePolicy="Fixed"
+                                       SuggestedWidth="120"
+                                       SuggestedHeight="32"
+                                       Position="@ScreenPosition"
+                                       Command.Click="ExecutePlay">
+              <Children>
+                <Widget WidthSizePolicy="StretchToParent"
+                        HeightSizePolicy="StretchToParent"
+                        Sprite="BlankWhiteSquare_9"
+                        Color="#5A4522FF"
+                        AlphaFactor="0.9"
+                        IsHidden="@IsPlayed" />
+                <Widget WidthSizePolicy="StretchToParent"
+                        HeightSizePolicy="StretchToParent"
+                        Sprite="BlankWhiteSquare_9"
+                        Color="#3E7A35FF"
+                        AlphaFactor="0.9"
+                        IsVisible="@IsPlayed" />
+                <TextWidget WidthSizePolicy="StretchToParent"
+                            HeightSizePolicy="StretchToParent"
+                            Brush="MPHUD.WarmupInfoText"
+                            Brush.FontSize="20"
+                            Text="@Name" />
+              </Children>
+            </CaptainMarkerButtonWidget>
+          </ItemTemplate>
+        </Widget>
+        <!-- Same layout as the cards of OrderBar.xml and OrderTroopItem.xml in the game, to be on top of them. -->
+        <Widget DoNotAcceptEvents="true"
+                WidthSizePolicy="StretchToParent"
+                HeightSizePolicy="StretchToParent"
+                MarginLeft="20"
+                MarginRight="20"
+                MarginTop="20"
+                MarginBottom="20"
+                IsVisible="@IsActive">
+          <Children>
+            <ListPanel DataSource="{LeftCards}"
+                       DoNotAcceptEvents="true"
+                       WidthSizePolicy="CoverChildren"
+                       HeightSizePolicy="CoverChildren"
+                       HorizontalAlignment="Left"
+                       VerticalAlignment="Center"
+                       StackLayout.LayoutMethod="VerticalTopToBottom">
+              <ItemTemplate>
+                <Widget DoNotAcceptEvents="true"
+                        WidthSizePolicy="Fixed"
+                        HeightSizePolicy="Fixed"
+                        SuggestedWidth="131"
+                        SuggestedHeight="223"
+                        MarginTop="30"
+                        MarginBottom="10">
+                  <Children>
+                    <ButtonWidget DoNotPassEventsToChildren="true"
+                                  UpdateChildrenStates="true"
+                                  WidthSizePolicy="Fixed"
+                                  HeightSizePolicy="Fixed"
+                                  SuggestedWidth="86"
+                                  SuggestedHeight="24"
+                                  HorizontalAlignment="Left"
+                                  VerticalAlignment="Bottom"
+                                  MarginLeft="10"
+                                  MarginBottom="19"
+                                  IsVisible="@IsVisible"
+                                  Command.Click="ExecutePlay">
+                      <Children>
+                        <Widget WidthSizePolicy="StretchToParent"
+                                HeightSizePolicy="StretchToParent"
+                                Sprite="BlankWhiteSquare_9"
+                                Color="#5A4522FF"
+                                AlphaFactor="0.9"
+                                IsHidden="@IsPlayed" />
+                        <Widget WidthSizePolicy="StretchToParent"
+                                HeightSizePolicy="StretchToParent"
+                                Sprite="BlankWhiteSquare_9"
+                                Color="#3E7A35FF"
+                                AlphaFactor="0.9"
+                                IsVisible="@IsPlayed" />
+                        <TextWidget WidthSizePolicy="StretchToParent"
+                                    HeightSizePolicy="StretchToParent"
+                                    Brush="MPHUD.WarmupInfoText"
+                                    Brush.FontSize="16"
+                                    Text="@Name" />
+                      </Children>
+                    </ButtonWidget>
+                  </Children>
+                </Widget>
+              </ItemTemplate>
+            </ListPanel>
+            <ListPanel DataSource="{RightCards}"
+                       DoNotAcceptEvents="true"
+                       WidthSizePolicy="CoverChildren"
+                       HeightSizePolicy="CoverChildren"
+                       HorizontalAlignment="Right"
+                       VerticalAlignment="Center"
+                       StackLayout.LayoutMethod="VerticalTopToBottom">
+              <ItemTemplate>
+                <Widget DoNotAcceptEvents="true"
+                        WidthSizePolicy="Fixed"
+                        HeightSizePolicy="Fixed"
+                        SuggestedWidth="131"
+                        SuggestedHeight="223"
+                        MarginTop="30"
+                        MarginBottom="10">
+                  <Children>
+                    <ButtonWidget DoNotPassEventsToChildren="true"
+                                  UpdateChildrenStates="true"
+                                  WidthSizePolicy="Fixed"
+                                  HeightSizePolicy="Fixed"
+                                  SuggestedWidth="86"
+                                  SuggestedHeight="24"
+                                  HorizontalAlignment="Left"
+                                  VerticalAlignment="Bottom"
+                                  MarginLeft="10"
+                                  MarginBottom="19"
+                                  IsVisible="@IsVisible"
+                                  Command.Click="ExecutePlay">
+                      <Children>
+                        <Widget WidthSizePolicy="StretchToParent"
+                                HeightSizePolicy="StretchToParent"
+                                Sprite="BlankWhiteSquare_9"
+                                Color="#5A4522FF"
+                                AlphaFactor="0.9"
+                                IsHidden="@IsPlayed" />
+                        <Widget WidthSizePolicy="StretchToParent"
+                                HeightSizePolicy="StretchToParent"
+                                Sprite="BlankWhiteSquare_9"
+                                Color="#3E7A35FF"
+                                AlphaFactor="0.9"
+                                IsVisible="@IsPlayed" />
+                        <TextWidget WidthSizePolicy="StretchToParent"
+                                    HeightSizePolicy="StretchToParent"
+                                    Brush="MPHUD.WarmupInfoText"
+                                    Brush.FontSize="16"
+                                    Text="@Name" />
+                      </Children>
+                    </ButtonWidget>
+                  </Children>
+                </Widget>
+              </ItemTemplate>
+            </ListPanel>
+          </Children>
+        </Widget>
+        <Widget DoNotAcceptEvents="true"
+                WidthSizePolicy="Fixed"
+                HeightSizePolicy="CoverChildren"
+                SuggestedWidth="640"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Top"
+                MarginTop="90"
+                Sprite="BlankWhiteSquare_9"
+                Color="#000000FF"
+                AlphaFactor="0.6"
+                IsVisible="@IsActive">
+          <Children>
+            <TextWidget DoNotAcceptEvents="true"
+                        WidthSizePolicy="StretchToParent"
+                        HeightSizePolicy="CoverChildren"
+                        MarginTop="8"
+                        MarginBottom="8"
+                        MarginLeft="20"
+                        MarginRight="20"
+                        Brush="MPHUD.WarmupInfoText"
+                        Brush.FontSize="18"
+                        Text="@Help"
+                        IsHidden="@MustChooseCharacter" />
+            <TextWidget DoNotAcceptEvents="true"
+                        WidthSizePolicy="StretchToParent"
+                        HeightSizePolicy="CoverChildren"
+                        MarginTop="10"
+                        MarginBottom="10"
+                        MarginLeft="20"
+                        MarginRight="20"
+                        Brush="MPHUD.WarmupInfoText"
+                        Brush.FontSize="30"
+                        Text="@Choice"
+                        IsVisible="@MustChooseCharacter" />
+          </Children>
+        </Widget>
+        <Widget DoNotAcceptEvents="true"
+                WidthSizePolicy="Fixed"
+                HeightSizePolicy="CoverChildren"
+                SuggestedWidth="420"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Bottom"
+                MarginBottom="40"
+                Sprite="BlankWhiteSquare_9"
+                Color="#000000FF"
+                AlphaFactor="0.6"
+                IsVisible="@IsHintVisible">
+          <Children>
+            <TextWidget DoNotAcceptEvents="true"
+                        WidthSizePolicy="StretchToParent"
+                        HeightSizePolicy="CoverChildren"
+                        MarginTop="8"
+                        MarginBottom="8"
+                        MarginLeft="20"
+                        MarginRight="20"
+                        Brush="MPHUD.WarmupInfoText"
+                        Brush.FontSize="18"
+                        Text="@Hint" />
+          </Children>
+        </Widget>
+      </Children>
+    </Widget>
+  </Window>
+</Prefab>

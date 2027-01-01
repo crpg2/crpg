@@ -1,0 +1,18 @@
+---
+# Sets crpg_enabled_names to the servers that have to run.
+
+- name: get the servers that are switched on
+  ansible.windows.win_powershell:
+    script: |
+      param([string]$SwitchPath, [string[]]$Names)
+      $Ansible.Changed = $false
+      $Names | Where-Object { Test-Path -LiteralPath "$SwitchPath\$_" }
+    parameters:
+      SwitchPath: "{{ crpg_switch_path }}"
+      Names: "{{ crpg_game_server_instances | map(attribute='name') | list }}"
+  register: crpg_switch_result
+  when: crpg_has_switch | bool
+
+- name: set the servers that have to run
+  set_fact:
+    crpg_enabled_names: "{{ crpg_switch_result.output if crpg_has_switch | bool else crpg_game_server_instances | map(attribute='name') | list }}"

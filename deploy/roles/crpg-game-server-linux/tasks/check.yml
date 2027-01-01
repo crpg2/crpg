@@ -1,0 +1,29 @@
+---
+
+- name: get the maps of the client and the server assets missing locally
+  command:
+    argv:
+      - python3
+      - "{{ playbook_dir | dirname }}/script/fetch_assets.py"
+      - server
+      - "{{ crpg_game_server_local_path }}"
+      - --client={{ crpg_game_client_local_path }}
+      - --url={{ crpg_assets_url }}
+  register: crpg_fetch_result
+  changed_when: "'fetched' in crpg_fetch_result.stdout"
+  when: crpg_game_server_local_path | length > 0
+  delegate_to: localhost
+  become: false
+
+- name: show the server files that were missing or outdated
+  debug:
+    msg: "{{ crpg_fetch_result.stdout_lines }}"
+  when: crpg_fetch_result is changed
+
+- import_role:
+    name: crpg-module-check
+  vars:
+    crpg_check_game_path: "{{ crpg_game_server_local_path }}"
+    crpg_check_bin: Win64_Shipping_Server
+    crpg_check_files: [DsAssetPackages]
+    crpg_check_map_lists: "{{ crpg_game_server_local_path }}/Modules/cRPG"

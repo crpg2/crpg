@@ -1,4 +1,5 @@
 ﻿using System.IO.Compression;
+using Crpg.Module.Api.Models.Captains;
 using Crpg.Module.Api.Models.Characters;
 using Crpg.Module.Api.Models.Clans;
 using Crpg.Module.Api.Models.Items;
@@ -50,6 +51,7 @@ internal sealed class UpdateCrpgUser : GameNetworkMessage
         {
             WriteCharacterToPacket(writer, user.Character);
             WriteClanMemberToPacket(writer, user.ClanMembership);
+            WriteCaptainFormationsToPacket(writer, user.CaptainFormations);
         }
 
         WriteByteArrayToPacket(stream.ToArray(), 0, (int)stream.Length);
@@ -66,10 +68,12 @@ internal sealed class UpdateCrpgUser : GameNetworkMessage
 
         var character = ReadCharacterFromPacket(reader);
         var clanMember = ReadClanMemberFromPacket(reader);
+        var captainFormations = ReadCaptainFormationsFromPacket(reader);
         return new CrpgUser
         {
             Character = character,
             ClanMembership = clanMember,
+            CaptainFormations = captainFormations,
         };
     }
 
@@ -208,5 +212,32 @@ internal sealed class UpdateCrpgUser : GameNetworkMessage
     {
         int clanId = reader.ReadInt32();
         return clanId != -1 ? new CrpgClanMember { ClanId = clanId } : null;
+    }
+
+    /// <summary>Clients only need them to compute the stats of the bots.</summary>
+    private void WriteCaptainFormationsToPacket(BinaryWriter writer, IList<CrpgCaptainFormation> formations)
+    {
+        writer.Write((byte)formations.Count);
+        foreach (var formation in formations)
+        {
+            writer.Write((byte)formation.Number);
+            WriteCharacterCharacteristicsToPacket(writer, formation.Characteristics);
+        }
+    }
+
+    private IList<CrpgCaptainFormation> ReadCaptainFormationsFromPacket(BinaryReader reader)
+    {
+        int formationsLength = reader.ReadByte();
+        List<CrpgCaptainFormation> formations = new(formationsLength);
+        for (int i = 0; i < formationsLength; i += 1)
+        {
+            formations.Add(new CrpgCaptainFormation
+            {
+                Number = reader.ReadByte(),
+                Characteristics = ReadCharacterCharacteristicsFromPacket(reader),
+            });
+        }
+
+        return formations;
     }
 }

@@ -2,6 +2,7 @@ using Crpg.Module.Api;
 using Crpg.Module.Api.Models;
 using Crpg.Module.Api.Models.Characters;
 using Crpg.Module.Common;
+using Crpg.Module.Helpers;
 using Crpg.Module.Modes.TrainingGround;
 using Crpg.Module.Modes.Warmup;
 using Crpg.Module.Rating;
@@ -36,6 +37,7 @@ internal class CrpgRewardServer : MissionLogic
     private readonly bool _isRatingEnabled;
     private readonly bool _isLowPopulationUpkeepEnabled;
     private readonly CrpgGameMode _gameMode;
+    private readonly float _goldMultiplier;
     private readonly ActiveThemeEvents _activeThemeEvents;
 
     private bool _lastRewardDuringHappyHours;
@@ -48,7 +50,8 @@ internal class CrpgRewardServer : MissionLogic
         bool enableTeamHitCompensations,
         bool enableRating,
         CrpgGameMode gameMode,
-        bool enableLowPopulationUpkeep = false)
+        bool enableLowPopulationUpkeep = false,
+        float goldMultiplier = 1f)
     {
         _crpgClient = crpgClient;
         _constants = constants;
@@ -63,6 +66,7 @@ internal class CrpgRewardServer : MissionLogic
         _isRatingEnabled = enableRating;
         _isLowPopulationUpkeepEnabled = enableLowPopulationUpkeep;
         _gameMode = gameMode;
+        _goldMultiplier = goldMultiplier;
         _activeThemeEvents = new ActiveThemeEvents(crpgClient);
     }
 
@@ -425,7 +429,8 @@ internal class CrpgRewardServer : MissionLogic
 
     private void RegisterHitForCompensation(Agent affectedAgent, Agent affectorAgent, int inflictedDamage)
     {
-        if (!TryGetCrpgUserId(affectedAgent, out int affectedCrpgUserId) || !TryGetCrpgUserId(affectorAgent, out int affectorCrpgUserId))
+        if (!TryGetCrpgUserId(affectedAgent.MissionPeer, out int affectedCrpgUserId)
+            || !TryGetCrpgUserId(affectorAgent.GetResponsiblePlayer(), out int affectorCrpgUserId))
         {
             return;
         }
@@ -446,10 +451,10 @@ internal class CrpgRewardServer : MissionLogic
         }
     }
 
-    private bool TryGetCrpgUserId(Agent agent, out int crpgUserId)
+    private bool TryGetCrpgUserId(MissionPeer? missionPeer, out int crpgUserId)
     {
         crpgUserId = 0;
-        var user = agent.MissionPeer?.GetNetworkPeer()?.GetComponent<CrpgPeer>()?.User;
+        var user = missionPeer?.GetComponent<CrpgPeer>()?.User;
         if (user == null)
         {
             return false;
@@ -498,12 +503,13 @@ internal class CrpgRewardServer : MissionLogic
     private bool TryGetRating(Agent agent, out CrpgPlayerRating? rating)
     {
         rating = null!;
-        if (agent.MissionPeer == null)
+        MissionPeer? player = agent.GetResponsiblePlayer();
+        if (player == null)
         {
             return false;
         }
 
-        var crpgPeer = agent.MissionPeer.Peer.GetComponent<CrpgPeer>();
+        var crpgPeer = player.Peer.GetComponent<CrpgPeer>();
         if (crpgPeer?.User == null)
         {
             return false;
@@ -558,7 +564,7 @@ internal class CrpgRewardServer : MissionLogic
         {
             Experience = (int)(serverXpMultiplier * durationRewarded * (_constants.BaseExperienceGainPerSecond
                 + crpgPeer.RewardMultiplier * _constants.MultipliedExperienceGainPerSecond)),
-            Gold = (int)(themeEventGoldMultiplier * durationRewarded * (_constants.BaseGoldGainPerSecond
+            Gold = (int)(_goldMultiplier * themeEventGoldMultiplier * durationRewarded * (_constants.BaseGoldGainPerSecond
                 + crpgPeer.RewardMultiplier * _constants.MultipliedGoldGainPerSecond)
                 + compensationAmount),
         };

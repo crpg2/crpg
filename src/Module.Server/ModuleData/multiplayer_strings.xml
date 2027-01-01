@@ -68,6 +68,12 @@
   <string id="str_notification.conquest_overtime" text="{=joWaOGco}The time limit was reached but some attackers are still around the flags. Defenders will need to wipe them to win the game." />
   <string id="str_notification.entities_removed" text="{=I5MWE5AR}{ENTITY_COUNT} entities were removed from the map given the population size." />
   <string id="str_notification.moved_to_spectator" text="{=iN5cT1v3}You have been moved to spectator due to inactivity!" />
+  <string id="str_notification.server_closing_round" text="{=uwE8pVqE}The server will close for an update at the end of the round." />
+  <string id="str_notification.server_closing_match" text="{=Oo8RcVt3}The server will close for an update at the end of the match." />
+  <string id="str_notification.server_closing_delay" text="{=RxcKCiOh}The server will close for an update in {SECONDS} seconds." />
+  <string id="str_notification.server_restarting_round" text="{=iytzWb5k}The server will restart at the end of the round." />
+  <string id="str_notification.server_restarting_match" text="{=2IFza7nW}The server will restart at the end of the match." />
+  <string id="str_notification.server_restarting_delay" text="{=oxwTE3rA}The server will restart in {SECONDS} seconds." />
 
   <!-- Battle Maps -->
   <string id="str_multiplayer_scene_name.crpg_battle_abandoned" text="{=PKVPlAeE}Abandoned" />
@@ -182,6 +188,7 @@
   <!-- Captain Maps -->
   <string id="str_multiplayer_scene_name.crpg_captain_chauxforest" text="{=CH4XFORR}Chaux Forest" />
   <string id="str_multiplayer_scene_name.crpg_captain_howlingmeadow" text="{=vwrgB0YT}Howling Meadow" />
+  <string id="str_multiplayer_scene_name.crpg_captain_riverplain" text="{=YEoygABV}River Plain" />
 
   <!-- Duel Maps -->
   <string id="str_multiplayer_scene_name.crpg_duel_overgrown" text="{=0V3RGRO2}Overgrown" />

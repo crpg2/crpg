@@ -2,6 +2,11 @@
 # run cRPG so they can run the export commands, and syncs files both ways:
 # - repo XMLs -> game (so the game picks up your edits)
 # - game XMLs + items.json -> repo (so you see exports/generations)
+#
+# With -Export, the exports run without any input and the game closes by itself, e.g.
+#   .\exporter.ps1 -Export items,thumbnails
+
+param([string[]]$Export = @())
 
 $ErrorActionPreference = "Stop"
 
@@ -14,6 +19,15 @@ $repoPath = Split-Path -Parent $PSScriptRoot
 $repoModuleDataPath = Join-Path $repoPath "src\Module.Server\ModuleData"
 $gameModulePath = Join-Path $env:MB_CLIENT_PATH "Modules\cRPG"
 $gameModuleDataPath = Join-Path $gameModulePath "ModuleData"
+
+if ($Export -and -not (Test-Path (Join-Path $gameModulePath "bin\Win64_Shipping_Client\Magick.NET-Q8-x64.dll"))) {
+    Write-Error "The mod is missing or built in Release. Build src\Module.Client in Debug first."
+    exit 1
+}
+if (($Export -join ",") -match "thumbnails" -and -not (Test-Path (Join-Path $gameModulePath "AssetPackages\*.tpac"))) {
+    Write-Error "The item models are missing. Copy AssetPackages from the cRPG Steam Workshop folder to $gameModulePath."
+    exit 1
+}
 
 $xmlFiles = @(
     "action_sets.xml",
@@ -77,14 +91,7 @@ if (Test-Path $itemsJsonGamePath) {
     $lastWriteItemsJson = (Get-Item $itemsJsonGamePath).LastWriteTime
 }
 
-$gameExePath = Join-Path $env:MB_CLIENT_PATH "bin\Win64_Shipping_Client\Bannerlord.exe"
-$gameArgs = "_MODULES_*Native*Multiplayer*cRPG*_MODULES_ /multiplayer"
-Write-Host "`nUse ALT+~ to open the console in-game, all commands start with crpg." -ForegroundColor Green
-Write-Host "Two-way sync is active. Edit repo XMLs or use in-game export commands." -ForegroundColor Green
-Write-Host "Starting Bannerlord..." -ForegroundColor Green
-$process = Start-Process -FilePath $gameExePath -ArgumentList $gameArgs -WorkingDirectory (Split-Path $gameExePath -Parent) -PassThru
-
-while (-not $process.HasExited) {
+function Sync-Files {
     foreach ($pair in $syncPairs) {
         # Repo -> Game: user edited a XML in the repo.
         if (Test-Path $pair.RepoPath) {
@@ -115,7 +122,7 @@ while (-not $process.HasExited) {
     if (Test-Path $itemsJsonGamePath) {
         $currentWrite = (Get-Item $itemsJsonGamePath).LastWriteTime
         if ($lastWriteItemsJson -ne $currentWrite) {
-            $lastWriteItemsJson = $currentWrite
+            $script:lastWriteItemsJson = $currentWrite
             $itemsJsonRepoPathParent = Split-Path $itemsJsonRepoPath -Parent
             if (-not (Test-Path $itemsJsonRepoPathParent)) {
                 New-Item -ItemType Directory -Path $itemsJsonRepoPathParent -Force | Out-Null
@@ -124,19 +131,42 @@ while (-not $process.HasExited) {
             Write-Host "  <- items.json" -ForegroundColor Yellow
         }
     }
+}
+
+$gameExePath = Join-Path $env:MB_CLIENT_PATH "bin\Win64_Shipping_Client\Bannerlord.exe"
+$gameArgs = "_MODULES_*Native*Multiplayer*cRPG*_MODULES_"
+$exportSucceededPath = Join-Path $gameModuleDataPath "export-succeeded"
+if ($Export) {
+    $gameArgs += " /crpg_export $($Export -join ",")"
+    Write-Host "`nExporting $($Export -join ", "). The game closes by itself when it is done." -ForegroundColor Green
+} else {
+    $gameArgs += " /multiplayer"
+    Write-Host "`nUse ALT+~ to open the console in-game, all commands start with crpg." -ForegroundColor Green
+    Write-Host "Two-way sync is active. Edit repo XMLs or use in-game export commands." -ForegroundColor Green
+}
+
+Write-Host "Starting Bannerlord..." -ForegroundColor Green
+$process = Start-Process -FilePath $gameExePath -ArgumentList $gameArgs -WorkingDirectory (Split-Path $gameExePath -Parent) -PassThru
+while (-not $process.HasExited) {
+    Sync-Files
     Start-Sleep -Milliseconds 500
 }
-Write-Host "`nBannerlord exited (code $($process.ExitCode))." -ForegroundColor Green
+Sync-Files
+Write-Host "`nBannerlord exited." -ForegroundColor Green
 
-$thumbnailSrc = Join-Path $gameModuleDataPath "item-thumbnails"
-if (Test-Path $thumbnailSrc) {
-    $thumbnailDst = Join-Path $repoPath "src\WebUI\public"
-    if (-not (Test-Path $thumbnailDst)) {
-        New-Item -ItemType Directory -Path $thumbnailDst -Force | Out-Null
+if ($Export) {
+    if (-not (Test-Path $exportSucceededPath)) {
+        Write-Error "The export failed, check the game logs in $env:ProgramData\Mount and Blade II Bannerlord\logs."
+        exit 1
     }
-    Get-ChildItem $thumbnailSrc -File | ForEach-Object {
-        Move-Item $_.FullName (Join-Path $thumbnailDst $_.Name) -Force
-    }
+    Remove-Item $exportSucceededPath
+}
+
+$thumbnails = Join-Path $gameModuleDataPath "item-thumbnails\*.webp"
+if (Test-Path $thumbnails) {
+    $thumbnailDst = Join-Path $repoPath "src\WebUI\public\items"
+    New-Item -ItemType Directory -Path $thumbnailDst -Force | Out-Null
+    Move-Item $thumbnails $thumbnailDst -Force
     Write-Host "  item thumbnails"
 }
 

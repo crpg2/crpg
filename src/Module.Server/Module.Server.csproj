@@ -18,10 +18,11 @@
 
   <ItemGroup>
     <ContentWithTargetPath Include="..\..\data\constants.json" Link="ModuleData\constants.json" TargetPath="..\..\ModuleData\constants.json" CopyToOutputDirectory="Always" />
-    <ContentWithTargetPath Include="SubModule.xml;ModuleData\**\*;GUI\**\*.xml" TargetPath="..\..\%(Identity)" CopyToOutputDirectory="Always" />
+    <ContentWithTargetPath Include="SubModule.xml;ModuleData\**\*;GUI\**\*.xml;Sounds\**\*.bank" TargetPath="..\..\%(Identity)" CopyToOutputDirectory="Always" />
     <ContentWithTargetPath Include="MapRotation\*.txt" TargetPath="..\..\%(Filename).txt" CopyToOutputDirectory="Always" />
     <Compile Remove="..\Module.Server\HarmonyPatches\GameKeyPatch.cs" />
     <Compile Remove="..\Module.Server\HarmonyPatches\MissionNetworkComponentPatch.cs" />
+    <Compile Remove="..\Module.Server\HarmonyPatches\OrderBarPatch.cs" />
     <Compile Remove="..\Module.Server\HarmonyPatches\SendPeerInformationsToPeerPatch.cs" />
     <Compile Remove="..\Module.Server\Common\AmmoQuiverChange\AmmoQuiverChangeBehaviorClient.cs" />
     <Compile Remove="..\Module.Server\Common\FriendlyFireReport\FriendlyFireReportClientBehavior.cs" />
@@ -57,6 +58,10 @@
 
   <ItemGroup>
     <None Include="$(PkgLib_Harmony)\lib\net6.0\0Harmony.dll" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(Configuration)' == 'Release'">
+    <Compile Remove="SelfTest\**" />
   </ItemGroup>
 
   <ItemGroup>

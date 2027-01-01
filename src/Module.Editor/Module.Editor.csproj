@@ -24,6 +24,7 @@
 
   <ItemGroup>
     <ContentWithTargetPath Include="SubModule.xml" Link="SubModule.xml" TargetPath="..\..\SubModule.xml" CopyToOutputDirectory="Always" />
+    <ContentWithTargetPath Include="..\Module.Client\SceneObj\**\*" TargetPath="..\..\SceneObj\%(RecursiveDir)\%(FileName)%(Extension)" CopyToOutputDirectory="Always" />
     <Compile Include="..\Module.Server\**\*$(DefaultLanguageSourceExtension)" />
     <Compile Include="..\Module.Client\**\*$(DefaultLanguageSourceExtension)" />
     <Compile Remove="..\Module.Client\obj\Debug\**" />
@@ -36,6 +37,12 @@
     <Compile Remove="..\Module.Server\Common\Commander\CommanderBehaviorServer.cs" />
     <Compile Remove="..\Module.Server\Common\KickInactiveBehavior.cs" />
     <Compile Remove="..\Module.Server\Modes\Battle\CrpgBattleServer.cs" />
+    <Compile Remove="..\Module.Server\SelfTest\**" />
+    <Compile Remove="..\Module.Server\Modes\Captain\CaptainBotAllocator.cs" />
+    <Compile Remove="..\Module.Server\Modes\Captain\CaptainBotStrength.cs" />
+    <Compile Remove="..\Module.Server\Modes\Captain\CaptainRoundReport.cs" />
+    <Compile Remove="..\Module.Server\Modes\Captain\CrpgCaptainServer.cs" />
+    <Compile Remove="..\Module.Server\Modes\Captain\CrpgCaptainSpawningBehavior.cs" />
     <Compile Remove="..\Module.Server\Modes\Conquest\CrpgConquestServer.cs" />
     <Compile Remove="..\Module.Server\Modes\Duel\CrpgDuelServer.cs" />
     <Compile Remove="..\Module.Server\Modes\Duel\CrpgDuelSpawningBehavior.cs" />
@@ -56,15 +63,19 @@
     <Compile Remove="..\Module.Server\Common\ServerMetricsBehavior.cs" />
     <Compile Remove="..\Module.Server\Common\NotAllPlayersReadyComponent.cs" />
     <Compile Remove="..\Module.Server\Common\MapPoolHandler.cs" />
+    <Compile Remove="..\Module.Server\Common\Chambers\**\*" />
     <Compile Remove="..\Module.Server\Common\ChatCommands\**\*" />
+    <Compile Remove="..\Module.Server\Common\ServerControl\**\*" />
     <Compile Remove="..\Module.Server\Rewards\CrpgRewardServer.cs" />
     <EmbeddedResource Remove="GUI\**" />
     <None Remove="GUI\**" />
     <Compile Remove="..\Module.Server\Common\CrpgCustomBannerServer.cs" />
+    <Compile Remove="..\Module.Server\HarmonyPatches\MeleeHitCallbackPatch.cs" />
     <Compile Remove="..\Module.Server\HarmonyPatches\MissionNetworkComponentPatch.cs" />
     <Compile Remove="..\Module.Server\HarmonyPatches\SendPeerInformationsToPeerPatch.cs" />
     <Compile Remove="..\Module.Server\Common\FriendlyFireReport\FriendlyFireReportServerBehavior.cs" />
     <Compile Remove="..\Module.Server\Common\FriendlyFireReport\FriendlyFireReportClientBehavior.cs" />
+    <Compile Remove="..\Module.Server\Common\VoiceCommands\CrpgVoiceCommandsBehaviorServer.cs" />
     <Compile Remove="..\Module.Server\HarmonyPatches\ChargeDamageCallbackPatch.cs" />
     <Compile Remove="..\Module.Server\HarmonyPatches\MissionInternalHelper.cs" />
   </ItemGroup>
@@ -92,6 +103,14 @@
 
   <ItemGroup>
     <PackageReference Include="Lib.Harmony" GeneratePathProperty="true" />
+  </ItemGroup>
+
+  <!-- Only developers export thumbnails, don't make players download an image library for it. -->
+  <ItemGroup Condition="'$(Configuration)' == 'Release'">
+    <Compile Remove="..\Module.Client\DataExport\ItemThumbnailExporter.cs;..\Module.Client\DataExport\UnattendedExport.cs;..\Module.Client\DataExport\ExportGraphics.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(Configuration)' != 'Release'">
+    <PackageReference Include="Magick.NET-Q8-x64" />
   </ItemGroup>
 
   <ItemGroup>

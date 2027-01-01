@@ -1,0 +1,12 @@
+[centralservers]
+c-rpg.eu
+
+[gameservers]
+# TODO: before bringing Linux servers back, add run_once to the tasks of crpg-game-server-linux that run on localhost: the
+# fetch of the missing assets in check.yml and the archive /tmp/crpg.tgz in main.yml. They run once per server, so several
+# servers would write the same files at the same time.
+# crpg03.c-rpg.eu
+
+[gameservers_win]
+crpg01.namidaka.fr
+crpg02.c-rpg.eu

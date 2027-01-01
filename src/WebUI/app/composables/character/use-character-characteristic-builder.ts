@@ -32,6 +32,16 @@ export const useCharacterCharacteristicBuilder = (
     delta.value = createEmptyCharacteristic()
   }
 
+  /** Starts from an existing build instead of the initial characteristics. */
+  function load(current: CharacterCharacteristics) {
+    const initial = toValue(characteristicsInitial)
+    delta.value = objectEntries(current).reduce((obj, [section, values]) => ({
+      ...obj,
+      [section]: Object.fromEntries(objectEntries(values).map(([key, value]) =>
+        [key, value - (initial[section] as unknown as Record<string, number>)[key]!])),
+    }), createEmptyCharacteristic())
+  }
+
   const isDirty = computed(() => Object.values(delta.value).some(section => section.points !== 0))
 
   const characteristics = computed<CharacterCharacteristics>(() => {
@@ -167,6 +177,7 @@ export const useCharacterCharacteristicBuilder = (
     onFillField,
     onResetField,
     reset,
+    load,
     isDirty,
     healthPoints,
   }

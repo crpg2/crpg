@@ -451,11 +451,15 @@ stats.html
 *.ttf
 
 !src/WebUI/public/*.png
+!src/WebUI/public/*.ico
 !src/WebUI/public/*.webp
 !src/WebUI/public/images/**/*.webp
 src/WebUI/public/items/
 
 # cRPG Launcher
+!src/Launcher/*.png
+!src/Launcher/*.ico
+!src/Launcher/*.ttf
 !src/cRPGUpdater/Properties/PublishProfiles/FolderProfile.pubxml
 
 .mono

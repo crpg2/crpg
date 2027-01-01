@@ -1,0 +1,18 @@
+---
+
+- name: check Web UI files
+  stat:
+    path: "{{ playbook_dir | dirname }}/src/WebUI/{{ item }}"
+  loop:
+    - "public/items"
+  register: file_stats
+  delegate_to: localhost
+  become: false
+
+- name: assert Web UI files are present
+  assert:
+    that: item.stat.exists
+    fail_msg: "{{ item.item }} was not found"
+  loop: "{{ file_stats.results }}"
+  delegate_to: localhost
+  become: false

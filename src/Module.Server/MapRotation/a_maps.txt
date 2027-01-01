@@ -1,7 +1,6 @@
 crpg_battle_skolderby
 mp_battle_map_002
 crpg_battle_tolstabeach
-crpg_battle_drakenburg
 crpg_battle_frosthaven
 crpg_battle_thearena
 crpg_battle_vatnborg
@@ -39,13 +38,10 @@ crpg_battle_canyon
 crpg_battle_redwoodforest
 crpg_battle_moonlittownship
 crpg_battle_kalmara
-crpg_battle_helmspoint
 crpg_battle_bazaar
 crpg_battle_tavernbrawl
-crpg_battle_acaciacitadel
 crpg_battle_krakatoa
 crpg_battle_ruinedbattlement
-crpg_battle_ugor
 crpg_battle_festival
 crpg_battle_ruins
 crpg_battle_purplehaze

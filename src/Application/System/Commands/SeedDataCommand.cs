@@ -735,6 +735,21 @@ public record SeedDataCommand : IMediatorRequest
             UserItem vickItem9 = new() { User = vick, ItemId = "crpg_eastern_wrapped_armguards_v2_h3" };
             UserItem vickItem10 = new() { User = vick, ItemId = "crpg_blacksmith_hammer_v4_h0" };
 
+            // One of each kind.
+            string[] namidakaItemIds =
+            [
+                "crpg_longdagger_v3_h0", "crpg_short_arming_sword_v1_h0", "crpg_shepherd_axe_v4_h0", "crpg_fullered_western_mace_v3_h0",
+                "crpg_war_razor_v2_h0", "crpg_bardiche_v2_h0", "crpg_heavy_blacksmith_hammer_v4_h0",
+                "crpg_narrow_long_headed_spear_v2_h0", "crpg_druzhinnik_lance_v2_h0", "crpg_long_hafted_spiked_mace_v4_h0", "crpg_fine_pike_v2_h0",
+                "crpg_wide_heater_shield_v5_h0", "crpg_aciv_cts_roman_republic_square_h0",
+                "crpg_common_long_bow_v2_h0", "crpg_range_arrows_v2_h0",
+                "crpg_crossbow_k_v4_h0", "crpg_bolt_b_v4_h0",
+                "crpg_wheellock_v2_h0", "crpg_cla_musket_ammo_h0",
+                "crpg_woodland_javelin_v5_h0", "crpg_raider_throwing_axe_v4_h0", "crpg_broad_bladed_throwing_knives_v4_h0", "crpg_throwing_stone_v4_h0",
+                "crpg_ba_openhelm2_h0", "crpg_scale_shoulder_armor_v2_h0", "crpg_ranger_mail_v3_h0", "crpg_plated_strip_gauntlets_v2_h0", "crpg_mail_chausses_v2_h0",
+                "crpg_mount1_charger_11_v3_h0", "crpg_ar_horse_armor_f_v3_h0",
+            ];
+
             UserItem[] newUserItems =
             [
                 takeoItem1, takeoItem2, takeoItem3, orleItem1, orleItem2, orleItem3, orleItem4, orleItem5, orleItem6, orleItem7, orleItem8, orleItem9, orleItem10, orleItem11, orleItem12, orleItem13, orleItem14, orleItem15, orleItem16, orleItem17, orleItem18, orleItem19, orleItem20, orle2Item1, orle2Item2, orle2Item3,
@@ -744,12 +759,13 @@ public record SeedDataCommand : IMediatorRequest
                 orleItem16, orleItem17, orleItem18, orleItem19,
                 vickItem1, vickItem2, vickItem3, vickItem4, vickItem5, vickItem6, vickItem7, vickItem8, vickItem9,
                 vickItem10, elmarykItem1, elmarykItem2, laHireItem1, laHirekItem2, laHirekItem3,
+                .. namidakaItemIds.Select(id => new UserItem { User = namidaka, ItemId = id }),
             ];
 
-            var existingUserItems = await _db.UserItems.ToDictionaryAsync(pi => pi.ItemId, cancellationToken);
+            var existingUserItems = (await _db.UserItems.ToArrayAsync(cancellationToken)).Select(ui => (ui.UserId, ui.ItemId)).ToHashSet();
             foreach (var newUserItem in newUserItems)
             {
-                if (!existingUserItems.ContainsKey(newUserItem.ItemId))
+                if (!existingUserItems.Contains((newUserItem.User!.Id, newUserItem.ItemId)))
                 {
                     _db.UserItems.Add(newUserItem);
                 }
@@ -835,7 +851,7 @@ public record SeedDataCommand : IMediatorRequest
             {
                 Seller = orle2,
                 Assets = [
-                   new MarketplaceListingAsset { Side = MarketplaceListingAssetSide.Offered, UserItemId = orle2Item1.Id, HeirloomPoints = 1 },
+                   new MarketplaceListingAsset { Side = MarketplaceListingAssetSide.Offered, UserItem = orle2Item1, HeirloomPoints = 1 },
                    new MarketplaceListingAsset { Side = MarketplaceListingAssetSide.Requested, ItemId = "crpg_basic_imperial_leather_armor_v2_h3", Gold = 20_000 },
                 ],
                 GoldFee = 1000,
@@ -1044,8 +1060,8 @@ public record SeedDataCommand : IMediatorRequest
             {
                 User = namidaka,
                 Name = "namichar",
-                Level = 10,
-                Experience = 146457,
+                Level = 30,
+                Experience = _experienceTable.GetExperienceForLevel(30),
                 Statistics = new List<CharacterStatistics>
                 {
                     {
@@ -1382,6 +1398,31 @@ public record SeedDataCommand : IMediatorRequest
                 {
                     _db.Characters.Add(newCharacter);
                 }
+            }
+
+            await _db.SaveChangesAsync(cancellationToken);
+
+            // Ready to join a server, which needs an active character with a weapon.
+            namidaka.ActiveCharacterId = namidakaCharacter0.Id;
+            if (!await _db.EquippedItems.AnyAsync(ei => ei.CharacterId == namidakaCharacter0.Id, cancellationToken))
+            {
+                Dictionary<string, ItemSlot> namidakaEquipment = new()
+                {
+                    ["crpg_ba_openhelm2_h0"] = ItemSlot.Head,
+                    ["crpg_scale_shoulder_armor_v2_h0"] = ItemSlot.Shoulder,
+                    ["crpg_ranger_mail_v3_h0"] = ItemSlot.Body,
+                    ["crpg_plated_strip_gauntlets_v2_h0"] = ItemSlot.Hand,
+                    ["crpg_mail_chausses_v2_h0"] = ItemSlot.Leg,
+                    ["crpg_short_arming_sword_v1_h0"] = ItemSlot.Weapon0,
+                    ["crpg_wide_heater_shield_v5_h0"] = ItemSlot.Weapon1,
+                };
+                var namidakaItems = await _db.UserItems.Where(ui => ui.UserId == namidaka.Id).ToArrayAsync(cancellationToken);
+                _db.EquippedItems.AddRange(namidakaEquipment.Select(e => new EquippedItem
+                {
+                    CharacterId = namidakaCharacter0.Id,
+                    Slot = e.Value,
+                    UserItemId = namidakaItems.First(ui => ui.ItemId == e.Key).Id,
+                }));
             }
 
             CharacterLimitations takeoCharacter0Limitations = new()

@@ -23,44 +23,67 @@ Here is the step to step guide to update that file:
 16. Click `Publish` and select a random location such as `Desktop`
 17. In the generated files, you'll get the `AssetPackages/pack0.tpac`. All the rest can be trashed
 
-## Update Client/Server Mod
+## Release a Patch
 
-1. Bump the mod version in `Submodule.xml` and `Directory.Build.props` ([example](https://github.com/verdie-g/crpg/commit/bf4a09944b650292d5fbb2bf9ef782109c55d8b7))
-2. Run `git commit -m 'mod: bump version to W.X.Y.Z' && git push && git tag vZ && git push --tags`
-   where `W.X.Y` is the Bannerlord version and `Z` is the cRPG version
-3. Rebuild Module.Client and Module.Server in release mode
-4. Make sure that in the client folder you have the `pack0.tpac` generated with the
-   above instructions and the `pack1.tpac` containing the cRPG items. Only Meow knows how
-   to generate the latter
-5. In the client folder, copy `bin/Win64_Shipping_Client` to `bin/Gaming.Desktop.x64_Shipping_Client`
-   for Xbox players
-7. Make sure that in both the client and server folders you have the SceneObj folder containing
-   all maps
-8. Create a file `WorkshopUpdate.xml` anywhere on your disk (e.g. Desktop) with the content
-```xml
-<Tasks>
-    <GetItem>
-        <ItemId Value="2878356589"/>
-    </GetItem>
-    <UpdateItem>
-        <ModuleFolder Value="C:/PATH/TO/CLIENT/MODULE" />
-        <ChangeNotes Value="W.X.Y.Z" />
-        <Tags>
-            <Tag Value="Multiplayer" />
-            <Tag Value="vW.X.Y" />
-        </Tags>
-    </UpdateItem>
-</Tasks>
-```
-8. Replace the ModuleFolder path with `%MB_CLIENT_PATH%/Modules/cRPG`
-9. Update Bannerlord configuration files on the cRPG servers if needed
-10. Update Bannerlord server using steamcmd if needed `steamcmd +force_install_dir bannerlord +login anonymous +app_update 1863440 +exit`
-11. Replace manually the server module on all cRPG servers with `%MB_SERVER_PATH%/Modules/cRPG` and restart them
-12. While it uploads you can write the patch notes by [drafting a new release](https://github.com/verdie-g/crpg/releases/new)
-    and choosing the git tag that you have pushed earlier (`vZ`)
-13. Run `"%MB_CLIENT_PATH%/bin/Win64_Shipping_Client/TaleWorlds.MountAndBlade.SteamWorkshop.exe" %MB_CLIENT_PATH%/Modules/cRPG`
+A regular patch goes to all the players, through c-rpg.eu and the Steam Workshop. A beta only goes to namidaka.fr, for the
+Beta checkbox of the launcher. They are two separate processes: a regular patch doesn't need a beta first.
 
-## Update WebApi/WebUI
+Both are run from the main checkout, with Steam running. The PC needs what is listed in
+[Deployment](../deploy/README.md).
 
-1. In `deploy/playbook.yml` comment what you don't need
-2. From WSL or a Linux machine, run `ANSIBLE_CONFIG=./ansible.cfg ansible-playbook playbook.yml`
+### Before Any Patch
+
+Put the new or changed assets in `Modules/cRPG`:
+
+| Assets                       | Folder            | Where                                          |
+| ---------------------------- | ----------------- | ---------------------------------------------- |
+| Client packages, from Meow   | `AssetPackages`   | `%MB_CLIENT_PATH%`                             |
+| Server packages, from Meow   | `DsAssetPackages` | `%MB_SERVER_PATH%`                             |
+| Maps                         | `SceneObj`        | `%MB_CLIENT_PATH%`, copied to the server later |
+| Module sounds                | `ModuleSounds`    | `%MB_CLIENT_PATH%`                             |
+
+- The deployment gets the missing packages and maps from the last regular patch, also for a beta. It deploys the ones
+  already there as they are, so replace the outdated ones
+- It only gets `ModuleSounds` if the whole folder is missing, so add new sounds to the existing folder
+- The assets of a beta stay in these folders. Before a regular patch that must not include them, delete them from the
+  client and the server: the live version of the packages and maps is downloaded again
+
+These changes have to be on master before the version is bumped:
+
+- `data/items.json`, updated with the [exporter](exporter.md) in the same pull request as the item XMLs. `patch.ps1` stops
+  if it was forgotten
+- `src/Module.Server/ModuleData/module_sounds.xml`, with an entry for each new module sound
+- `data/removed-assets.txt`, with the packages and maps to remove from the mod. Delete them from the cRPG folders of the
+  client and server too
+- `src/Launcher/LauncherVersion.txt`, bumped if the launcher changed. Otherwise `patch.ps1` doesn't publish it
+
+The API is deployed before the game servers, which keep running with the previous version of the mod until the end of their
+round or match. A change of the endpoints they use has to work with both versions, or the players lose these rewards.
+
+### Regular Patch
+
+1. Optionally, get the latest master and run `.\script\patch.ps1 -Production -CheckOnly`. It exports, builds and checks
+   everything without deploying, and doesn't need the version to be bumped
+2. Run `.\script\bump.ps1 W.X.Y.Z`, where `W.X.Y` is the Bannerlord version and `Z` is the cRPG version. It gets the latest
+   master, updates `src/Directory.Build.props`, `src/Module.Server/SubModule.xml` and `src/Module.Editor/SubModule.xml`,
+   commits, tags `vZ` and pushes both. Master is protected, so only admins can push it
+3. Run `.\script\patch.ps1 -Production`. It exports the items and thumbnails, builds that version in Release and deploys
+   the website, the API, the mod and, if it changed, the launcher to c-rpg.eu, then updates the
+   [game servers](../deploy/README.md#windows-game-servers) at the end of their round, and uploads the mod to the Steam
+   Workshop. It can take the time of a match. If master moved on since the bump, run `git checkout vZ` first
+4. Write the patch notes by [drafting a new release](https://github.com/crpg2/crpg/releases/new) and choosing the tag
+   `vZ`. The website shows them
+
+### Beta
+
+1. Get the latest master and run `.\script\patch.ps1 -Beta`. It does the same as for a regular patch, but deploys to
+   namidaka.fr and never to the Steam Workshop. No new version is needed. If only the binaries changed since the last beta,
+   bump the version anyway: the launcher doesn't see that change otherwise. Add `-ModOnly` if the items, the API and the
+   website didn't change: it only updates the mod and the game servers
+2. Turn on the servers to test with `.\script\beta-servers.ps1 -On`, see
+   [Deployment](../deploy/README.md#turn-the-beta-servers-on-or-off)
+3. Test it with the Beta checkbox of the launcher. To fix something, start again from step 1. The launcher only offers its
+   production version, so the one of a beta has to be downloaded from https://namidaka.fr/LauncherV3.exe
+4. Turn the servers off with `.\script\beta-servers.ps1 -Off`
+
+To deploy only the website and the API to beta, no version is needed: see [Deployment](../deploy/README.md#run).

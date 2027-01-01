@@ -455,6 +455,91 @@ namespace Crpg.Persistence.Migrations
                     b.ToTable("battle_side_briefings", (string)null);
                 });
 
+            modelBuilder.Entity("Crpg.Domain.Entities.Captains.CaptainFormation", b =>
+                {
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer")
+                        .HasColumnName("user_id");
+
+                    b.Property<int>("Number")
+                        .HasColumnType("integer")
+                        .HasColumnName("number");
+
+                    b.Property<int>("CaptainPresetId")
+                        .HasColumnType("integer")
+                        .HasColumnName("captain_preset_id");
+
+                    b.Property<int>("Share")
+                        .HasColumnType("integer")
+                        .HasColumnName("share");
+
+                    b.HasKey("UserId", "Number")
+                        .HasName("pk_captain_formations");
+
+                    b.HasIndex("CaptainPresetId")
+                        .HasDatabaseName("ix_captain_formations_captain_preset_id");
+
+                    b.ToTable("captain_formations", (string)null);
+                });
+
+            modelBuilder.Entity("Crpg.Domain.Entities.Captains.CaptainPreset", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("name");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_captain_presets");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("ix_captain_presets_user_id");
+
+                    b.ToTable("captain_presets", (string)null);
+                });
+
+            modelBuilder.Entity("Crpg.Domain.Entities.Captains.CaptainPresetItem", b =>
+                {
+                    b.Property<int>("CaptainPresetId")
+                        .HasColumnType("integer")
+                        .HasColumnName("captain_preset_id");
+
+                    b.Property<ItemSlot>("Slot")
+                        .HasColumnType("item_slot")
+                        .HasColumnName("slot");
+
+                    b.Property<int>("UserItemId")
+                        .HasColumnType("integer")
+                        .HasColumnName("user_item_id");
+
+                    b.HasKey("CaptainPresetId", "Slot")
+                        .HasName("pk_captain_preset_items");
+
+                    b.HasIndex("UserItemId")
+                        .HasDatabaseName("ix_captain_preset_items_user_item_id");
+
+                    b.ToTable("captain_preset_items", (string)null);
+                });
+
             modelBuilder.Entity("Crpg.Domain.Entities.Characters.Character", b =>
                 {
                     b.Property<int>("Id")
@@ -2126,6 +2211,212 @@ namespace Crpg.Persistence.Migrations
                     b.Navigation("Battle");
                 });
 
+            modelBuilder.Entity("Crpg.Domain.Entities.Captains.CaptainFormation", b =>
+                {
+                    b.HasOne("Crpg.Domain.Entities.Captains.CaptainPreset", "CaptainPreset")
+                        .WithMany()
+                        .HasForeignKey("CaptainPresetId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_captain_formations_captain_presets_captain_preset_id");
+
+                    b.HasOne("Crpg.Domain.Entities.Users.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_captain_formations_users_user_id");
+
+                    b.Navigation("CaptainPreset");
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Crpg.Domain.Entities.Captains.CaptainPreset", b =>
+                {
+                    b.HasOne("Crpg.Domain.Entities.Users.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_captain_presets_users_user_id");
+
+                    b.OwnsOne("Crpg.Domain.Entities.Characters.CharacterCharacteristics", "Characteristics", b1 =>
+                        {
+                            b1.Property<int>("CaptainPresetId")
+                                .HasColumnType("integer")
+                                .HasColumnName("id");
+
+                            b1.HasKey("CaptainPresetId");
+
+                            b1.ToTable("captain_presets");
+
+                            b1.WithOwner()
+                                .HasForeignKey("CaptainPresetId")
+                                .HasConstraintName("fk_captain_presets_captain_presets_id");
+
+                            b1.OwnsOne("Crpg.Domain.Entities.Characters.CharacterAttributes", "Attributes", b2 =>
+                                {
+                                    b2.Property<int>("CharacterCharacteristicsCaptainPresetId")
+                                        .HasColumnType("integer")
+                                        .HasColumnName("id");
+
+                                    b2.Property<int>("Agility")
+                                        .HasColumnType("integer")
+                                        .HasColumnName("agility");
+
+                                    b2.Property<int>("Points")
+                                        .HasColumnType("integer")
+                                        .HasColumnName("attribute_points");
+
+                                    b2.Property<int>("Strength")
+                                        .HasColumnType("integer")
+                                        .HasColumnName("strength");
+
+                                    b2.HasKey("CharacterCharacteristicsCaptainPresetId");
+
+                                    b2.ToTable("captain_presets");
+
+                                    b2.WithOwner()
+                                        .HasForeignKey("CharacterCharacteristicsCaptainPresetId")
+                                        .HasConstraintName("fk_captain_presets_captain_presets_id");
+                                });
+
+                            b1.OwnsOne("Crpg.Domain.Entities.Characters.CharacterSkills", "Skills", b2 =>
+                                {
+                                    b2.Property<int>("CharacterCharacteristicsCaptainPresetId")
+                                        .HasColumnType("integer")
+                                        .HasColumnName("id");
+
+                                    b2.Property<int>("Athletics")
+                                        .HasColumnType("integer")
+                                        .HasColumnName("athletics");
+
+                                    b2.Property<int>("IronFlesh")
+                                        .HasColumnType("integer")
+                                        .HasColumnName("iron_flesh");
+
+                                    b2.Property<int>("MountedArchery")
+                                        .HasColumnType("integer")
+                                        .HasColumnName("mounted_archery");
+
+                                    b2.Property<int>("Points")
+                                        .HasColumnType("integer")
+                                        .HasColumnName("skill_points");
+
+                                    b2.Property<int>("PowerDraw")
+                                        .HasColumnType("integer")
+                                        .HasColumnName("power_draw");
+
+                                    b2.Property<int>("PowerStrike")
+                                        .HasColumnType("integer")
+                                        .HasColumnName("power_strike");
+
+                                    b2.Property<int>("PowerThrow")
+                                        .HasColumnType("integer")
+                                        .HasColumnName("power_throw");
+
+                                    b2.Property<int>("Riding")
+                                        .HasColumnType("integer")
+                                        .HasColumnName("riding");
+
+                                    b2.Property<int>("Shield")
+                                        .HasColumnType("integer")
+                                        .HasColumnName("shield");
+
+                                    b2.Property<int>("WeaponMaster")
+                                        .HasColumnType("integer")
+                                        .HasColumnName("weapon_master");
+
+                                    b2.HasKey("CharacterCharacteristicsCaptainPresetId");
+
+                                    b2.ToTable("captain_presets");
+
+                                    b2.WithOwner()
+                                        .HasForeignKey("CharacterCharacteristicsCaptainPresetId")
+                                        .HasConstraintName("fk_captain_presets_captain_presets_id");
+                                });
+
+                            b1.OwnsOne("Crpg.Domain.Entities.Characters.CharacterWeaponProficiencies", "WeaponProficiencies", b2 =>
+                                {
+                                    b2.Property<int>("CharacterCharacteristicsCaptainPresetId")
+                                        .HasColumnType("integer")
+                                        .HasColumnName("id");
+
+                                    b2.Property<int>("Bow")
+                                        .HasColumnType("integer")
+                                        .HasColumnName("bow");
+
+                                    b2.Property<int>("Crossbow")
+                                        .HasColumnType("integer")
+                                        .HasColumnName("crossbow");
+
+                                    b2.Property<int>("OneHanded")
+                                        .HasColumnType("integer")
+                                        .HasColumnName("one_handed");
+
+                                    b2.Property<int>("Points")
+                                        .HasColumnType("integer")
+                                        .HasColumnName("weapon_proficiency_points");
+
+                                    b2.Property<int>("Polearm")
+                                        .HasColumnType("integer")
+                                        .HasColumnName("polearm");
+
+                                    b2.Property<int>("Throwing")
+                                        .HasColumnType("integer")
+                                        .HasColumnName("throwing");
+
+                                    b2.Property<int>("TwoHanded")
+                                        .HasColumnType("integer")
+                                        .HasColumnName("two_handed");
+
+                                    b2.HasKey("CharacterCharacteristicsCaptainPresetId");
+
+                                    b2.ToTable("captain_presets");
+
+                                    b2.WithOwner()
+                                        .HasForeignKey("CharacterCharacteristicsCaptainPresetId")
+                                        .HasConstraintName("fk_captain_presets_captain_presets_id");
+                                });
+
+                            b1.Navigation("Attributes")
+                                .IsRequired();
+
+                            b1.Navigation("Skills")
+                                .IsRequired();
+
+                            b1.Navigation("WeaponProficiencies")
+                                .IsRequired();
+                        });
+
+                    b.Navigation("Characteristics")
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Crpg.Domain.Entities.Captains.CaptainPresetItem", b =>
+                {
+                    b.HasOne("Crpg.Domain.Entities.Captains.CaptainPreset", "CaptainPreset")
+                        .WithMany("Items")
+                        .HasForeignKey("CaptainPresetId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_captain_preset_items_captain_presets_captain_preset_id");
+
+                    b.HasOne("Crpg.Domain.Entities.Items.UserItem", "UserItem")
+                        .WithMany()
+                        .HasForeignKey("UserItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_captain_preset_items_user_items_user_item_id");
+
+                    b.Navigation("CaptainPreset");
+
+                    b.Navigation("UserItem");
+                });
+
             modelBuilder.Entity("Crpg.Domain.Entities.Characters.Character", b =>
                 {
                     b.HasOne("Crpg.Domain.Entities.Users.User", "User")
@@ -3242,6 +3533,11 @@ namespace Crpg.Persistence.Migrations
             modelBuilder.Entity("Crpg.Domain.Entities.Battles.BattleParticipant", b =>
                 {
                     b.Navigation("Statistic");
+                });
+
+            modelBuilder.Entity("Crpg.Domain.Entities.Captains.CaptainPreset", b =>
+                {
+                    b.Navigation("Items");
                 });
 
             modelBuilder.Entity("Crpg.Domain.Entities.Characters.Character", b =>

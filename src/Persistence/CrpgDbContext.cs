@@ -3,6 +3,7 @@ using Crpg.Application.Common.Interfaces;
 using Crpg.Domain.Common;
 using Crpg.Domain.Entities.ActivityLogs;
 using Crpg.Domain.Entities.Battles;
+using Crpg.Domain.Entities.Captains;
 using Crpg.Domain.Entities.Characters;
 using Crpg.Domain.Entities.Clans;
 using Crpg.Domain.Entities.GameEvents;
@@ -46,6 +47,9 @@ public class CrpgDbContext : DbContext, ICrpgDbContext
     public DbSet<UserItem> UserItems { get; set; } = default!;
     public DbSet<UserItemPreset> UserItemPresets { get; set; } = default!;
     public DbSet<UserItemPresetSlot> UserItemPresetSlots { get; set; } = default!;
+    public DbSet<CaptainPreset> CaptainPresets { get; set; } = default!;
+    public DbSet<CaptainPresetItem> CaptainPresetItems { get; set; } = default!;
+    public DbSet<CaptainFormation> CaptainFormations { get; set; } = default!;
     public DbSet<PersonalItem> PersonalItems { get; set; } = default!;
     public DbSet<EquippedItem> EquippedItems { get; set; } = default!;
     public DbSet<CharacterLimitations> CharacterLimitations { get; set; } = default!;

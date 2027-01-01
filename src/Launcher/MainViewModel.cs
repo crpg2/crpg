@@ -25,7 +25,8 @@ public partial class MainViewModel : ObservableObject
         Epic,
     }
 
-    public static readonly string ProgramDataPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "Crpg Launcher");
+    public static readonly string ProgramDataPath =
+        App.DataFolder ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "Crpg Launcher");
 
     private static readonly string HashFileName = "CrpgHash.xml";
     private static readonly string ConfigFileName = "config.json";
@@ -58,12 +59,6 @@ public partial class MainViewModel : ObservableObject
 
     [ObservableProperty]
     private bool _isCrpgInstalled;
-
-    [ObservableProperty]
-    private bool _isSteamInitialized;
-
-    [ObservableProperty]
-    private bool _isSteamLoggedIn;
 
     public MainViewModel()
     {
@@ -173,6 +168,15 @@ public partial class MainViewModel : ObservableObject
 
         if (GameLocation == null || force)
         {
+            if (App.DataFolder != null)
+            {
+                WriteToConsole("The installed Bannerlord is not used with --data-folder");
+                Config.LastPlatform = platform;
+                WriteConfig();
+                NotifyUI();
+                return;
+            }
+
             WriteToConsole("Trying to Auto Resolve Bannerlord Location");
             if (platform == Platform.Epic)
             {
@@ -242,46 +246,13 @@ public partial class MainViewModel : ObservableObject
         return canUpdate;
     }
 
-    private async Task IsSteamRunning()
+    private bool IsSteamReady()
     {
-        while (!IsSteamInitialized)
-        {
-            using RegistryKey? key = Registry.CurrentUser.OpenSubKey(@"Software\Valve\Steam\ActiveProcess");
-            if (key == null)
-            {
-                await Task.Delay(50);
-                continue;
-            }
-
-            object? pidObj = key.GetValue("pid");
-            if (pidObj != null && (int)pidObj > 0)
-            {
-                Process steamProc = Process.GetProcessById((int)pidObj);
-                // Ensure that steam pid are steam (causes by reuse pid after steam crashes)
-                IsSteamInitialized = steamProc.ProcessName.Contains("steam", StringComparison.CurrentCultureIgnoreCase);
-            }
-
-            await Task.Delay(50);
-        }
-
-        while (!IsSteamLoggedIn)
-        {
-            using RegistryKey? key = Registry.CurrentUser.OpenSubKey(@"Software\Valve\Steam\ActiveProcess");
-            if (key == null)
-            {
-                continue;
-            }
-
-            object? activeUser = key.GetValue("ActiveUser");
-            IsSteamLoggedIn = activeUser != null && (int)activeUser > 0;
-        }
-    }
-
-    private async Task EnsureSteamReadyAsync()
-    {
-        WriteToConsole("Waiting for Steam to be ready...");
-        await IsSteamRunning();
-        WriteToConsole("Steam is ready.");
+        using RegistryKey? key = Registry.CurrentUser.OpenSubKey(@"Software\Valve\Steam\ActiveProcess");
+        // After a crash of Steam, the pid stays in the registry and can belong to no process or to another one.
+        bool isRunning = key?.GetValue("pid") is int pid && Process.GetProcessesByName("steam").Any(p => p.Id == pid);
+        // 0 when nobody is logged in. Proton doesn't set it.
+        return isRunning && key?.GetValue("ActiveUser") is not 0;
     }
 
     private async Task CheckNewVersion()
@@ -344,8 +315,9 @@ public partial class MainViewModel : ObservableObject
         }
     }
 
-    private void ExtractAndDeleteFile(string inputPath, string outputPath)
+    private bool ExtractAndDeleteFile(string inputPath, string outputPath)
     {
+        bool extracted = true;
         using (var stream = new FileStream(inputPath, FileMode.Open, FileAccess.Read, FileShare.None, bufferSize: 4096, useAsync: true))
         {
             using (var gzipStream = new GZipStream(stream, CompressionMode.Decompress))
@@ -361,6 +333,7 @@ public partial class MainViewModel : ObservableObject
                 }
                 catch (Exception e)
                 {
+                    extracted = false;
                     WriteToConsole("Error while trying to extract download file");
                     WriteToConsole(e.Message);
                 }
@@ -374,6 +347,8 @@ public partial class MainViewModel : ObservableObject
         catch
         {
         }
+
+        return extracted;
     }
 
     private async Task HandleGameLocationChange(Platform platform)
@@ -487,7 +462,7 @@ public partial class MainViewModel : ObservableObject
     }
 
     [RelayCommand(CanExecute = nameof(CanStartCrpg))]
-    private async Task StartCrpg()
+    private void StartCrpg()
     {
         if (GameLocation == null)
         {
@@ -495,17 +470,14 @@ public partial class MainViewModel : ObservableObject
             return;
         }
 
-        if (SelectedPlatform == Platform.Steam)
+        if (SelectedPlatform == Platform.Steam && !IsSteamReady())
         {
-            // For Steam platform, ensure Steam is ready before launching
-            if (!IsSteamInitialized)
-            {
-                WriteToConsole("Steam is not running. Starting Steam...");
-                // Start Steam if not initialized
-                Process.Start(new ProcessStartInfo { FileName = "steam://main/open", UseShellExecute = true, });
-            }
-
-            await EnsureSteamReadyAsync();
+            MessageBox.Show(
+                "Open Steam and log in, then start cRPG again.",
+                "Steam is not ready",
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
+            return;
         }
 
         WriteToConsole("Launching Bannerlord...");
@@ -519,7 +491,13 @@ public partial class MainViewModel : ObservableObject
         Close();
     }
 
+    // Without a parameter: the button passes none, and a command with a bool parameter is disabled without it.
     [RelayCommand(CanExecute = nameof(CanUpdate))]
+    private Task UpdateGameFiles()
+    {
+        return UpdateGameFilesAsync();
+    }
+
     private async Task UpdateGameFilesAsync(bool autoRequested = false)
     {
         IsUpdating = true;
@@ -599,6 +577,7 @@ public partial class MainViewModel : ObservableObject
 
         if (autoRequested)
         {
+            IsUpdating = false;
             return;
         }
 
@@ -677,7 +656,7 @@ public partial class MainViewModel : ObservableObject
             }
         }
 
-        List<Task> allTasks = new();
+        List<Task<bool>> allTasks = new();
         bool updateSuccessful = true;
         using (var client = new HttpClient())
         {
@@ -746,7 +725,10 @@ public partial class MainViewModel : ObservableObject
                         });
 
                         await chunkedRequest.DownloadAsync(tempPath, progressReporter);
-                        await Task.Run(() => ExtractAndDeleteFile(tempPath, Path.Combine(GameLocation.InstallationPath, "Modules/cRPG/SceneObj/")));
+                        if (!await Task.Run(() => ExtractAndDeleteFile(tempPath, Path.Combine(GameLocation.InstallationPath, "Modules/cRPG/SceneObj/"))))
+                        {
+                            updateSuccessful = false;
+                        }
                     }
                     catch (Exception ex)
                     {
@@ -796,8 +778,8 @@ public partial class MainViewModel : ObservableObject
 
         Progress = 100;
 
-        await Task.WhenAll(allTasks);
-        if (updateSuccessful)
+        bool[] extractionResults = await Task.WhenAll(allTasks);
+        if (updateSuccessful && extractionResults.All(extracted => extracted))
         {
             doc.Save(Path.Combine(ProgramDataPath, HashFileName));
             WriteToConsole("Update Finished");

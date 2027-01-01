@@ -1,54 +1,38 @@
 ---
 
-- name: get Bannerlord installation path
-  set_fact:
-    crpg_game_server_local_path: "{{ lookup('env', 'MB_SERVER_PATH') }}"
+- import_role:
+    name: crpg-module-check
+    tasks_from: server-files
 
-- name: assert Bannerlord installation path is defined
-  assert:
-    that: crpg_game_server_local_path | length > 0
-
-- name: check game server files
-  stat:
-    path: "{{ crpg_game_server_local_path  }}/Modules/cRPG/{{ item }}"
-  loop:
-    - "DsAssetPackages"
-    - "SceneObj"
-    - "bin/Win64_Shipping_Server/Crpg.Module.dll"
-  register: file_stats
-  delegate_to: localhost
-  become: false
-
-- name: assert game server files are present
-  assert:
-    that: item.stat.exists
-    fail_msg: "{{ item.item }} was not found"
-  loop: "{{ file_stats.results }}"
-  delegate_to: localhost
-  become: false
-
-- name: compress locally game server
-  archive:
-    path: "{{ crpg_game_server_local_path }}/Modules/cRPG/*"
-    dest: /tmp/crpg-server.zip
-    format: zip
-  delegate_to: localhost
-  become: false
-
-- name: copy game server to host
-  copy:
-    src: /tmp/crpg-server.zip
-    dest: "{{ crpg_ui_path }}/cRPGServer.zip"
-    owner: nginx
-    group: nginx
-
-- name: copy SubModule.xml server to host
-  copy:
-    src: "{{ crpg_game_server_local_path  }}/Modules/cRPG/SubModule.xml"
-    dest: "{{ crpg_ui_path }}/SubModule.xml"
-    owner: nginx
-    group: nginx
-- name: remove temporary archive
+- name: create the local folder to upload
   file:
-    path: /tmp/crpg-server.zip
+    path: /tmp/crpg-server
+    state: directory
+  delegate_to: localhost
+  become: false
+
+- name: pack the game server
+  command:
+    argv: "{{ ['python3', playbook_dir | dirname + '/script/pack_server.py', crpg_game_server_local_path + '/Modules/cRPG',
+      '/tmp/crpg-server/cRPGServer.zip', 'Logs'] + crpg_local_server_files_result.stdout_lines }}"
+  delegate_to: localhost
+  become: false
+
+- name: copy SubModule.xml next to it
+  copy:
+    src: "{{ crpg_game_server_local_path }}/Modules/cRPG/SubModule.xml"
+    dest: /tmp/crpg-server/SubModule.xml
+  delegate_to: localhost
+  become: false
+
+- import_role:
+    name: crpg-upload
+  vars:
+    crpg_upload_path: /tmp/crpg-server
+
+- name: remove the local folder
+  file:
+    path: /tmp/crpg-server
     state: absent
+  delegate_to: localhost
+  become: false

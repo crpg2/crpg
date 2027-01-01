@@ -1,4 +1,4 @@
-﻿ServerName cRPG-{{ crpg_region | upper }}-{{ crpg_game_server_id }}{{ item.name | upper }} Battle - c-rpg.eu
+﻿ServerName cRPG-{{ crpg_region | upper }}-{{ crpg_game_server_id }}{{ item.name | upper }} {{ 'Boosted Battle - Boosted XP!' if crpg_is_boosted | default(false) else 'Battle' }} - c-rpg.eu
 GameType cRPGBattle
 WelcomeMessage Welcome to cRPG, visit https://c-rpg.eu/ to customise your character!
 AllowPollsToKickPlayers False
@@ -21,14 +21,33 @@ crpg_controlled_bots_count 0
 RoundTotal 7
 MapTimeLimit 8
 RoundTimeLimit 300
-WarmupTimeLimit 10
+WarmupTimeLimitInSeconds 600
 SingleSpawn True
 start_game
 crpg_happy_hours {{ crpg_happy_hours }}
-crpg_experience_multiplier 1.35
+crpg_experience_multiplier {{ (item.boost if crpg_is_boosted | default(false) else item).experience_multiplier | default(1.35) }}
 set_automated_battle_count -1
 enable_automated_battle_switching
 disable_map_voting
 crpg_team_balancer_clan_group_size_penalty 0.03
 crpg_team_balance_once False
+crpg_ff_report_enabled true
+crpg_ff_report_max_hit_count 4
+crpg_ff_report_notify_admins true
+crpg_ff_report_decay_seconds 200
+crpg_ff_report_window_seconds 60
+crpg_ff_report_decay_on_round_start false
+crpg_charge_damage_disable_all False
+crpg_charge_damage_allow_enemies True
+crpg_charge_damage_allow_friendly True
+crpg_charge_damage_mirror_friendly_to_mount True
+crpg_charge_damage_mirror_friendly_to_agent False
+crpg_charge_damage_mirror_mount_multiplier 10
+crpg_charge_damage_mirror_agent_multiplier 1
+crpg_charge_damage_mirror_mount_damage_max 50
+crpg_charge_damage_mirror_mount_damage_min 0
+crpg_charge_damage_mirror_mount_damage_max_percentage 100
+crpg_charge_damage_min_velocity_for_friendly_damage 0.0
+crpg_very_low_pop_threshold 4
+crpg_low_pop_threshold 12
 crpg_apply_harmony_patches

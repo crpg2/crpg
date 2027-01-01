@@ -25,6 +25,8 @@ namespace Crpg.Module.Api;
 /// </summary>
 internal class HttpCrpgClient : ICrpgClient
 {
+    private static int _pendingRequestsCount;
+
     private readonly HttpClient _httpClient;
     private readonly string _apiKey;
     private readonly JsonSerializerSettings _serializerSettings;
@@ -39,7 +41,7 @@ internal class HttpCrpgClient : ICrpgClient
             ConnectTimeout = TimeSpan.FromSeconds(30),
         };
         string version = typeof(HttpCrpgClient).Assembly.GetName().Version!.ToString();
-        _httpClient = new HttpClient(socketsHttpHandler)
+        _httpClient = new HttpClient(new PendingRequestsHandler(socketsHttpHandler))
         {
             BaseAddress = new Uri(apiUrl),
             Timeout = TimeSpan.FromSeconds(15),
@@ -66,6 +68,8 @@ internal class HttpCrpgClient : ICrpgClient
             },
         };
     }
+
+    public static bool HasPendingRequests => Volatile.Read(ref _pendingRequestsCount) > 0;
 
     public Task<CrpgResult<CrpgUser>> GetUserAsync(Platform platform, string platformUserId, CrpgRegion region, CrpgGameMode gameMode,
         CancellationToken cancellationToken = default)
@@ -134,31 +138,28 @@ internal class HttpCrpgClient : ICrpgClient
             requestUri += '?' + query;
         }
 
-        HttpRequestMessage msg = new(HttpMethod.Get, requestUri);
-        return Send<TResponse>(msg, cancellationToken);
+        return Send<TResponse>(() => new HttpRequestMessage(HttpMethod.Get, requestUri), cancellationToken);
     }
 
     private Task<CrpgResult<TResponse>> Put<TRequest, TResponse>(string requestUri, TRequest payload, CancellationToken cancellationToken) where TResponse : class
     {
-        HttpRequestMessage msg = new(HttpMethod.Put, requestUri)
+        string json = JsonConvert.SerializeObject(payload, _serializerSettings);
+        return Send<TResponse>(() => new HttpRequestMessage(HttpMethod.Put, requestUri)
         {
-            Content = new StringContent(JsonConvert.SerializeObject(payload, _serializerSettings), Encoding.UTF8, "application/json"),
-        };
-
-        return Send<TResponse>(msg, cancellationToken);
+            Content = new StringContent(json, Encoding.UTF8, "application/json"),
+        }, cancellationToken);
     }
 
     private Task<CrpgResult<TResponse>> Post<TRequest, TResponse>(string requestUri, TRequest payload, CancellationToken cancellationToken) where TResponse : class
     {
-        HttpRequestMessage msg = new(HttpMethod.Post, requestUri)
+        string json = JsonConvert.SerializeObject(payload, _serializerSettings);
+        return Send<TResponse>(() => new HttpRequestMessage(HttpMethod.Post, requestUri)
         {
-            Content = new StringContent(JsonConvert.SerializeObject(payload, _serializerSettings), Encoding.UTF8, "application/json"),
-        };
-
-        return Send<TResponse>(msg, cancellationToken);
+            Content = new StringContent(json, Encoding.UTF8, "application/json"),
+        }, cancellationToken);
     }
 
-    private async Task<CrpgResult<TResponse>> Send<TResponse>(HttpRequestMessage msg, CancellationToken cancellationToken) where TResponse : class
+    private async Task<CrpgResult<TResponse>> Send<TResponse>(Func<HttpRequestMessage> createRequest, CancellationToken cancellationToken) where TResponse : class
     {
         for (int retry = 0; retry < 2; retry += 1)
         {
@@ -167,6 +168,8 @@ internal class HttpCrpgClient : ICrpgClient
                 await RefreshAccessToken();
             }
 
+            // A request can only be sent once.
+            using HttpRequestMessage msg = createRequest();
             Debug.Print($"Sending {msg.Method} {msg.RequestUri}");
             var res = await _httpClient.SendAsync(msg, cancellationToken);
             string json = await res.Content.ReadAsStringAsync();
@@ -228,6 +231,22 @@ internal class HttpCrpgClient : ICrpgClient
             string accessToken = JObject.Parse(tokenResponseBody)["access_token"]!.ToString();
             _httpClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
             Debug.Print("Access token successfully refreshed");
+        }
+    }
+
+    private class PendingRequestsHandler(HttpMessageHandler innerHandler) : DelegatingHandler(innerHandler)
+    {
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Interlocked.Increment(ref _pendingRequestsCount);
+            try
+            {
+                return await base.SendAsync(request, cancellationToken);
+            }
+            finally
+            {
+                Interlocked.Decrement(ref _pendingRequestsCount);
+            }
         }
     }
 }

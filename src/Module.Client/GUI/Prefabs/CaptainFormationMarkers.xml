@@ -1,0 +1,20 @@
+<Prefab>
+  <Constants>
+  </Constants>
+  <Window>
+    <Widget DoNotAcceptEvents="true"
+            WidthSizePolicy="StretchToParent"
+            HeightSizePolicy="StretchToParent">
+      <Children>
+        <Widget DataSource="{Markers}"
+                DoNotAcceptEvents="true"
+                WidthSizePolicy="StretchToParent"
+                HeightSizePolicy="StretchToParent">
+          <ItemTemplate>
+            <MPMissionMarkerPeer />
+          </ItemTemplate>
+        </Widget>
+      </Children>
+    </Widget>
+  </Window>
+</Prefab>

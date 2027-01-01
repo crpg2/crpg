@@ -20,13 +20,6 @@ internal class CrpgDtvSpawningBehavior : CrpgSpawningBehaviorBase
         : base(constants)
     {
         _notifiedPlayersAboutSpawnRestriction = new HashSet<PlayerId>();
-        CurrentGameMode = MultiplayerGameType.Battle;
-    }
-
-    public override void Initialize(SpawnComponent spawnComponent)
-    {
-        base.Initialize(spawnComponent);
-        Mission.Current.AllowAiTicking = true;
     }
 
     public override void OnTick(float dt)

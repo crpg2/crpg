@@ -57,7 +57,7 @@ internal class DatadogGameServerStatsService : IGameServerStatsService
         {
             KeyValuePair.Create("from", from.TotalSeconds.ToString()),
             KeyValuePair.Create("to", to.TotalSeconds.ToString()),
-            KeyValuePair.Create("query", "sum:crpg.users.playing.count{*} by {region, instance}"), // The query itself does not change
+            KeyValuePair.Create("query", "sum:crpg.users.playing.count{service:crpg-game-server} by {region, instance}"), // The query itself does not change
         });
         string queryStr = await query.ReadAsStringAsync(cancellationToken);
 

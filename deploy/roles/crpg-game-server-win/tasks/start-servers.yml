@@ -1,0 +1,16 @@
+---
+# Starts the servers of crpg_enabled_names that are not running yet.
+
+- name: start the servers
+  ansible.windows.win_powershell:
+    error_action: stop
+    script: |
+      param([string[]]$Tasks)
+      $Ansible.Changed = $false
+      foreach ($task in Get-ScheduledTask -TaskName $Tasks | Where-Object State -ne "Running") {
+          $task | Start-ScheduledTask
+          $Ansible.Changed = $true
+      }
+    parameters:
+      Tasks: "{{ crpg_enabled_names | map('regex_replace', '^', crpg_instance_prefix) | list }}"
+  when: crpg_enabled_names | length > 0

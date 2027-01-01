@@ -1,5 +1,4 @@
-﻿using System.Reflection;
-using Crpg.Module.Modes.Battle.FlagSystems;
+﻿using Crpg.Module.Modes.Battle.FlagSystems;
 using Crpg.Module.Modes.Skirmish;
 using Crpg.Module.Rewards;
 using NetworkMessages.FromServer;
@@ -33,6 +32,7 @@ internal class CrpgBattleServer : MissionMultiplayerGameModeBase
 
     public override bool IsGameModeHidingAllAgentVisuals => true;
     public override bool IsGameModeUsingOpposingTeams => true;
+    protected virtual float MoraleGainOnTick => _gametype == MultiplayerGameType.Skirmish ? SkirmishMoraleGainOnTick : BattleMoraleGainOnTick;
     public override bool AllowCustomPlayerBanners() => false;
     public override bool UseRoundController() => true;
 
@@ -42,9 +42,6 @@ internal class CrpgBattleServer : MissionMultiplayerGameModeBase
         _battleClient = battleClient;
         _gametype = gametype;
         _rewardServer = rewardServer;
-        typeof(CompressionMission)
-            .GetField(nameof(CompressionMission.AgentOffsetCompressionInfo), BindingFlags.Public | BindingFlags.Static)?
-            .SetValue(null, new CompressionInfo.Integer(0, 16));
     }
 
     public override MultiplayerGameType GetMissionType()
@@ -55,7 +52,6 @@ internal class CrpgBattleServer : MissionMultiplayerGameModeBase
     public override void AfterStart()
     {
         base.AfterStart();
-        MissionPeer.OnPreTeamChanged += OnPreTeamChanged;
         RoundController.OnPreRoundEnding += OnPreRoundEnding;
 
         AddTeams();
@@ -87,7 +83,6 @@ internal class CrpgBattleServer : MissionMultiplayerGameModeBase
     public override void OnRemoveBehavior()
     {
         RoundController.OnPreRoundEnding -= OnPreRoundEnding;
-        MissionPeer.OnPreTeamChanged -= OnPreTeamChanged;
         base.OnRemoveBehavior();
     }
 
@@ -134,8 +129,6 @@ internal class CrpgBattleServer : MissionMultiplayerGameModeBase
             _attackersSpawned = Mission.AttackerTeam.ActiveAgents.Count;
             _defendersSpawned = Mission.DefenderTeam.ActiveAgents.Count;
         }
-
-        CheckForPlayersSpawningAsBots();
 
         _flagSystem.CheckForManipulationOfFlags();
         CheckMorales();
@@ -226,14 +219,6 @@ internal class CrpgBattleServer : MissionMultiplayerGameModeBase
         return moraleOwnerSide * _morale < 0.0 || _flagSystem.GetNumberOfAttackersAroundFlag(lastFlag) > 0;
     }
 
-    protected override void HandleEarlyPlayerDisconnect(NetworkCommunicator networkPeer)
-    {
-        if (RoundController.IsRoundInProgress && MultiplayerOptions.OptionType.NumberOfBotsPerFormation.GetIntValue() > 0)
-        {
-            MakePlayerFormationCharge(networkPeer);
-        }
-    }
-
     protected override void AddRemoveMessageHandlers(GameNetwork.NetworkMessageHandlerRegistererContainer registerer)
     {
     }
@@ -255,20 +240,10 @@ internal class CrpgBattleServer : MissionMultiplayerGameModeBase
         BasicCultureObject cultureTeam1 = MBObjectManager.Instance.GetObject<BasicCultureObject>(MultiplayerOptions.OptionType.CultureTeam1.GetStrValue());
         Banner bannerTeam1 = cultureTeam1.Banner;
         Mission.Teams.Add(BattleSideEnum.Attacker, cultureTeam1.BackgroundColor1, cultureTeam1.ForegroundColor1, bannerTeam1, false, true);
-        for (int i = 0; i < 199; i++)
-        {
-            Formation f = new(Mission.Current.Teams.Attacker, 1);
-            Mission.Teams.Attacker.FormationsIncludingEmpty.Add(f);
-        }
 
         BasicCultureObject cultureTeam2 = MBObjectManager.Instance.GetObject<BasicCultureObject>(MultiplayerOptions.OptionType.CultureTeam2.GetStrValue());
         Banner bannerTeam2 = cultureTeam2.Banner;
         Mission.Teams.Add(BattleSideEnum.Defender, cultureTeam2.BackgroundColor2, cultureTeam2.ForegroundColor2, bannerTeam2, false, true);
-        for (int i = 0; i < 199; i++)
-        {
-            Formation f = new(Mission.Current.Teams.Defender, 1);
-            Mission.Teams.Defender.FormationsIncludingEmpty.Add(f);
-        }
     }
 
     private void CheckMorales()
@@ -299,9 +274,7 @@ internal class CrpgBattleServer : MissionMultiplayerGameModeBase
             return 0f;
         }
 
-        float moraleGainOnTick = _gametype == MultiplayerGameType.Skirmish ? SkirmishMoraleGainOnTick : BattleMoraleGainOnTick;
-
-        float moraleMultiplier = moraleGainOnTick * Math.Abs(teamFlagsDelta);
+        float moraleMultiplier = MoraleGainOnTick * Math.Abs(teamFlagsDelta);
         float moraleGain = teamFlagsDelta <= 0
             ? MBMath.ClampFloat(-1 - _morale, -2f, -1f) * moraleMultiplier
             : MBMath.ClampFloat(1 - _morale, 1f, 2f) * moraleMultiplier;
@@ -400,7 +373,8 @@ internal class CrpgBattleServer : MissionMultiplayerGameModeBase
             durationRewarded: roundDuration,
             defenderMultiplierGain: roundWinner == BattleSideEnum.Defender ? 1 : -LossMultiplier,
             attackerMultiplierGain: roundWinner == BattleSideEnum.Attacker ? 1 : -LossMultiplier,
-            valourTeamSide: roundWinner.GetOppositeSide());
+            valourTeamSide: roundWinner.GetOppositeSide(),
+            durationUpkeep: _gametype == MultiplayerGameType.Captain ? 0f : null);
     }
 
     private void CheerForRoundEnd(CaptureTheFlagCaptureResultEnum roundResult)
@@ -413,73 +387,6 @@ internal class CrpgBattleServer : MissionMultiplayerGameModeBase
         else if (roundResult == CaptureTheFlagCaptureResultEnum.DefendersWin)
         {
             missionBehavior.SetTimersOfVictoryReactionsOnBattleEnd(BattleSideEnum.Defender);
-        }
-    }
-
-    private void CheckForPlayersSpawningAsBots()
-    {
-        foreach (NetworkCommunicator networkCommunicator in GameNetwork.NetworkPeers)
-        {
-            if (networkCommunicator.IsSynchronized)
-            {
-                MissionPeer component = networkCommunicator.GetComponent<MissionPeer>();
-                if (component != null && component.ControlledAgent == null && component.Team != null && component.ControlledFormation != null && component.SpawnCountThisRound > 0)
-                {
-                    if (!component.HasSpawnTimerExpired && component.SpawnTimer.Check(Mission.CurrentTime))
-                    {
-                        component.HasSpawnTimerExpired = true;
-                    }
-
-                    if (component.HasSpawnTimerExpired)
-                    {
-                        if (component.ControlledFormation.HasUnitsWithCondition(agent => agent.IsActive() && agent.IsAIControlled))
-                        {
-                            Agent? newAgent = null;
-                            Agent followingAgent = component.FollowedAgent;
-                            if (followingAgent != null && followingAgent.IsActive() && followingAgent.IsAIControlled && component.ControlledFormation.HasUnitsWithCondition(agent => agent == followingAgent))
-                            {
-                                newAgent = followingAgent;
-                            }
-                            else
-                            {
-                                float maxHealth = 0f;
-                                component.ControlledFormation.ApplyActionOnEachUnit(agent =>
-                                {
-                                    if (agent.Health > maxHealth)
-                                    {
-                                        maxHealth = agent.Health;
-                                        newAgent = agent;
-                                    }
-                                });
-                            }
-
-                            Mission.Current.ReplaceBotWithPlayer(newAgent, component);
-                            component.WantsToSpawnAsBot = false;
-                            component.HasSpawnTimerExpired = false;
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    private void MakePlayerFormationCharge(NetworkCommunicator peer)
-    {
-        if (peer.IsSynchronized)
-        {
-            MissionPeer component = peer.GetComponent<MissionPeer>();
-            if (component.ControlledFormation != null)
-            {
-                component.ControlledFormation.SetMovementOrder(MovementOrder.MovementOrderCharge);
-            }
-        }
-    }
-
-    private void OnPreTeamChanged(NetworkCommunicator peer, Team currentTeam, Team newTeam)
-    {
-        if (peer.IsSynchronized && peer.GetComponent<MissionPeer>().ControlledAgent != null)
-        {
-            MakePlayerFormationCharge(peer);
         }
     }
 }

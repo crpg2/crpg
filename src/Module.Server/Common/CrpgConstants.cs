@@ -50,6 +50,19 @@ internal class CrpgConstants
     public float[] MountedRangedSkillInaccuracy { get; set; } = Array.Empty<float>();
     public float[] ShieldDefendStunMultiplierForSkillRecursiveCoefs { get; set; } = Array.Empty<float>();
     public float ArmorSetRequirementPowerMeanPValue { get; set; }
+    public int CaptainBotsCount { get; set; }
+    public float CaptainGoldMultiplier { get; set; }
+    public int CaptainDeploymentReadyPercentage { get; set; }
+    public float CaptainDeploymentMinTeamsDistance { get; set; }
+    public float CaptainDeploymentMinTeamsDistanceRatio { get; set; }
+    public float CaptainFlagHoldDuration { get; set; }
+    public float CaptainBotStrengthPerArmor { get; set; }
+    public float CaptainMainWeaponMinWorth { get; set; }
+    public float CaptainWeaponWorthWithoutDamageSkill { get; set; }
+    public int CaptainWeaponFullDamageSkill { get; set; }
+    public float CaptainWeaponWorthWithoutProficiency { get; set; }
+    public int CaptainWeaponFullProficiency { get; set; }
+    public Dictionary<string, float[]> CaptainBotStrengthByFightingStyle { get; set; } = new();
     public float DefaultRating { get; set; }
     public float DefaultRatingDeviation { get; set; }
     public float DefaultRatingVolatility { get; set; }
