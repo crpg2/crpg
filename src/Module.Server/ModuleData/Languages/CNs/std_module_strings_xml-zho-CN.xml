@@ -119,6 +119,19 @@
     <string id="WH15BANu" text="{ATTACKER} 对你造成了队友伤害（伤害：{DAMAGE}）。如果你认为这是故意的，请按 [{MODIFIERKEY}+{REPORTKEY}]。" />
     <string id="KORWOuGO" text="{ATTACKER} 对你造成了队友伤害（伤害：{DAMAGE}）。如果你认为这是故意的，请按 [{MODIFIERKEY}+{REPORTKEY}]。剩余 {TIMELEFT} 秒。" />
 
+    <!-- Captain mode: soldiers without a name -->
+    <string id="adbzP18S" text="步兵" />
+    <string id="0eK6PfL2" text="盾兵" />
+    <string id="eH6uqOaH" text="双手武器兵" />
+    <string id="IJ3fxfNF" text="戟兵" />
+    <string id="6PT0g72o" text="矛兵" />
+    <string id="D9vj2lDw" text="长枪兵" />
+    <string id="bGK4BsSb" text="弓箭手" />
+    <string id="GPiprvxO" text="弩手" />
+    <string id="xf1L88IR" text="火枪手" />
+    <string id="V3O6uMIU" text="投掷兵" />
+    <string id="pb1CwsV2" text="骑兵" />
+
     <!-- KeyBinder Options Menu -->
     <string id="KORWOuGG" text="cRPG 通用" />
     <string id="KORWOuG1" text="举报团队攻击" />

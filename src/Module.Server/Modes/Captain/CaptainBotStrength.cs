@@ -48,6 +48,32 @@ internal class CaptainBotStrength
         return items.Any(i => IsUsableWeapon(i, items));
     }
 
+    public CaptainTroopType GetTroopType(CrpgCharacterCharacteristics characteristics, IList<CrpgEquippedItem> equippedItems)
+    {
+        Equipment equipment = CrpgCharacterBuilder.CreateCharacterEquipment(equippedItems);
+        if (equipment[EquipmentIndex.Horse].Item != null)
+        {
+            return CaptainTroopType.Cavalry;
+        }
+
+        return GetWeapons(equipment, characteristics).style switch
+        {
+            CaptainFightingStyle.OneHanded => CaptainTroopType.Footman,
+            CaptainFightingStyle.Shield => CaptainTroopType.Shieldman,
+            CaptainFightingStyle.TwoHanded => CaptainTroopType.TwoHander,
+            CaptainFightingStyle.Polearm => CaptainTroopType.Halberdier,
+            CaptainFightingStyle.Spear or CaptainFightingStyle.SpearShield => CaptainTroopType.Spearman,
+            CaptainFightingStyle.Pike => CaptainTroopType.Pikeman,
+            CaptainFightingStyle.Bow => CaptainTroopType.Archer,
+            CaptainFightingStyle.Throwing => CaptainTroopType.Skirmisher,
+
+            // Guns count as crossbows.
+            _ => GetCarriedItems(equipment).Any(i => i.ItemType == ItemObject.ItemTypeEnum.Crossbow)
+                ? CaptainTroopType.Crossbowman
+                : CaptainTroopType.Gunner,
+        };
+    }
+
     public double Compute(CrpgCharacterCharacteristics characteristics, IList<CrpgEquippedItem> equippedItems)
     {
         return Compute(CrpgCharacterBuilder.CreateCharacterEquipment(equippedItems), characteristics);

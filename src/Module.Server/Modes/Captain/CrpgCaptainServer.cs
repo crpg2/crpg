@@ -119,7 +119,9 @@ internal class CrpgCaptainServer : CrpgBattleServer
         AbandonOtherFormations(networkPeer.GetComponent<MissionPeer>());
     }
 
-    /// <summary>The game doesn't tell joining clients who owns the existing bots, which they need to compute their stats.</summary>
+    /// <summary>
+    /// The game doesn't tell joining clients who owns the existing bots, which they need to compute their stats and to name them.
+    /// </summary>
     protected override void HandleLateNewClientAfterSynchronized(NetworkCommunicator networkPeer)
     {
         base.HandleLateNewClientAfterSynchronized(networkPeer);
@@ -128,6 +130,7 @@ internal class CrpgCaptainServer : CrpgBattleServer
             return;
         }
 
+        (SpawnComponent.SpawningBehavior as CrpgCaptainSpawningBehavior)?.SendBotNames(networkPeer);
         foreach (Agent agent in Mission.Agents)
         {
             if (agent.OwningAgentMissionPeer == null)
