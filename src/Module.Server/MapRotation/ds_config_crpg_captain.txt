@@ -20,6 +20,7 @@ NumberOfBotsTeam2 0
 NumberOfBotsPerFormation 10
 crpg_controlled_bots_count 200
 crpg_captain_deployment_duration 150
+crpg_captain_max_packets_per_frame 1
 RoundTotal 10
 MapTimeLimit 8
 RoundTimeLimit 600

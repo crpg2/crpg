@@ -31,6 +31,7 @@ internal class CrpgCaptainServer : CrpgBattleServer
         RoundController.OnRoundStarted += _report.Reset;
         RoundController.OnRoundEnding += WriteReport;
         CrpgCharacterBuilder.LogBowsWithoutBotVersion();
+        CaptainNetworkPatch.Apply();
 
         // The game ends the match when a team has no players, unless it's supposed to have bots. The number itself is
         // not used, see crpg_controlled_bots_count.

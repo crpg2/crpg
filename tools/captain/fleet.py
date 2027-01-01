@@ -64,10 +64,10 @@ def launch(args):
     return process.process, process.pid
 
 
-def launch_test(section, port, results):
+def launch_test(section, port, results, options=''):
     return launch(f'"{BIN}\\DedicatedCustomServer.Starter.exe" _MODULES_*Native*Multiplayer*cRPG*_MODULES_ '
                   f'/dedicatedcustomserverconfigfile {CONFIG} /port {port} /playerhosteddedicatedserver '
-                  f'/no_watchdog /crpg_captain_test {section} {port} {results}')
+                  f'/no_watchdog {options} /crpg_captain_test {section} {port} {results}')
 
 
 class Server:

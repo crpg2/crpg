@@ -5,6 +5,7 @@ tell:
 
 - how often the AI of a team without captain wins (`plans.py`),
 - whether captain mode still works (`selftest.py`),
+- how many players and bots the server can send to everyone (`network.py`),
 - how strong bots are with their equipment, see [Strength of captain bots](#strength-of-captain-bots).
 
 ## Set up
@@ -62,6 +63,20 @@ python selftest.py orders deployment formations topdown solo unarmed weapons
 Each section has its own server with fake players, on ports 7281 and up. `load` and `cavalry` measure the speed of the
 server with 800 bots: run them alone. `CRPG_TEST_SCENE` changes the map. When a section has no check that passed, its
 server didn't manage to start: launch it again.
+
+## Measure the network
+
+```
+python network.py 100:0 100:1,2,3
+```
+
+Starts one server per argument with 800 bots that fight without dying, and connects real UDP clients to it
+(`FakeClients.cs`, which needs the .NET 10 SDK). `100:1,2,3` has 100 captains and tries 1, 2 then 3 packets per frame, see
+`crpg_captain_max_packets_per_frame`. `100:0` leaves the network code of the game as it is. Half of the captains are
+eliminated halfway. It prints the speed of the server and what each player receives, with and without a living soldier.
+
+Each server gets 3 cores of the second half of the processor, or `CRPG_NETWORK_CORES`. With 1, a recent processor is about
+as slow as a busy server.
 
 ## How it works
 
