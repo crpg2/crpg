@@ -14,11 +14,11 @@ namespace Crpg.Module.Common;
 /// Lives as a <see cref="GameHandler"/> (game lifetime) so maps are registered before the first mission.
 /// Injects a lightweight <see cref="MissionLogic"/> to advance maps on mission end.
 ///
-/// <b>Why SetAutomatedMapPool?</b>
-/// After each mission, <c>ServerSideIntermissionManager.TickAutomatedBattles</c> randomly picks a map from
-/// <c>AutomatedMapPool</c> and writes it into <c>CurrentMapOptions</c>, bypassing <c>SetValue</c>. We cannot prevent
-/// this because <c>ServerSideIntermissionManager</c> is in a closed-source DLL. Instead, we replace the pool contents
-/// with a single map (the one we want next) so the "random" pick is always correct.
+/// <b>Why replace the automated map pool?</b>
+/// After each mission, <c>ServerSideIntermissionManager.TickAutomatedBattles</c> randomly picks a map from its pool and
+/// writes it into <c>CurrentMapOptions</c>, bypassing <c>SetValue</c>. We cannot prevent this because
+/// <c>ServerSideIntermissionManager</c> is in a closed-source DLL. Instead, we replace the pool with a single map (the one
+/// we want next) so the "random" pick is always correct.
 /// </summary>
 internal class MapPoolHandler : GameHandler
 {
@@ -74,13 +74,8 @@ internal class MapPoolHandler : GameHandler
 
         string nextMap = _forcedNextMap ?? _maps[_nextMapId];
 
-        // Replaces the AutomatedMapPool contents with a single map so that TickAutomatedBattles can only "randomly"
-        // pick our desired map. See class summary for full explanation.
-        var pool = (IList<string>)ReflectionHelper.GetField(
-            ListedServerCommandManager.ServerSideIntermissionManager.AutomatedMapPool,
-            "list")!;
-        pool.Clear();
-        pool.Add(nextMap);
+        // See the class summary. The AutomatedMapPool property can't be used because it returns a copy.
+        ReflectionHelper.SetField(ServerSideIntermissionManager.Instance, "_automatedMapPool", new List<string> { nextMap });
 
         MultiplayerOptions.OptionType.Map.SetValue(nextMap, MultiplayerOptions.MultiplayerOptionsAccessMode.CurrentMapOptions);
         MultiplayerOptions.OptionType.Map.SetValue(nextMap, MultiplayerOptions.MultiplayerOptionsAccessMode.NextMapOptions);
