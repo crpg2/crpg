@@ -10,9 +10,9 @@ CultureTeam2 battania
 RoundPreparationTimeLimit 2
 MaxNumberOfPlayers 120
 AutoTeamBalanceThreshold 0
-FriendlyFireDamageMeleeFriendPercent 50
+FriendlyFireDamageMeleeFriendPercent 25
 FriendlyFireDamageMeleeSelfPercent 0
-FriendlyFireDamageRangedFriendPercent 50
+FriendlyFireDamageRangedFriendPercent 25
 FriendlyFireDamageRangedSelfPercent 0
 MinNumberOfPlayersForMatchStart 1
 NumberOfBotsTeam1 0
