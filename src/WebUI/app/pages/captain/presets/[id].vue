@@ -12,12 +12,14 @@ import type { SortingConfig } from '~/services/item-search-service'
 import { useMainHeader } from '~/composables/app/use-main-header'
 import { useCaptain } from '~/composables/captain/use-captain'
 import { useCaptainPresetEditor } from '~/composables/captain/use-captain-preset-editor'
+import { useConfirmUnsaved } from '~/composables/captain/use-confirm-unsaved'
 import { provideInventoryDnD } from '~/composables/character/inventory/use-inventory-dnd'
 import { useInventoryQuickEquip } from '~/composables/character/inventory/use-inventory-quick-equip'
 import { useItemDetail } from '~/composables/item/use-item-detail'
 import { useUser } from '~/composables/user/use-user'
 import { useUserItemsProvider } from '~/composables/user/use-user-items'
 import { useAsyncCallback } from '~/composables/utils/use-async-callback'
+import { useAutoSave } from '~/composables/utils/use-auto-save'
 import { CHARACTERISTIC_CONVERSION } from '~/models/character'
 import { computeCaptainArmyMultiplier, computeCaptainBotCost, deleteCaptainPreset, isUserItemUsable, updateCaptainPreset } from '~/services/captain-service'
 import { computeOverallItemsStats, validateItemNotMeetRequirement } from '~/services/character-service'
@@ -45,9 +47,12 @@ const {
   builder,
   convertCharacteristics,
   resetBuild,
+  areCharacteristicsDirty,
+  confirmCharacteristics,
+  saved,
   update,
-  isDirty,
   onSaved,
+  restoreSaved,
 } = useCaptainPresetEditor(preset, userItems)
 const {
   characteristics,
@@ -85,14 +90,28 @@ const multiplier = computed(() => computeCaptainArmyMultiplier([{
   share: 100,
 }])!)
 
-const canSave = computed(() => isDirty.value && isChangeValid.value && update.value.name.length > 0)
-const [onSave] = useAsyncCallback(async () => {
-  onSaved(await updateCaptainPreset(presetId, update.value))
-  await refreshPresets()
-}, { successMessage: t('captain.preset.notify.saved') })
+const { flush, status } = useAutoSave(update, {
+  saved,
+  save: async (newPreset) => {
+    const savedPreset = await updateCaptainPreset(presetId, newPreset)
+    onSaved(newPreset, savedPreset)
+    presets.value = presets.value.map(p => p.id === presetId ? savedPreset : p)
+  },
+  onRefused: restoreSaved,
+})
+
+const isDeleted = ref(false)
+useConfirmUnsaved(() => !isDeleted.value && (areCharacteristicsDirty.value || status.value === 'failed'))
+
+const [onSaveCharacteristics] = useAsyncCallback(async () => {
+  confirmCharacteristics()
+  await flush()
+}, { successMessage: t('captain.preset.notify.characteristicsSaved') })
 
 const [onDelete] = useAsyncCallback(async () => {
   await deleteCaptainPreset(presetId)
+  isDeleted.value = true
+  restoreSaved()
   await Promise.all([refreshPresets(), refreshFormations()])
   await navigateTo({ name: 'captain' })
 }, { successMessage: t('captain.preset.notify.deleted') })
@@ -100,7 +119,11 @@ const [onDelete] = useAsyncCallback(async () => {
 const tab = ref<'items' | 'characteristics'>('items')
 const tabs = computed<TabsItem[]>(() => [
   { label: t('captain.preset.items'), value: 'items' },
-  { label: t('captain.preset.characteristics'), value: 'characteristics' },
+  {
+    label: t('captain.preset.characteristics'),
+    value: 'characteristics',
+    ...(areCharacteristicsDirty.value && { icon: 'crpg:alert' }),
+  },
 ])
 
 const sortingConfig: SortingConfig = {
@@ -123,6 +146,7 @@ const sortingModel = useStorage<string>('captain-inventory-sorting', 'rank_desc'
           size="xl"
           :maxlength="presetNameMaxLength"
           data-aq-captain-preset-name
+          @blur="name = update.name"
         />
       </UFormField>
       <UBadge
@@ -248,6 +272,8 @@ const sortingModel = useStorage<string>('captain-inventory-sorting', 'rank_desc'
         backdrop-blur-sm
       "
     >
+      <CaptainAutoSaveStatus :status :has-unsaved-characteristics="areCharacteristicsDirty" />
+
       <AppConfirmActionPopover :title="$t('captain.preset.delete.title')" @confirm="onDelete">
         <UButton
           color="error"
@@ -261,24 +287,25 @@ const sortingModel = useStorage<string>('captain-inventory-sorting', 'rank_desc'
         </template>
       </AppConfirmActionPopover>
 
-      <UButton
-        v-if="tab === 'characteristics'"
-        color="neutral"
-        variant="outline"
-        size="xl"
-        icon="crpg:reset"
-        :label="$t('action.reset')"
-        @click="resetBuild"
-      />
+      <template v-if="tab === 'characteristics'">
+        <UButton
+          color="neutral"
+          variant="outline"
+          size="xl"
+          icon="crpg:reset"
+          :label="$t('action.reset')"
+          @click="resetBuild"
+        />
 
-      <UButton
-        size="xl"
-        icon="crpg:check"
-        :disabled="!canSave"
-        :label="$t('action.save')"
-        data-aq-captain-save-preset
-        @click="onSave"
-      />
+        <UButton
+          size="xl"
+          icon="crpg:check"
+          :disabled="!isChangeValid || (!areCharacteristicsDirty && status !== 'failed')"
+          :label="$t('action.save')"
+          data-aq-captain-save-characteristics
+          @click="onSaveCharacteristics"
+        />
+      </template>
     </div>
   </div>
 </template>

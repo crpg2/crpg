@@ -14,6 +14,7 @@ import {
   createCaptainFormationSlots,
   getUsedCaptainFormations,
   isUserItemUsable,
+  scaleShares,
   setFormationPreset,
   splitSharesEvenly,
   swapFormations,
@@ -187,6 +188,31 @@ describe('formation shares', () => {
     expect(shares(splitSharesEvenly(slots))).toEqual([[1, 34], [2, 33], [5, 33]])
   })
 
+  it.each([
+    [[50, 50, 50], [34, 33, 33]],
+    [[60, 40], [60, 40]],
+    [[30, 10], [75, 25]],
+    [[100, 1], [99, 1]],
+    [[100, 0], [100, 0]],
+    [[0, 0, 0], [34, 33, 33]],
+  ])('scales %j to %j', (chosen, expected) => {
+    const slots = createCaptainFormationSlots(chosen.map((share, i) => ({ number: i + 1, captainPresetId: 1, share })))
+    expect(getUsedCaptainFormations(scaleShares(slots)).map(f => f.share)).toEqual(expected)
+  })
+
+  it('always scales to 100', () => {
+    for (let a = 0; a <= 100; a += 7) {
+      for (let b = 0; b <= 100; b += 3) {
+        const slots = createCaptainFormationSlots([a, b, 33, 1].map((share, i) => ({ number: i + 1, captainPresetId: 1, share })))
+        expect(getUsedCaptainFormations(scaleShares(slots)).reduce((sum, f) => sum + f.share, 0)).toBe(100)
+      }
+    }
+  })
+
+  it('has nothing to scale without formations', () => {
+    expect(scaleShares(createCaptainFormationSlots([]))).toEqual(createCaptainFormationSlots([]))
+  })
+
   it('keeps even shares even', () => {
     let slots = setFormationPreset(createCaptainFormationSlots([]), 1, 10)
     expect(shares(slots)).toEqual([[1, 100]])
@@ -207,7 +233,7 @@ describe('formation shares', () => {
 
   it('does not change the shares chosen by the player', () => {
     const slots = createCaptainFormationSlots([{ number: 1, captainPresetId: 1, share: 60 }, { number: 2, captainPresetId: 1, share: 10 }])
-    expect(shares(setFormationPreset(slots, 3, 1))).toEqual([[1, 60], [2, 10], [3, 30]])
+    expect(shares(setFormationPreset(slots, 3, 1))).toEqual([[1, 60], [2, 10], [3, 35]])
     expect(shares(setFormationPreset(slots, 2, 2))).toEqual([[1, 60], [2, 10]])
     expect(shares(setFormationPreset(slots, 2, null))).toEqual([[1, 60]])
   })

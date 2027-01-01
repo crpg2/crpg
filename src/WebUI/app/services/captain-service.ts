@@ -9,7 +9,7 @@ import {
   captainWeaponWorthWithoutDamageSkill,
   captainWeaponWorthWithoutProficiency,
 } from '~root/data/constants.json'
-import { clamp, isEqual, sumBy } from 'es-toolkit'
+import { clamp, isEqual, meanBy, sumBy } from 'es-toolkit'
 
 import type { CaptainFormation, CaptainFormationSlot, CaptainPreset, CaptainPresetUpdate } from '~/models/captain'
 import type { CharacterCharacteristics, CharacterSkills, EquippedItem, WeaponProficienciesKey } from '~/models/character'
@@ -182,21 +182,35 @@ export const createCaptainFormationSlots = (formations: CaptainFormation[]): Cap
 export const getUsedCaptainFormations = (slots: CaptainFormationSlot[]): CaptainFormation[] =>
   slots.filter((slot): slot is CaptainFormation => slot.captainPresetId !== null)
 
-export const getTotalShare = (slots: CaptainFormationSlot[]) => sumBy(getUsedCaptainFormations(slots), f => f.share)
-
-export const splitSharesEvenly = (slots: CaptainFormationSlot[]): CaptainFormationSlot[] => {
+/** Players choose any shares. The API wants percentages that add up to 100. */
+export const scaleShares = (slots: CaptainFormationSlot[]): CaptainFormationSlot[] => {
   const used = getUsedCaptainFormations(slots)
+  const totalShare = sumBy(used, f => f.share)
+  const percentages = used.map(({ number, share }) => ({
+    number,
+    percentage: totalShare === 0 ? 100 / used.length : share * 100 / totalShare,
+  }))
+  const lostByRounding = 100 - sumBy(percentages, p => Math.floor(p.percentage))
+  const roundedUp = percentages
+    .toSorted((a, b) => b.percentage % 1 - a.percentage % 1)
+    .slice(0, lostByRounding)
+    .map(p => p.number)
   return slots.map((slot) => {
-    const i = used.findIndex(f => f.number === slot.number)
-    return { ...slot, share: i === -1 ? 0 : Math.floor(100 / used.length) + (i < 100 % used.length ? 1 : 0) }
+    const percentage = percentages.find(p => p.number === slot.number)?.percentage ?? 0
+    return { ...slot, share: Math.floor(percentage) + (roundedUp.includes(slot.number) ? 1 : 0) }
   })
 }
 
-/** Shares that were even stay even. Otherwise the player chose them, so a new formation only gets what is left. */
+export const splitSharesEvenly = (slots: CaptainFormationSlot[]): CaptainFormationSlot[] =>
+  scaleShares(slots.map(slot => ({ ...slot, share: 0 })))
+
+const areSharesEven = (slots: CaptainFormationSlot[]) => isEqual(scaleShares(slots), splitSharesEvenly(slots))
+
+/** Shares that were even stay even. Otherwise the player chose them, so a new formation gets their average. */
 export const setFormationPreset = (slots: CaptainFormationSlot[], number: number, captainPresetId: number | null): CaptainFormationSlot[] => {
-  const wasEven = isEqual(slots, splitSharesEvenly(slots))
+  const wasEven = areSharesEven(slots)
   const wasEmpty = slots.find(s => s.number === number)?.captainPresetId === null
-  const share = Math.max(0, 100 - getTotalShare(slots))
+  const share = Math.round(meanBy(getUsedCaptainFormations(slots), f => f.share))
   const newSlots = slots.map((slot) => {
     if (slot.number !== number) {
       return slot
@@ -208,7 +222,7 @@ export const setFormationPreset = (slots: CaptainFormationSlot[], number: number
 
 /** Exchanges the presets and the shares of two formations. One of them can be empty. */
 export const swapFormations = (slots: CaptainFormationSlot[], numberA: number, numberB: number): CaptainFormationSlot[] => {
-  const wasEven = isEqual(slots, splitSharesEvenly(slots))
+  const wasEven = areSharesEven(slots)
   const a = slots.find(s => s.number === numberA)!
   const b = slots.find(s => s.number === numberB)!
   const newSlots = slots.map((slot) => {

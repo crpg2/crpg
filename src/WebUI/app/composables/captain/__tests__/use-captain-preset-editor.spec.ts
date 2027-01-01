@@ -31,21 +31,22 @@ const createEditor = () => useCaptainPresetEditor(createPreset(), ref([createUse
 
 describe('useCaptainPresetEditor', () => {
   it('starts from the preset', () => {
-    const { builder, isDirty, equippedItemsBySlot } = createEditor()
+    const { builder, saved, update, areCharacteristicsDirty, equippedItemsBySlot } = createEditor()
 
     expect(builder.characteristics.value).toEqual(createPreset().characteristics)
     expect(equippedItemsBySlot.value[ITEM_SLOT.Head].id).toBe(1)
-    expect(isDirty.value).toBe(false)
+    expect(areCharacteristicsDirty.value).toBe(false)
+    expect(update.value).toEqual(saved.value)
   })
 
   it('can take points back from a saved build', () => {
-    const { builder, isDirty } = createEditor()
+    const { builder, areCharacteristicsDirty } = createEditor()
 
     builder.onInputWithAutoClamp('attributes', 'strength', 5)
 
     expect(builder.characteristics.value.attributes.strength).toBe(5)
     expect(builder.characteristics.value.attributes.points).toBe(28)
-    expect(isDirty.value).toBe(true)
+    expect(areCharacteristicsDirty.value).toBe(true)
   })
 
   it('converts points both ways', () => {
@@ -71,13 +72,53 @@ describe('useCaptainPresetEditor', () => {
     expect(update.value.items).toEqual([])
   })
 
-  it('is clean once saved', () => {
-    const { name, isDirty, onSaved } = createEditor()
+  it('keeps the saved name while the new one is empty', () => {
+    const { name, update } = createEditor()
+
+    name.value = ' Swordsmen '
+    expect(update.value.name).toBe('Swordsmen')
+
+    name.value = ' '
+    expect(update.value.name).toBe('Archers')
+  })
+
+  it('does not save characteristics with the items', async () => {
+    const { builder, saved, update, areCharacteristicsDirty, onUpdateCharacterItems, onSaved } = createEditor()
+
+    builder.onInputWithAutoClamp('attributes', 'strength', 5)
+    await onUpdateCharacterItems([{ slot: ITEM_SLOT.Head, userItemId: 2 }])
+    expect(update.value.characteristics).toEqual(createPreset().characteristics)
+
+    onSaved(update.value, { ...createPreset(), items: [{ slot: ITEM_SLOT.Head, userItem: createUserItem(2) }] })
+    expect(update.value).toEqual(saved.value)
+    expect(builder.characteristics.value.attributes.strength).toBe(5)
+    expect(areCharacteristicsDirty.value).toBe(true)
+  })
+
+  it('saves the characteristics once they are confirmed', () => {
+    const { builder, saved, update, areCharacteristicsDirty, confirmCharacteristics, onSaved } = createEditor()
+
+    builder.onInputWithAutoClamp('attributes', 'strength', 5)
+    confirmCharacteristics()
+    expect(update.value.characteristics.attributes.strength).toBe(5)
+    expect(update.value).not.toEqual(saved.value)
+
+    onSaved(update.value, { ...createPreset(), characteristics: update.value.characteristics })
+    expect(update.value).toEqual(saved.value)
+    expect(areCharacteristicsDirty.value).toBe(false)
+  })
+
+  it('goes back to the saved preset but keeps the characteristics being edited', async () => {
+    const { name, builder, saved, update, confirmCharacteristics, onUpdateCharacterItems, restoreSaved } = createEditor()
 
     name.value = 'Swordsmen'
-    expect(isDirty.value).toBe(true)
+    await onUpdateCharacterItems([{ slot: ITEM_SLOT.Head, userItemId: null }])
+    builder.onInputWithAutoClamp('attributes', 'strength', 5)
+    confirmCharacteristics()
+    restoreSaved()
 
-    onSaved({ ...createPreset(), name: 'Swordsmen' })
-    expect(isDirty.value).toBe(false)
+    expect(name.value).toBe('Archers')
+    expect(update.value).toEqual(saved.value)
+    expect(builder.characteristics.value.attributes.strength).toBe(5)
   })
 })

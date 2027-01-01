@@ -830,22 +830,27 @@ captain:
   title: Captain mode
   intro: Lead up to {count} formations of bots. The game applies your changes from the next round.
   size: '×{multiplier} bots'
+  autoSave:
+    saving: Saving...
+    saved: Changes are saved automatically
+    failed: 'Not saved: the site can''t be reached. Your next change will try again.'
+    unsavedCharacteristics: Your changes to the characteristics are not saved
+  unsaved:
+    title: Leave without saving?
+    desc: Some of your changes are not saved and will be lost.
+    stay: Stay
+    leave: Leave
   army:
     title: Your army
     desc: Compared to average bots. The better your bots, the fewer of them you lead. The exact number also depends on the other captains.
-    assigned: Assigned
-    left: Left to assign
   formation:
     title: Formations
-    hint: The percentages are the makeup of your army. With the same percentage, two formations have about as many bots.
+    hint: Set the size of each formation compared to the others. The percentage is its part of your army.
     empty: Drag a preset here
     remove: Empty this formation
     noPreset: Create a preset first, then drag it onto a formation.
     default: Without any formation, you lead a single one made of copies of your character.
     splitEvenly: Split evenly
-    wrongTotal: The percentages must add up to 100%.
-    notify:
-      saved: Formations saved
   preset:
     title: Bot presets
     hint: Drag a preset onto a formation, or click it to edit it.
@@ -866,7 +871,7 @@ captain:
       title: Delete this preset?
       desc: The formations that use it will be emptied, and their share given to the others.
     notify:
-      saved: Preset saved
+      characteristicsSaved: Characteristics saved
       deleted: Preset deleted
 
 builder:
