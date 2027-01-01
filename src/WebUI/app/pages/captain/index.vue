@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { captainMaxFormations, captainMaxPresets, captainPresetLevel } from '~root/data/constants.json'
-import { isEqual } from 'es-toolkit'
 
 import type { CaptainFormationSlot } from '~/models/captain'
 
@@ -9,14 +8,15 @@ import { useCaptain } from '~/composables/captain/use-captain'
 import { useUser } from '~/composables/user/use-user'
 import { useUserItemsProvider } from '~/composables/user/use-user-items'
 import { useAsyncCallback } from '~/composables/utils/use-async-callback'
+import { useAutoSave } from '~/composables/utils/use-auto-save'
 import {
   computeCaptainArmyMultiplier,
   computeCaptainBotCost,
   createCaptainFormationSlots,
   createCaptainPreset,
-  getTotalShare,
   getUsedCaptainFormations,
   isUserItemUsable,
+  scaleShares,
   setFormationPreset,
   splitSharesEvenly,
   swapFormations,
@@ -39,23 +39,27 @@ const presetViews = computed(() => presets.value.map((preset) => {
   return { preset, items, cost: computeCaptainBotCost(items.filter(({ usable }) => usable), preset.characteristics) }
 }))
 
-const slots = ref<CaptainFormationSlot[]>([])
-const resetSlots = () => {
-  slots.value = createCaptainFormationSlots(formations.value)
-}
-watch(formations, resetSlots, { immediate: true })
+const slots = ref<CaptainFormationSlot[]>(createCaptainFormationSlots(formations.value))
+const scaledSlots = computed(() => scaleShares(slots.value))
+const { isSaving } = useAutoSave(computed(() => getUsedCaptainFormations(scaledSlots.value)), {
+  saved: formations,
+  save: async (newFormations) => {
+    await updateCaptainFormations(newFormations)
+    await refreshFormations()
+  },
+  onError: () => {
+    slots.value = createCaptainFormationSlots(formations.value)
+  },
+})
 
 const armyMultiplier = computed(() => computeCaptainArmyMultiplier(
-  getUsedCaptainFormations(slots.value).map(({ captainPresetId, share }) => ({
+  getUsedCaptainFormations(scaledSlots.value).map(({ captainPresetId, share }) => ({
     cost: presetViews.value.find(({ preset }) => preset.id === captainPresetId)?.cost ?? 0,
     share,
   })),
 ))
 
-const totalShare = computed(() => getTotalShare(slots.value))
 const hasFormations = computed(() => getUsedCaptainFormations(slots.value).length > 0)
-const isValid = computed(() => !hasFormations.value || totalShare.value === 100)
-const isDirty = computed(() => !isEqual(slots.value, createCaptainFormationSlots(formations.value)))
 
 const setShare = (number: number, share: number) => {
   slots.value = slots.value.map(slot => slot.number === number ? { ...slot, share } : slot)
@@ -89,11 +93,6 @@ const onDrop = (number: number) => {
   onDragEnd()
 }
 
-const [onSave] = useAsyncCallback(async () => {
-  await updateCaptainFormations(getUsedCaptainFormations(slots.value))
-  await refreshFormations()
-}, { successMessage: t('captain.formation.notify.saved') })
-
 const [onCreatePreset] = useAsyncCallback(async () => {
   const { id } = await createCaptainPreset({
     name: t('captain.preset.defaultName', { number: presets.value.length + 1 }),
@@ -116,10 +115,7 @@ const [onCreatePreset] = useAsyncCallback(async () => {
 
     <div class="grid grid-cols-12 items-start gap-6">
       <div class="col-span-7 space-y-6">
-        <CaptainArmyCard
-          :multiplier="armyMultiplier"
-          :total-share
-        />
+        <CaptainArmyCard :multiplier="armyMultiplier" />
 
         <UiCard :label="$t('captain.formation.title')" :ui="{ body: 'space-y-3' }">
           <p v-if="hasFormations" class="text-sm text-muted">
@@ -136,9 +132,10 @@ const [onCreatePreset] = useAsyncCallback(async () => {
           />
 
           <CaptainFormationRow
-            v-for="slot in slots"
+            v-for="(slot, i) in slots"
             :key="slot.number"
             :slot-value="slot"
+            :percentage="scaledSlots[i]!.share"
             :preset-name="presets.find(({ id }) => id === slot.captainPresetId)?.name"
             :dragging="dragged !== null"
             @drag-preset="(e) => onDragStart(e, slot.captainPresetId!, slot.number)"
@@ -149,31 +146,14 @@ const [onCreatePreset] = useAsyncCallback(async () => {
           />
 
           <template #footer>
-            <div class="flex items-center justify-end gap-3">
-              <span v-if="!isValid" class="mr-auto text-sm text-error" data-aq-captain-wrong-total>
-                {{ $t('captain.formation.wrongTotal') }}
-              </span>
+            <div class="flex items-center justify-between gap-3">
+              <CaptainAutoSaveStatus :is-saving />
               <UButton
                 variant="outline"
                 color="neutral"
                 :disabled="!hasFormations"
                 :label="$t('captain.formation.splitEvenly')"
                 @click="slots = splitSharesEvenly(slots)"
-              />
-              <UButton
-                variant="outline"
-                color="neutral"
-                icon="crpg:reset"
-                :disabled="!isDirty"
-                :label="$t('action.reset')"
-                @click="resetSlots"
-              />
-              <UButton
-                icon="crpg:check"
-                :disabled="!isDirty || !isValid"
-                :label="$t('action.save')"
-                data-aq-captain-save-formations
-                @click="onSave"
               />
             </div>
           </template>

@@ -18,6 +18,7 @@ import { useItemDetail } from '~/composables/item/use-item-detail'
 import { useUser } from '~/composables/user/use-user'
 import { useUserItemsProvider } from '~/composables/user/use-user-items'
 import { useAsyncCallback } from '~/composables/utils/use-async-callback'
+import { useAutoSave } from '~/composables/utils/use-auto-save'
 import { CHARACTERISTIC_CONVERSION } from '~/models/character'
 import { computeCaptainArmyMultiplier, computeCaptainBotCost, deleteCaptainPreset, isUserItemUsable, updateCaptainPreset } from '~/services/captain-service'
 import { computeOverallItemsStats, validateItemNotMeetRequirement } from '~/services/character-service'
@@ -45,9 +46,12 @@ const {
   builder,
   convertCharacteristics,
   resetBuild,
+  areCharacteristicsDirty,
+  confirmCharacteristics,
+  saved,
   update,
-  isDirty,
   onSaved,
+  restoreSaved,
 } = useCaptainPresetEditor(preset, userItems)
 const {
   characteristics,
@@ -85,11 +89,19 @@ const multiplier = computed(() => computeCaptainArmyMultiplier([{
   share: 100,
 }])!)
 
-const canSave = computed(() => isDirty.value && isChangeValid.value && update.value.name.length > 0)
-const [onSave] = useAsyncCallback(async () => {
-  onSaved(await updateCaptainPreset(presetId, update.value))
-  await refreshPresets()
-}, { successMessage: t('captain.preset.notify.saved') })
+const { flush, isSaving } = useAutoSave(update, {
+  saved,
+  save: async (newPreset) => {
+    onSaved(newPreset, await updateCaptainPreset(presetId, newPreset))
+    await refreshPresets()
+  },
+  onError: restoreSaved,
+})
+
+const [onSaveCharacteristics] = useAsyncCallback(async () => {
+  confirmCharacteristics()
+  await flush()
+}, { successMessage: t('captain.preset.notify.characteristicsSaved') })
 
 const [onDelete] = useAsyncCallback(async () => {
   await deleteCaptainPreset(presetId)
@@ -123,6 +135,7 @@ const sortingModel = useStorage<string>('captain-inventory-sorting', 'rank_desc'
           size="xl"
           :maxlength="presetNameMaxLength"
           data-aq-captain-preset-name
+          @blur="name = update.name"
         />
       </UFormField>
       <UBadge
@@ -248,6 +261,8 @@ const sortingModel = useStorage<string>('captain-inventory-sorting', 'rank_desc'
         backdrop-blur-sm
       "
     >
+      <CaptainAutoSaveStatus v-if="tab === 'items'" :is-saving />
+
       <AppConfirmActionPopover :title="$t('captain.preset.delete.title')" @confirm="onDelete">
         <UButton
           color="error"
@@ -261,24 +276,25 @@ const sortingModel = useStorage<string>('captain-inventory-sorting', 'rank_desc'
         </template>
       </AppConfirmActionPopover>
 
-      <UButton
-        v-if="tab === 'characteristics'"
-        color="neutral"
-        variant="outline"
-        size="xl"
-        icon="crpg:reset"
-        :label="$t('action.reset')"
-        @click="resetBuild"
-      />
+      <template v-if="tab === 'characteristics'">
+        <UButton
+          color="neutral"
+          variant="outline"
+          size="xl"
+          icon="crpg:reset"
+          :label="$t('action.reset')"
+          @click="resetBuild"
+        />
 
-      <UButton
-        size="xl"
-        icon="crpg:check"
-        :disabled="!canSave"
-        :label="$t('action.save')"
-        data-aq-captain-save-preset
-        @click="onSave"
-      />
+        <UButton
+          size="xl"
+          icon="crpg:check"
+          :disabled="!areCharacteristicsDirty || !isChangeValid"
+          :label="$t('action.save')"
+          data-aq-captain-save-characteristics
+          @click="onSaveCharacteristics"
+        />
+      </template>
     </div>
   </div>
 </template>

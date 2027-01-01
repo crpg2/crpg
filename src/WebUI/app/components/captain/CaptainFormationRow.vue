@@ -3,6 +3,8 @@ import type { CaptainFormationSlot } from '~/models/captain'
 
 const { slotValue, dragging } = defineProps<{
   slotValue: CaptainFormationSlot
+  /** Share of the army, once the shares are scaled to add up to 100. */
+  percentage: number
   presetName?: string
   dragging: boolean
 }>()
@@ -83,8 +85,8 @@ const onDragLeave = (e: DragEvent) => {
           color="neutral"
           :min="0"
           :max="100"
-          :format-options="{ style: 'unit', unit: 'percent' }"
         />
+        <span class="w-12 text-right font-semibold tabular-nums" data-aq-captain-formation-percentage>{{ percentage }}%</span>
       </div>
 
       <UTooltip :text="$t('captain.formation.remove')">
