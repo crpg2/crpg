@@ -72,7 +72,7 @@ export const useAutoSave = <T>(value: Readonly<Ref<T>>, { saved, save, onRefused
   watch(value, () => flushLater())
   onBeforeRouteLeave(() => flush().catch(noop))
 
-  const status = computed<AutoSaveStatus>(() => isSaving.value ? 'saving' : hasFailed.value ? 'failed' : 'saved')
+  const status = computed<AutoSaveStatus>(() => isSaving.value ? 'saving' : hasFailed.value && !isSaved() ? 'failed' : 'saved')
 
   return { flush, status }
 }

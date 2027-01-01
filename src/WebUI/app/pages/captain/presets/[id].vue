@@ -300,7 +300,7 @@ const sortingModel = useStorage<string>('captain-inventory-sorting', 'rank_desc'
         <UButton
           size="xl"
           icon="crpg:check"
-          :disabled="!areCharacteristicsDirty || !isChangeValid"
+          :disabled="!isChangeValid || (!areCharacteristicsDirty && status !== 'failed')"
           :label="$t('action.save')"
           data-aq-captain-save-characteristics
           @click="onSaveCharacteristics"

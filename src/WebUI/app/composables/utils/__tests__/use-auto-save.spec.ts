@@ -120,6 +120,19 @@ describe('useAutoSave', () => {
     expect(status.value).toBe('saved')
   })
 
+  it('has nothing unsaved anymore once the change that failed is undone', async () => {
+    const { change, requests, status } = setup()
+
+    await change(1)
+    await vi.advanceTimersByTimeAsync(500)
+    requests[0]!.disconnect()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(status.value).toBe('failed')
+
+    await change(0)
+    expect(status.value).toBe('saved')
+  })
+
   it('does not send back what the API changed', async () => {
     const { change, value, requests } = setup()
 
