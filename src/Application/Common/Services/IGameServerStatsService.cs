@@ -72,24 +72,16 @@ internal class DatadogGameServerStatsService : IGameServerStatsService
 
             var res = await _ddHttpClient.GetFromJsonAsync<DatadogQueryResponse>("api/v1/query?" + queryStr, cancellationToken);
 
-            double latestTimestamp;
-
             foreach (var serie in res!.Series)
             {
-                latestTimestamp = serie.PointList.Max(point => (int)point[0]!);
-                string regionStr = serie.Scope.Split(',').Last().Split(':').Last();
-                string instanceAliasStr = serie.Scope.Split(',').First().Split(':').Last();
-                instanceAliasStr = instanceAliasStr[^1..];
+                string? regionStr = GetTagValue(serie, "region");
+                string? instanceAliasStr = GetTagValue(serie, "instance")?[^1..];
 
                 if (Enum.TryParse(regionStr, ignoreCase: true, out Region region))
                 {
                     if (Enum.TryParse(instanceAliasStr, ignoreCase: true, out GameModeAlias instanceAlias))
                     {
-                        var pointsInLast15Minutes = serie.PointList
-                            .Where(point => point[1] != null && latestTimestamp - point[0] <= 600 * 1000)
-                            .Select(point => (int)point[1]!);
-
-                        int maxPlayingCount = pointsInLast15Minutes.Any() ? pointsInLast15Minutes.Max() : 0;
+                        int maxPlayingCount = serie.PointList.Max(point => (int?)point[1]) ?? 0;
 
                         serverStats.Total.PlayingCount += maxPlayingCount;
 
@@ -113,6 +105,13 @@ internal class DatadogGameServerStatsService : IGameServerStatsService
         _lastUpdate = _dateTime.UtcNow;
         _serverStats = serverStats;
         return _serverStats;
+    }
+
+    // The scope also contains the tags of the filter of the query, the tag set only contains the ones of its group by.
+    private static string? GetTagValue(DatadogSeries serie, string tag)
+    {
+        string prefix = tag + ":";
+        return serie.TagSet.FirstOrDefault(t => t.StartsWith(prefix, StringComparison.Ordinal))?[prefix.Length..];
     }
 
     private class DatadogQueryResponse

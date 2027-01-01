@@ -257,3 +257,6 @@
   retries: 30
   delay: 10
   when: crpg_enabled_names | length > 0
+
+# Last, because the servers run without it: its failure doesn't stop their update.
+- import_tasks: datadog-agent.yml
