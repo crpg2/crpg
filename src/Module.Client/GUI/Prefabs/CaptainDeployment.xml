@@ -62,28 +62,39 @@
                           UpdateChildrenStates="true"
                           WidthSizePolicy="Fixed"
                           HeightSizePolicy="Fixed"
-                          SuggestedWidth="220"
-                          SuggestedHeight="46"
+                          SuggestedWidth="340"
+                          SuggestedHeight="66"
                           HorizontalAlignment="Center"
                           MarginTop="8"
                           Command.Click="ExecuteToggleReady">
               <Children>
-                <Widget WidthSizePolicy="StretchToParent"
-                        HeightSizePolicy="StretchToParent"
-                        Sprite="BlankWhiteSquare_9"
-                        Color="#5A4522FF"
-                        AlphaFactor="0.9"
-                        IsHidden="@IsReady" />
-                <Widget WidthSizePolicy="StretchToParent"
-                        HeightSizePolicy="StretchToParent"
-                        Sprite="BlankWhiteSquare_9"
-                        Color="#3E7A35FF"
-                        AlphaFactor="0.9"
-                        IsVisible="@IsReady" />
+                <BrushWidget WidthSizePolicy="StretchToParent"
+                             HeightSizePolicy="StretchToParent"
+                             Brush="CrpgCaptain.ReadyButton.Waiting"
+                             IsHidden="@IsReady" />
+                <BrushWidget WidthSizePolicy="StretchToParent"
+                             HeightSizePolicy="StretchToParent"
+                             Brush="CrpgCaptain.ReadyButton.Pulse"
+                             IsVisible="@IsPulsing" />
+                <BrushWidget WidthSizePolicy="StretchToParent"
+                             HeightSizePolicy="StretchToParent"
+                             Brush="CrpgCaptain.ReadyButton.Ready"
+                             IsVisible="@IsReady" />
                 <TextWidget WidthSizePolicy="StretchToParent"
-                            HeightSizePolicy="StretchToParent"
-                            Brush="MPHUD.WarmupInfoText"
+                            HeightSizePolicy="Fixed"
+                            SuggestedHeight="36"
+                            VerticalAlignment="Top"
+                            MarginTop="4"
+                            Brush="CrpgCaptain.ReadyButton.Text"
                             Text="@ReadyText" />
+                <TextWidget WidthSizePolicy="StretchToParent"
+                            HeightSizePolicy="Fixed"
+                            SuggestedHeight="24"
+                            VerticalAlignment="Bottom"
+                            MarginBottom="5"
+                            Brush="CrpgCaptain.ReadyButton.Text"
+                            Brush.FontSize="18"
+                            Text="@ReadyCountText" />
               </Children>
             </ButtonWidget>
           </Children>

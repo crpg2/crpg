@@ -10,6 +10,9 @@ namespace Crpg.Module.GUI.Captain;
 internal class CaptainDeploymentVm : ViewModel
 {
     private const int LowRemainingTime = 5;
+
+    /// <summary>After that many seconds without being ready, the button draws the attention of the captain.</summary>
+    private const float PulseDelay = 30f;
     private const string OrderKeysCategory = "MissionOrderHotkeyCategory";
 
     /// <summary>The game key that selects the first formation. The ones of the 7 others follow.</summary>
@@ -18,10 +21,13 @@ internal class CaptainDeploymentVm : ViewModel
     private readonly Action _toggleReady;
     private bool _isActive;
     private bool _isReady;
+    private bool _isPulsing;
     private bool _isTimeLow;
     private string _title = string.Empty;
     private string _help = string.Empty;
     private string _readyText = string.Empty;
+    private string _readyCountText = string.Empty;
+    private float _timeNotReady;
 
     public CaptainDeploymentVm(Action toggleReady)
     {
@@ -41,6 +47,14 @@ internal class CaptainDeploymentVm : ViewModel
     {
         get => _isReady;
         set => SetField(ref _isReady, value, nameof(IsReady));
+    }
+
+    /// <summary>Whether the others wait for the captain, or the captain may not have noticed the button.</summary>
+    [DataSourceProperty]
+    public bool IsPulsing
+    {
+        get => _isPulsing;
+        set => SetField(ref _isPulsing, value, nameof(IsPulsing));
     }
 
     [DataSourceProperty]
@@ -71,6 +85,13 @@ internal class CaptainDeploymentVm : ViewModel
         set => SetField(ref _readyText, value, nameof(ReadyText));
     }
 
+    [DataSourceProperty]
+    public string ReadyCountText
+    {
+        get => _readyCountText;
+        set => SetField(ref _readyCountText, value, nameof(ReadyCountText));
+    }
+
     public sealed override void RefreshValues()
     {
         base.RefreshValues();
@@ -80,7 +101,16 @@ internal class CaptainDeploymentVm : ViewModel
         Help = help.ToString();
     }
 
-    public void Update(CrpgCaptainDeploymentClient deployment)
+    public void Open()
+    {
+        RefreshValues(); // The player may have changed their keys.
+        _timeNotReady = 0f;
+        IsActive = true;
+    }
+
+    public void Close() => IsActive = false;
+
+    public void Update(CrpgCaptainDeploymentClient deployment, float dt)
     {
         int remainingTime = MathF.Max(MathF.Ceiling(deployment.RemainingTime), 0);
         TextObject title = new("{=80yneKQy}Place your formations - {TIME}");
@@ -88,11 +118,16 @@ internal class CaptainDeploymentVm : ViewModel
         Title = title.ToString();
         IsTimeLow = remainingTime <= LowRemainingTime;
 
-        TextObject readyText = new("{=jUJ1rMRS}Ready ({READY}/{REQUIRED})");
-        readyText.SetTextVariable("READY", deployment.ReadyCount);
-        readyText.SetTextVariable("REQUIRED", deployment.RequiredReadyCount);
-        ReadyText = readyText.ToString();
         IsReady = deployment.IsReady;
+        _timeNotReady = IsReady ? 0f : _timeNotReady + dt;
+        IsPulsing = !IsReady && (deployment.ReadyCount > 0 || _timeNotReady >= PulseDelay);
+        ReadyText = (IsReady ? new TextObject("{=7sILkmlL}Ready") : new TextObject("{=07xApKHw}Click when ready")).ToString();
+        TextObject readyCountText = IsReady
+            ? new TextObject("{=mLADPDnA}{READY}/{REQUIRED} captains ready - click to cancel")
+            : new TextObject("{=CfSeS3LQ}{READY}/{REQUIRED} captains ready");
+        readyCountText.SetTextVariable("READY", deployment.ReadyCount);
+        readyCountText.SetTextVariable("REQUIRED", deployment.RequiredReadyCount);
+        ReadyCountText = readyCountText.ToString();
     }
 
     public void ExecuteToggleReady() => _toggleReady();

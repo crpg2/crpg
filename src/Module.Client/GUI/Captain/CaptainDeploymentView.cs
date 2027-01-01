@@ -50,22 +50,22 @@ internal class CaptainDeploymentView : MissionView
         CaptainDeploymentZone? zone = _deployment?.Zone;
         if (_dataSource!.IsActive != (zone != null))
         {
-            _dataSource.IsActive = zone != null;
             if (zone != null)
             {
-                _dataSource.RefreshValues(); // The player may have changed their keys.
+                _dataSource.Open();
                 _gauntletLayer!.InputRestrictions.SetInputRestrictions(true, InputUsageMask.Mouse);
                 PlaceCamera(zone);
             }
             else
             {
+                _dataSource.Close();
                 _gauntletLayer!.InputRestrictions.ResetInputRestrictions();
             }
         }
 
         if (zone != null)
         {
-            _dataSource.Update(_deployment!);
+            _dataSource.Update(_deployment!, dt);
         }
     }
 
