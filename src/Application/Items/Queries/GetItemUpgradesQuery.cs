@@ -26,6 +26,7 @@ public record GetItemUpgradesQuery : IMediatorRequest<IList<ItemViewModel>>
         public async ValueTask<Result<IList<ItemViewModel>>> Handle(GetItemUpgradesQuery req, CancellationToken cancellationToken)
         {
             var itemUpgrades = await _db.Items
+                .Include(i => i.Themes)
                 .Where(i => i.BaseId == req.BaseId)
                 .OrderBy(i => i.Rank)
                 .ToArrayAsync(cancellationToken);

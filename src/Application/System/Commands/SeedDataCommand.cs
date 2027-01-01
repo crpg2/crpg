@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Crpg.Application.Common.Interfaces;
 using Crpg.Application.Common.Mediator;
 using Crpg.Application.Common.Results;
@@ -649,6 +650,18 @@ public record SeedDataCommand : IMediatorRequest
                 Avatar = new Uri(
                     "https://avatars.akamai.steamstatic.com/d51d5155b1a564421c0b3fd5fb7eed7c4474e73d_full.jpg"),
             };
+            User zorak = new()
+            {
+                PlatformUserId = "76561197992612019",
+                Platform = Platform.Steam,
+                Name = "Dr. Hax (Zorak)",
+                Role = Role.Admin,
+                Gold = 1000000,
+                HeirloomPoints = 12,
+                ExperienceMultiplier = 1.09f,
+                Avatar = new Uri(
+                    "https://avatars.fastly.steamstatic.com/a5e502265410b95711111316c47243dfb2993fbf_full.jpg"),
+            };
 
             User[] newUsers =
             {
@@ -658,7 +671,7 @@ public record SeedDataCommand : IMediatorRequest
                 ajroselle, skrael, bedo, lambic, sanasar, vlad007, canp0g, shark, noobAmphetamine, mundete,
                 aroyFalconer, insanitoid, scarface, xDem, disorot, ace, sagar, greenShadow, hannibaru, drexx,
                 xarosh, tipsyToby, localAlpha, alex, kedrynFuel, luqero, ilya, eztli, telesto, kypak, devoidDragon,
-                krog, thradok, kinngrimm, kadse, ladoea, enfiol,
+                krog, thradok, kinngrimm, kadse, ladoea, enfiol, zorak,
             };
 
             var existingUsers = await _db.Users.ToDictionaryAsync(u => (u.Platform, u.PlatformUserId));
@@ -1341,6 +1354,19 @@ public record SeedDataCommand : IMediatorRequest
                     Skills = new CharacterSkills { Points = 100 },
                 },
             };
+            Character zorakCharacter = new()
+            {
+                User = zorak,
+                Name = "Zorak",
+                Level = 33,
+                Generation = 1,
+                Experience = _experienceTable.GetExperienceForLevel(33),
+                Characteristics = new CharacterCharacteristics
+                {
+                    Attributes = new CharacterAttributes { Points = 100 },
+                    Skills = new CharacterSkills { Points = 100 },
+                },
+            };
             Character falcomCharacter0 = new() { User = falcom, Name = falcom.Name, };
             Character victorhh888Character0 = new() { User = victorhh888, Name = victorhh888.Name, };
             Character sellkaCharacter0 = new() { User = sellka, Name = sellka.Name, };
@@ -1352,7 +1378,7 @@ public record SeedDataCommand : IMediatorRequest
                 takeoCharacter0, takeoCharacter1, takeoCharacter2, namidakaCharacter0, peekyCharacter0,
                 orleCharacter0, orleCharacter1, orleCharacter2, orle2Character0, droobCharacter0, vickCharacter0,
                 vickCharacter1, falcomCharacter0, victorhh888Character0, sellkaCharacter0, krogCharacter0,
-                kadseCharacter0, noobAmphetamineCharacter0, baronCyborgCharacter0, ladoeaCharacter0,
+                kadseCharacter0, noobAmphetamineCharacter0, baronCyborgCharacter0, ladoeaCharacter0, zorakCharacter,
             };
 
             var existingCharacters = await _db.Characters.ToDictionaryAsync(c => c.Name);
@@ -2824,11 +2850,24 @@ public record SeedDataCommand : IMediatorRequest
         private async Task CreateOrUpdateItems(CancellationToken cancellationToken)
         {
             var itemsById = (await _itemsSource.LoadItems()).ToDictionary(i => i.Id);
-            var dbItemsById = await _db.Items.ToDictionaryAsync(i => i.Id, cancellationToken);
+            var dbItemsById = await _db.Items
+                .Include(i => i.Themes)
+                .AsSplitQuery()
+                .ToDictionaryAsync(i => i.Id, cancellationToken);
+
+            var themesByReworkedItemFamily = dbItemsById.Values
+                .Where(i => !itemsById.ContainsKey(i.Id))
+                .ToLookup(i => GetBaseIdWithoutVersion(i.BaseId), i => i.Themes);
 
             foreach (ItemCreation item in itemsById.Values)
             {
                 Item itemToCreate = ItemCreationToItem(item);
+                if (!dbItemsById.ContainsKey(item.Id))
+                {
+                    var previousThemes = themesByReworkedItemFamily[GetBaseIdWithoutVersion(item.BaseId)].SelectMany(t => t);
+                    itemToCreate.Themes = previousThemes.Distinct().ToList();
+                }
+
                 CreateOrUpdateItem(dbItemsById, itemToCreate);
             }
 
@@ -2850,6 +2889,9 @@ public record SeedDataCommand : IMediatorRequest
                 }
             }
         }
+
+        /// <summary>Reworking an item gives it a new version suffix (e.g. crpg_voulge_v2 becomes crpg_voulge_v3).</summary>
+        private static string GetBaseIdWithoutVersion(string baseId) => Regex.Replace(baseId, @"_v\d+$", string.Empty);
 
         private void CreateOrUpdateItem(Dictionary<string, Item> dbItemsByMbId, Item item)
         {

@@ -102,4 +102,6 @@ public enum ErrorCode
     QuestExpired,
     QuestDefinitionNotFound,
     QuestNotCompleted,
+    ThemeNotFound,
+    ThemeEventNotFound,
 }

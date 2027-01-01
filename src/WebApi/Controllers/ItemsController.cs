@@ -66,4 +66,49 @@ public class ItemsController : BaseController
         req = req with { ItemId = id, UserId = CurrentUser.User!.Id };
         return ResultToActionAsync(Mediator.Send(req));
     }
+
+    /// <summary>
+    /// Replaces the themes assigned to an item family (every rank variant sharing the BaseId).
+    /// </summary>
+    /// <param name="baseId">Item BaseId.</param>
+    /// <param name="req">The themes to assign.</param>
+    /// <response code="200">Ok.</response>
+    /// <response code="404">Item or theme not found.</response>
+    [Authorize(Policy = AdminPolicy)]
+    [HttpPut("{baseId}/themes")]
+    public Task<ActionResult<Result<ItemViewModel>>> SetItemThemes([FromRoute] string baseId, [FromBody] SetItemThemesCommand req)
+    {
+        req = req with { BaseId = baseId, UserId = CurrentUser.User!.Id };
+        return ResultToActionAsync(Mediator.Send(req));
+    }
+
+    /// <summary>
+    /// Adds a set of themes to several item families at once (each BaseId covers all its rank variants),
+    /// preserving themes they already have.
+    /// </summary>
+    /// <param name="req">The item BaseIds and themes to tag.</param>
+    /// <response code="204">Updated.</response>
+    /// <response code="404">An item or theme was not found.</response>
+    [Authorize(Policy = AdminPolicy)]
+    [HttpPut("themes")]
+    public Task<ActionResult> AddThemesToItems([FromBody] AddThemesToItemsCommand req)
+    {
+        req = req with { UserId = CurrentUser.User!.Id };
+        return ResultToActionAsync(Mediator.Send(req));
+    }
+
+    /// <summary>
+    /// Removes a set of themes from several item families at once (each BaseId covers all its rank variants),
+    /// preserving any other themes they have.
+    /// </summary>
+    /// <param name="req">The item BaseIds and themes to untag.</param>
+    /// <response code="204">Updated.</response>
+    /// <response code="404">An item or theme was not found.</response>
+    [Authorize(Policy = AdminPolicy)]
+    [HttpDelete("themes")]
+    public Task<ActionResult> RemoveThemesFromItems([FromBody] RemoveThemesFromItemsCommand req)
+    {
+        req = req with { UserId = CurrentUser.User!.Id };
+        return ResultToActionAsync(Mediator.Send(req));
+    }
 }

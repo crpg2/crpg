@@ -1,5 +1,6 @@
 ﻿using Crpg.Application.Clans.Queries;
 using Crpg.Application.Common.Services;
+using Crpg.Domain.Entities.Themes;
 using Microsoft.EntityFrameworkCore;
 using Moq;
 using NUnit.Framework;
@@ -41,5 +42,28 @@ public class GetClanArmoryQueryTest : TestBase
         Assert.That(item.Lender, Is.Not.Null);
         Assert.That(item.Item, Is.Not.Null);
         Assert.That(item.Borrower, Is.Not.Null);
+    }
+
+    [Test]
+    public async Task Should_show_the_themes_of_each_armory_item()
+    {
+        // Arrange
+        await ClanArmoryTestHelper.CommonSetUp(ArrangeDb);
+        await ClanArmoryTestHelper.AddItems(ArrangeDb, "user0", count: 1);
+        var armoryItem = await ArrangeDb.ClanArmoryItems.Include(ci => ci.UserItem!.Item).SingleAsync();
+        armoryItem.UserItem!.Item!.Themes.Add(new Theme("roman"));
+        await ArrangeDb.SaveChangesAsync();
+        var user = await ArrangeDb.Users.Include(u => u.ClanMembership).FirstAsync(u => u.Name == "user0");
+        var handler = new GetClanArmoryQuery.Handler(ActDb, Mapper, ClanService);
+
+        // Act
+        var result = await handler.Handle(new GetClanArmoryQuery
+        {
+            UserId = user.Id,
+            ClanId = user.ClanMembership!.ClanId,
+        }, CancellationToken.None);
+
+        // Assert
+        Assert.That(result.Data!.Single().Item.Themes.Select(t => t.Name), Is.EqualTo(new[] { "roman" }));
     }
 }

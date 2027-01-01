@@ -99,6 +99,17 @@ internal class CrpgRewardClient : MissionNetwork
                 new Color(0.48f, 0f, 1f)));
         }
 
+        if (message.ThemeEventNames.Count != 0)
+        {
+            TextObject themeEventTextObject = new("{=jOnlkBXo}You've been given extra rewards for taking part in: {EVENTS}!", new Dictionary<string, object>
+            {
+                ["EVENTS"] = string.Join(", ", message.ThemeEventNames),
+            });
+            InformationManager.DisplayMessage(
+                new InformationMessage(themeEventTextObject.ToString(),
+                new Color(46, 204, 113)));
+        }
+
         if (message.BrokeItemIds.Count != 0)
         {
             var brokeItemNames = message.BrokeItemIds

@@ -11,6 +11,7 @@ using Crpg.Domain.Entities.Characters;
 using Crpg.Domain.Entities.Items;
 using Crpg.Domain.Entities.Quests;
 using Crpg.Domain.Entities.Settlements;
+using Crpg.Domain.Entities.Themes;
 using Crpg.Domain.Entities.Users;
 using Crpg.Sdk.Abstractions;
 using Microsoft.EntityFrameworkCore;
@@ -388,6 +389,97 @@ public class SeedDataCommandTest : TestBase
         Assert.That(user.Items, Has.All.Matches<UserItem>(ui => ui.Item is { Enabled: true }));
         Assert.That(user.Items.Select(ui => ui.Item!.Type).Distinct(), Is.EquivalentTo(Enum.GetValues<ItemType>()
             .Except([ItemType.Undefined, ItemType.Pistol, ItemType.Banner])));
+    }
+
+    [Test]
+    public async Task Should_carry_themes_over_to_the_new_version_of_a_reworked_item()
+    {
+        // Arrange
+        Theme roman = new("roman");
+        ArrangeDb.Items.Add(CreateDefaultItem(baseId: "crpg_voulge_v2", themes: [roman]));
+        await ArrangeDb.SaveChangesAsync();
+        var handler = CreateSeedDataCommandHandler(itemsSource: CreateItemsSource("crpg_voulge_v3"));
+
+        // Act
+        await handler.Handle(new SeedDataCommand(), CancellationToken.None);
+
+        // Assert
+        var item = await AssertDb.Items.Include(i => i.Themes).SingleAsync();
+        Assert.That(item.BaseId, Is.EqualTo("crpg_voulge_v3"));
+        Assert.That(item.Themes.Select(t => t.Name), Is.EqualTo(new[] { "roman" }));
+    }
+
+    [Test]
+    public async Task Should_not_give_a_new_item_the_themes_of_an_unrelated_removed_item()
+    {
+        // Arrange
+        ArrangeDb.Items.Add(CreateDefaultItem(baseId: "crpg_voulge_v2", themes: [new Theme("roman")]));
+        await ArrangeDb.SaveChangesAsync();
+        var handler = CreateSeedDataCommandHandler(itemsSource: CreateItemsSource("crpg_helmet_v3"));
+
+        // Act
+        await handler.Handle(new SeedDataCommand(), CancellationToken.None);
+
+        // Assert
+        var item = await AssertDb.Items.Include(i => i.Themes).SingleAsync();
+        Assert.That(item.Themes, Is.Empty);
+    }
+
+    [Test]
+    public async Task Should_not_copy_themes_from_an_item_version_that_is_still_in_use()
+    {
+        // Arrange
+        ArrangeDb.Items.Add(CreateDefaultItem(baseId: "crpg_voulge_v2", themes: [new Theme("roman")]));
+        await ArrangeDb.SaveChangesAsync();
+        var handler = CreateSeedDataCommandHandler(itemsSource: CreateItemsSource("crpg_voulge_v2", "crpg_voulge_v3"));
+
+        // Act
+        await handler.Handle(new SeedDataCommand(), CancellationToken.None);
+
+        // Assert
+        var newItem = await AssertDb.Items.Include(i => i.Themes).SingleAsync(i => i.BaseId == "crpg_voulge_v3");
+        Assert.That(newItem.Themes, Is.Empty);
+    }
+
+    [Test]
+    public async Task Should_keep_the_themes_of_an_item_that_is_updated()
+    {
+        // Arrange
+        ArrangeDb.Items.Add(CreateDefaultItem(baseId: "crpg_voulge_v2", themes: [new Theme("roman")]));
+        await ArrangeDb.SaveChangesAsync();
+        var handler = CreateSeedDataCommandHandler(itemsSource: CreateItemsSource("crpg_voulge_v2"));
+
+        // Act
+        await handler.Handle(new SeedDataCommand(), CancellationToken.None);
+
+        // Assert
+        var item = await AssertDb.Items.Include(i => i.Themes).SingleAsync();
+        Assert.That(item.Themes.Select(t => t.Name), Is.EqualTo(new[] { "roman" }));
+    }
+
+    private static Item CreateDefaultItem(string baseId = "crpg_item_v1", List<Theme>? themes = null) => new()
+    {
+        Id = $"{baseId}_h0",
+        BaseId = baseId,
+        Type = ItemType.HeadArmor,
+        Armor = new ItemArmorComponent(),
+        Enabled = true,
+        Themes = themes ?? [],
+    };
+
+    private static IItemsSource CreateItemsSource(params string[] baseIds)
+    {
+        var items = baseIds.Select(baseId => new ItemCreation
+        {
+            Id = $"{baseId}_h0",
+            BaseId = baseId,
+            Type = ItemType.HeadArmor,
+            Armor = new ItemArmorComponentViewModel(),
+        });
+
+        Mock<IItemsSource> itemsSource = new();
+        itemsSource.Setup(s => s.LoadItems()).ReturnsAsync(items.ToArray());
+        return itemsSource.Object;
     }
 
     private SeedDataCommand.Handler CreateSeedDataCommandHandler(

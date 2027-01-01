@@ -46,6 +46,7 @@ public record GetClanArmoryQuery : IMediatorRequest<IList<ClanArmoryItemViewMode
                         .ThenInclude(cm => cm!.User)
                 .Include(ci => ci.UserItem!)
                     .ThenInclude(ui => ui.Item)
+                        .ThenInclude(i => i!.Themes)
                 .ToListAsync(cancellationToken);
 
             return new(_mapper.Map<IList<ClanArmoryItemViewModel>>(items));

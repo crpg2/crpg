@@ -1,16 +1,14 @@
 using Crpg.Module.Api;
 using Crpg.Module.Api.Models;
 using Crpg.Module.Api.Models.Characters;
-using Crpg.Module.Api.Models.Users;
 using Crpg.Module.Common;
-using Crpg.Module.Common.Network;
 using Crpg.Module.Helpers;
 using Crpg.Module.Modes.TrainingGround;
 using Crpg.Module.Modes.Warmup;
 using Crpg.Module.Rating;
+using Crpg.Module.Rewards.Themes;
 using TaleWorlds.Core;
 using TaleWorlds.Library;
-using TaleWorlds.Localization;
 using TaleWorlds.MountAndBlade;
 using TaleWorlds.MountAndBlade.Diamond;
 using TaleWorlds.PlayerServices;
@@ -25,6 +23,7 @@ internal class CrpgRewardServer : MissionLogic
 {
     public const int ExperienceMultiplierMin = 1;
     public const int ExperienceMultiplierMax = 5;
+    private const float ThemeEventsRefreshPeriod = 60;
 
     private readonly ICrpgClient _crpgClient;
     private readonly CrpgConstants _constants;
@@ -39,8 +38,10 @@ internal class CrpgRewardServer : MissionLogic
     private readonly bool _isLowPopulationUpkeepEnabled;
     private readonly CrpgGameMode _gameMode;
     private readonly float _goldMultiplier;
+    private readonly ActiveThemeEvents _activeThemeEvents;
 
     private bool _lastRewardDuringHappyHours;
+    private MissionTimer? _themeEventsRefreshTimer;
 
     public CrpgRewardServer(
         ICrpgClient crpgClient,
@@ -66,6 +67,7 @@ internal class CrpgRewardServer : MissionLogic
         _isLowPopulationUpkeepEnabled = enableLowPopulationUpkeep;
         _gameMode = gameMode;
         _goldMultiplier = goldMultiplier;
+        _activeThemeEvents = new ActiveThemeEvents(crpgClient);
     }
 
     public override MissionBehaviorType BehaviorType => MissionBehaviorType.Other;
@@ -77,6 +79,17 @@ internal class CrpgRewardServer : MissionLogic
         {
             _warmupComponent.OnWarmupEnded += OnWarmupEnded;
             _warmupComponent.OnWarmupRewardTick += OnWarmupRewardTick;
+        }
+    }
+
+    public override void OnMissionTick(float dt)
+    {
+        base.OnMissionTick(dt);
+
+        if (_themeEventsRefreshTimer == null || _themeEventsRefreshTimer.Check(reset: true))
+        {
+            _themeEventsRefreshTimer ??= new MissionTimer(ThemeEventsRefreshPeriod);
+            _ = _activeThemeEvents.RefreshAsync();
         }
     }
 
@@ -277,6 +290,9 @@ internal class CrpgRewardServer : MissionLogic
         Dictionary<int, IList<CrpgUserDamagedItem>> brokenItems = lowPopulationServer ? new() : GetBrokenItemsByCrpgUserId(networkPeers, durationUpkeep ?? durationRewarded);
 
         var compensationByCrpgUserId = _isTeamHitCompensationsEnabled ? CalculateCompensationByCrpgUserId(brokenItems) : new();
+        var activeThemeEvents = _activeThemeEvents.GetActiveAt(DateTimeOffset.UtcNow);
+        Dictionary<int, List<string>> themeEventNamesByCrpgUserId = new();
+
         foreach (NetworkCommunicator networkPeer in networkPeers)
         {
             var playerId = networkPeer.VirtualPlayer.Id;
@@ -330,8 +346,14 @@ internal class CrpgRewardServer : MissionLogic
             {
                 bool isValorousPlayer = valorousPlayerIds.Contains(playerId);
                 int compensationForCrpgUser = compensationByCrpgUserId.TryGetValue(crpgUserId, out int compensation) ? compensation : 0;
+                var themeEventBonus = ThemesRewardHelper.GetThemeEventBonus(crpgPeer.LastSpawnInfo.EquippedItems, activeThemeEvents);
+                if (durationRewarded > 0)
+                {
+                    themeEventNamesByCrpgUserId[crpgUserId] = themeEventBonus.eventNames;
+                }
+
                 SetRewardForConnectedPlayer(userUpdate, crpgPeer, durationRewarded, compensationForCrpgUser, isValorousPlayer,
-                    defenderMultiplierGain, attackerMultiplierGain, constantMultiplier);
+                    defenderMultiplierGain, attackerMultiplierGain, constantMultiplier, themeEventBonus.expMultiplier, themeEventBonus.goldMultiplier);
 
                 if (brokenItems.TryGetValue(crpgUserId, out var userBrokenItems))
                 {
@@ -343,7 +365,7 @@ internal class CrpgRewardServer : MissionLogic
             else if (crpgPeer.LastSpawnInfo != null && isPlayerInSpectator) // update spectators multiplier based on their previous team
             {
                 SetRewardForConnectedPlayer(userUpdate, crpgPeer, 0, 0, false,
-                    defenderMultiplierGain, attackerMultiplierGain, constantMultiplier);
+                    defenderMultiplierGain, attackerMultiplierGain, constantMultiplier, themeEventExpMultiplier: 1, themeEventGoldMultiplier: 1);
             }
 
             userUpdates.Add(userUpdate);
@@ -367,7 +389,7 @@ internal class CrpgRewardServer : MissionLogic
 
             SetUserAsLoading(userUpdates.Select(u => u.UserId), crpgPeerByCrpgUserId, true);
             var res = (await _crpgClient.UpdateUsersAsync(request)).Data!;
-            SendRewardToPeers(res.UpdateResults, crpgPeerByCrpgUserId, valorousPlayerIds, compensationByCrpgUserId, lowPopulationServer, isDuel);
+            SendRewardToPeers(res.UpdateResults, crpgPeerByCrpgUserId, valorousPlayerIds, themeEventNamesByCrpgUserId, compensationByCrpgUserId, lowPopulationServer, isDuel);
         }
         catch (Exception e)
         {
@@ -529,15 +551,19 @@ internal class CrpgRewardServer : MissionLogic
         bool isValorousPlayer,
         int defenderMultiplierGain,
         int attackerMultiplierGain,
-        int? constantMultiplier)
+        int? constantMultiplier,
+        float themeEventExpMultiplier,
+        float themeEventGoldMultiplier)
     {
         float serverXpMultiplier = CrpgServerConfiguration.ServerExperienceMultiplier;
         serverXpMultiplier *= IsHappyHour() ? 1.5f : 1f;
+        serverXpMultiplier *= themeEventExpMultiplier;
+
         userUpdate.Reward = new CrpgUserReward
         {
             Experience = (int)(serverXpMultiplier * durationRewarded * (_constants.BaseExperienceGainPerSecond
                 + crpgPeer.RewardMultiplier * _constants.MultipliedExperienceGainPerSecond)),
-            Gold = (int)(_goldMultiplier * durationRewarded * (_constants.BaseGoldGainPerSecond
+            Gold = (int)(_goldMultiplier * themeEventGoldMultiplier * durationRewarded * (_constants.BaseGoldGainPerSecond
                 + crpgPeer.RewardMultiplier * _constants.MultipliedGoldGainPerSecond)
                 + compensationAmount),
         };
@@ -696,7 +722,8 @@ internal class CrpgRewardServer : MissionLogic
     }
 
     private void SendRewardToPeers(IList<UpdateCrpgUserResult> updateResults,
-        Dictionary<int, CrpgPeer> crpgPeerByCrpgUserId, HashSet<PlayerId> valorousPlayerIds, Dictionary<int, int> compensationByCrpgUserId, bool lowPopulation, bool isDuel = false)
+        Dictionary<int, CrpgPeer> crpgPeerByCrpgUserId, HashSet<PlayerId> valorousPlayerIds, Dictionary<int, List<string>> themeEventNamesByCrpgUserId,
+        Dictionary<int, int> compensationByCrpgUserId, bool lowPopulation, bool isDuel = false)
     {
         foreach (var updateResult in updateResults)
         {
@@ -728,6 +755,7 @@ internal class CrpgRewardServer : MissionLogic
             {
                 Reward = updateResult.EffectiveReward,
                 Valour = valorousPlayerIds.Contains(networkPeer.VirtualPlayer.Id),
+                ThemeEventNames = themeEventNamesByCrpgUserId.TryGetValue(crpgPeer.User.Id, out var themeEventNames) ? themeEventNames : new(),
                 LowPopulation = lowPopulation,
                 RepairCost = updateResult.RepairedItems.Sum(r => r.RepairCost),
                 Compensation = compensationForCrpgUser,
