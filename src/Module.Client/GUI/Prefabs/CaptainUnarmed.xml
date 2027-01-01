@@ -1,0 +1,52 @@
+<Prefab>
+  <Constants>
+  </Constants>
+  <Window>
+    <Widget DoNotAcceptEvents="true"
+            WidthSizePolicy="StretchToParent"
+            HeightSizePolicy="StretchToParent"
+            IsVisible="@IsVisible">
+      <Children>
+        <Widget DoNotAcceptEvents="true"
+                WidthSizePolicy="Fixed"
+                HeightSizePolicy="CoverChildren"
+                SuggestedWidth="1000"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Top"
+                MarginTop="150"
+                Sprite="BlankWhiteSquare_9"
+                Color="#D40F0FFF"
+                AlphaFactor="0.95">
+          <Children>
+            <ListPanel DoNotAcceptEvents="true"
+                       WidthSizePolicy="StretchToParent"
+                       HeightSizePolicy="CoverChildren"
+                       MarginTop="16"
+                       MarginBottom="16"
+                       MarginLeft="24"
+                       MarginRight="24"
+                       StackLayout.LayoutMethod="VerticalBottomToTop">
+              <Children>
+                <TextWidget DoNotAcceptEvents="true"
+                            WidthSizePolicy="StretchToParent"
+                            HeightSizePolicy="CoverChildren"
+                            Brush="MPHUD.WarmupInfoText"
+                            Brush.FontSize="38"
+                            Brush.FontColor="#FFFFFFFF"
+                            Text="@Title" />
+                <TextWidget DoNotAcceptEvents="true"
+                            WidthSizePolicy="StretchToParent"
+                            HeightSizePolicy="CoverChildren"
+                            MarginTop="6"
+                            Brush="MPHUD.WarmupInfoText"
+                            Brush.FontSize="24"
+                            Brush.FontColor="#FFFFFFFF"
+                            Text="@Help" />
+              </Children>
+            </ListPanel>
+          </Children>
+        </Widget>
+      </Children>
+    </Widget>
+  </Window>
+</Prefab>

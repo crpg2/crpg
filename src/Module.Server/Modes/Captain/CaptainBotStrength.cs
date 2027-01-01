@@ -41,6 +41,13 @@ internal class CaptainBotStrength
         _constants = constants;
     }
 
+    /// <summary>Whether a bot has something else than its fists to fight with. A ranged weapon only counts with its ammo.</summary>
+    public static bool HasUsableWeapon(Equipment equipment)
+    {
+        ItemObject[] items = GetCarriedItems(equipment);
+        return items.Any(i => IsUsableWeapon(i, items));
+    }
+
     public double Compute(CrpgCharacterCharacteristics characteristics, IList<CrpgEquippedItem> equippedItems)
     {
         return Compute(CrpgCharacterBuilder.CreateCharacterEquipment(equippedItems), characteristics);
@@ -77,10 +84,7 @@ internal class CaptainBotStrength
     /// </summary>
     public (CaptainFightingStyle style, float weaponTier, float backupTier) GetWeapons(Equipment equipment, CrpgCharacterCharacteristics? characteristics)
     {
-        var items = Enumerable.Range((int)EquipmentIndex.WeaponItemBeginSlot, EquipmentIndex.NumAllWeaponSlots - EquipmentIndex.WeaponItemBeginSlot)
-            .Select(i => equipment[(EquipmentIndex)i].Item)
-            .OfType<ItemObject>()
-            .ToArray();
+        ItemObject[] items = GetCarriedItems(equipment);
         ItemObject[] weapons = items.Where(i => IsUsableWeapon(i, items)).ToArray();
         if (weapons.Length == 0)
         {
@@ -111,6 +115,14 @@ internal class CaptainBotStrength
         return position < 1f
             ? bonusAtMiddleTier * position
             : bonusAtMiddleTier + (bonusAtMaxTier - bonusAtMiddleTier) * (position - 1f);
+    }
+
+    private static ItemObject[] GetCarriedItems(Equipment equipment)
+    {
+        return Enumerable.Range((int)EquipmentIndex.WeaponItemBeginSlot, EquipmentIndex.NumAllWeaponSlots - EquipmentIndex.WeaponItemBeginSlot)
+            .Select(i => equipment[(EquipmentIndex)i].Item)
+            .OfType<ItemObject>()
+            .ToArray();
     }
 
     private static bool IsUsableWeapon(ItemObject item, ItemObject[] items)

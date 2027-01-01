@@ -287,7 +287,7 @@ internal abstract class CrpgSpawningBehaviorBase : SpawningBehaviorBase
         crpgPeer.LastSpawnInfo = new SpawnInfo(agent.MissionPeer.Team, crpgPeer.User!.Character.EquippedItems);
     }
 
-    protected virtual bool DoesEquipmentContainWeapon(Equipment equipment)
+    protected bool DoesEquipmentContainWeapon(Equipment equipment)
     {
         for (var i = EquipmentIndex.Weapon0; i <= EquipmentIndex.Weapon3; i += 1)
         {

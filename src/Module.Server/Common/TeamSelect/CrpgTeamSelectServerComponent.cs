@@ -27,11 +27,6 @@ internal class CrpgTeamSelectServerComponent : MultiplayerTeamSelectComponent
     private readonly MatchBalancer _balancer;
     private readonly PeriodStatsHelper _periodStatsHelper;
 
-    /// <summary>
-    /// Players waiting to be assigned to a team when the cRPG balancer is enabled.
-    /// </summary>
-    private readonly HashSet<PlayerId> _playersWaitingForTeam;
-
     private readonly Dictionary<PlayerId, Team> _playerTeamsBeforeJoiningSpectator;
 
     public CrpgTeamSelectServerComponent(MultiplayerWarmupComponent warmupComponent, MultiplayerRoundController? roundController, MultiplayerGameType gameType)
@@ -40,9 +35,13 @@ internal class CrpgTeamSelectServerComponent : MultiplayerTeamSelectComponent
         _roundController = roundController;
         _balancer = new MatchBalancer(CrpgServerConfiguration.DisableClanBalancing);
         _periodStatsHelper = new PeriodStatsHelper();
-        _playersWaitingForTeam = new HashSet<PlayerId>();
         _playerTeamsBeforeJoiningSpectator = new Dictionary<PlayerId, Team>();
     }
+
+    /// <summary>
+    /// Players waiting to be assigned to a team when the cRPG balancer is enabled.
+    /// </summary>
+    protected HashSet<PlayerId> PlayersWaitingForTeam { get; } = new();
 
     public override void OnBehaviorInitialize()
     {
@@ -71,7 +70,7 @@ internal class CrpgTeamSelectServerComponent : MultiplayerTeamSelectComponent
         registerer.Register<TeamChange>(HandleTeamChange);
     }
 
-    private bool HandleTeamChange(NetworkCommunicator peer, TeamChange message)
+    protected virtual bool HandleTeamChange(NetworkCommunicator peer, TeamChange message)
     {
         if (IsNativeBalancerEnabled())
         {
@@ -122,11 +121,11 @@ internal class CrpgTeamSelectServerComponent : MultiplayerTeamSelectComponent
                     // If the player's original team was spectator, auto-assign their team so that they can play
                     // the round. They will be considered for balancing at the end of the round.
                     AutoAssignTeam(peer);
-                    _playersWaitingForTeam.Add(peer.VirtualPlayer.Id);
+                    PlayersWaitingForTeam.Add(peer.VirtualPlayer.Id);
                 }
                 else
                 {
-                    _playersWaitingForTeam.Add(peer.VirtualPlayer.Id);
+                    PlayersWaitingForTeam.Add(peer.VirtualPlayer.Id);
                 }
             }
         }
@@ -134,21 +133,7 @@ internal class CrpgTeamSelectServerComponent : MultiplayerTeamSelectComponent
         return true;
     }
 
-    private void OnRoundEnded()
-    {
-        LogRoundResult();
-        if (!_roundController!.IsMatchEnding)
-        {
-            BalanceTeams(firstBalance: false);
-        }
-    }
-
-    private void OnWarmupEnded()
-    {
-        BalanceTeams(firstBalance: true);
-    }
-
-    private void BalanceTeams(bool firstBalance)
+    protected virtual void BalanceTeams(bool firstBalance)
     {
         if (IsNativeBalancerEnabled())
         {
@@ -176,6 +161,20 @@ internal class CrpgTeamSelectServerComponent : MultiplayerTeamSelectComponent
         }
     }
 
+    private void OnRoundEnded()
+    {
+        LogRoundResult();
+        if (!_roundController!.IsMatchEnding)
+        {
+            BalanceTeams(firstBalance: false);
+        }
+    }
+
+    private void OnWarmupEnded()
+    {
+        BalanceTeams(firstBalance: true);
+    }
+
     /// <summary>Create a <see cref="GameMatch"/> object used as input for the balancing from the current teams.</summary>
     private GameMatch TeamsToGameMatch()
     {
@@ -189,7 +188,7 @@ internal class CrpgTeamSelectServerComponent : MultiplayerTeamSelectComponent
                 continue;
             }
 
-            if (_playersWaitingForTeam.Contains(networkPeer.VirtualPlayer.Id))
+            if (PlayersWaitingForTeam.Contains(networkPeer.VirtualPlayer.Id))
             {
                 gameMatch.Waiting.Add(WeightUser(crpgPeer.User));
                 continue;
@@ -204,7 +203,7 @@ internal class CrpgTeamSelectServerComponent : MultiplayerTeamSelectComponent
             team?.Add(WeightUser(crpgPeer.User));
         }
 
-        _playersWaitingForTeam.Clear();
+        PlayersWaitingForTeam.Clear();
         return gameMatch;
     }
 

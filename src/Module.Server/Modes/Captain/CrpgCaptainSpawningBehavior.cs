@@ -62,6 +62,21 @@ internal class CrpgCaptainSpawningBehavior : CrpgBattleSpawningBehavior
     /// <summary>The mount of a captain says nothing about their bots, and would delay all their formations.</summary>
     protected override bool IsCavalryDelayed => false;
 
+    /// <summary>The character of a captain can go without a weapon if their soldiers have one, see <see cref="GetUnarmedFormations"/>.</summary>
+    protected override bool IsWeaponRequired => false;
+
+    /// <summary>
+    /// Formations whose soldiers would have no usable weapon, by their position in the order bar. For a captain who made no
+    /// formation, 0 stands for their character, that their bots copy.
+    /// </summary>
+    public static int[] GetUnarmedFormations(CrpgUser user)
+    {
+        return GetTroops(user)
+            .Where(t => !CaptainBotStrength.HasUsableWeapon(CrpgCharacterBuilder.CreateCharacterEquipment(t.EquippedItems)))
+            .Select(t => user.CaptainFormations.Count == 0 ? 0 : t.Number)
+            .ToArray();
+    }
+
     /// <summary>Formations led by a player this round, by their position in the order bar. Empty until the player spawns.</summary>
     public IReadOnlyList<(int number, Formation formation)> GetFormations(MissionPeer missionPeer)
     {
@@ -149,7 +164,8 @@ internal class CrpgCaptainSpawningBehavior : CrpgBattleSpawningBehavior
     {
         // Players without bots have nothing to place.
         return (!_deployment.IsActive || _armies.ContainsKey(networkPeer.GetComponent<MissionPeer>()))
-               && base.IsPlayerAllowedToSpawn(networkPeer);
+               && base.IsPlayerAllowedToSpawn(networkPeer)
+               && GetUnarmedFormations(networkPeer.GetComponent<CrpgPeer>().User!).Length == 0;
     }
 
     protected override void SpawnRoundBots()
@@ -256,21 +272,6 @@ internal class CrpgCaptainSpawningBehavior : CrpgBattleSpawningBehavior
         GameNetwork.BeginBroadcastModuleEvent();
         GameNetwork.WriteMessage(new BotsControlledChange(missionPeer.GetNetworkPeer(), missionPeer.BotsUnderControlAlive, missionPeer.BotsUnderControlTotal));
         GameNetwork.EndBroadcastModuleEvent(GameNetwork.EventBroadcastFlags.None);
-    }
-
-    /// <summary>Unlike in other modes, a ranged weapon is enough to spawn as long as it has ammo.</summary>
-    protected override bool DoesEquipmentContainWeapon(Equipment equipment)
-    {
-        return base.DoesEquipmentContainWeapon(equipment) || DoesEquipmentContainLoadedRangedWeapon(equipment);
-    }
-
-    private static bool DoesEquipmentContainLoadedRangedWeapon(Equipment equipment)
-    {
-        var weapons = Enumerable.Range((int)EquipmentIndex.Weapon0, 4)
-            .Select(i => equipment[(EquipmentIndex)i].Item?.PrimaryWeapon)
-            .Where(w => w != null)
-            .ToArray();
-        return weapons.Any(w => w!.IsRangedWeapon && weapons.Any(ammo => ammo!.WeaponClass == w.AmmoClass));
     }
 
     internal static TroopSpec CreateCaptainTroop(CrpgCharacterCharacteristics characteristics, IList<CrpgEquippedItem> equippedItems,
@@ -414,7 +415,7 @@ internal class CrpgCaptainSpawningBehavior : CrpgBattleSpawningBehavior
             if (!networkPeer.IsSynchronized
                 || missionPeer?.Team != team
                 || user?.Character == null
-                || !DoesEquipmentContainWeapon(CrpgCharacterBuilder.CreateCharacterEquipment(user.Character.EquippedItems)))
+                || GetUnarmedFormations(user).Length != 0)
             {
                 continue;
             }

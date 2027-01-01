@@ -79,6 +79,7 @@ internal class CrpgBattleGameMode : MissionBasedMultiplayerGameMode
             .Append(new CaptainZoneMarkers())
             .Append(new CaptainFormationMarkersView())
             .Append(new CaptainTopDownView())
+            .Append(new CaptainUnarmedView())
             .ToArray();
     }
 
@@ -146,7 +147,9 @@ internal class CrpgBattleGameMode : MissionBasedMultiplayerGameMode
         };
         CrpgWarmupComponent warmupComponent = new(_constants, () =>
             (new FlagDominationSpawnFrameBehavior(), spawningBehavior));
-        CrpgTeamSelectServerComponent teamSelectComponent = new(warmupComponent, roundController, _gameType);
+        CrpgTeamSelectServerComponent teamSelectComponent = _gameType == MultiplayerGameType.Captain
+            ? new CrpgCaptainTeamSelectServer(warmupComponent, roundController)
+            : new CrpgTeamSelectServerComponent(warmupComponent, roundController, _gameType);
         CrpgGameMode crpgGameMode = _gameType switch
         {
             MultiplayerGameType.Battle => CrpgGameMode.CRPGBattle,

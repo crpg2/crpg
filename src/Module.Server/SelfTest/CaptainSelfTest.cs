@@ -15,6 +15,7 @@ using Crpg.Module.Modes.Captain.Deployment;
 using Crpg.Module.Modes.Captain.TopDown;
 using Crpg.Module.Modes.Warmup;
 using Crpg.Module.Rewards;
+using NetworkMessages.FromClient;
 using Newtonsoft.Json.Linq;
 using TaleWorlds.Core;
 using TaleWorlds.Engine;
@@ -32,7 +33,7 @@ namespace Crpg.Module.SelfTest;
 /// <summary>
 /// Plays captain mode with fake players when the server is launched with <c>/crpg_captain_test section port results.txt</c>,
 /// writes what works to that file, then quits. Sections: orders, weapons, load, cavalry, solo,
-/// formations, deployment, topdown and simulation, see <see cref="CaptainSimulation"/>. Doesn't need a token, the cRPG API
+/// formations, deployment, topdown, unarmed and simulation, see <see cref="CaptainSimulation"/>. Doesn't need a token, the cRPG API
 /// or any client.
 /// </summary>
 internal static class CaptainSelfTest
@@ -214,6 +215,14 @@ internal static class CaptainSelfTest
             SetTeam(Captains[i], i % 4 < 2 ? mission.AttackerTeam : mission.DefenderTeam);
         }
 
+        if (Section == "unarmed")
+        {
+            foreach (bool wait in TestUnarmedInWarmup(mission))
+            {
+                yield return wait;
+            }
+        }
+
         _warmupComponent = mission.GetMissionBehavior<CrpgWarmupComponent>(); // It leaves the mission when it ends.
         ReflectionHelper.InvokeMethod(_warmupComponent, "EndWarmup", Array.Empty<object>());
         foreach (bool wait in TestArmies(mission))
@@ -239,6 +248,7 @@ internal static class CaptainSelfTest
             "formations" => TestFormations(mission),
             "deployment" => TestDeployment(mission),
             "topdown" => TestTopDown(mission),
+            "unarmed" => TestUnarmed(mission),
             _ => throw new ArgumentException($"Unknown section {Section}"),
         };
         foreach (bool wait in section)
@@ -941,6 +951,172 @@ internal static class CaptainSelfTest
 
         Report(peer.Team == mission.SpectatorTeam && inactiveTime < inactiveTimeLimit + 3, "captain who does nothing from above is inactive", $"after {inactiveTime:0.0}s");
         Report(Captains.Where(c => c != captain).All(c => c.GetComponent<MissionPeer>().Team != mission.SpectatorTeam), "the other captains stay");
+    }
+
+    private static IEnumerable<bool> TestUnarmedInWarmup(Mission mission)
+    {
+        // Like the public servers, which balance teams after each round.
+        MultiplayerOptions.OptionType.AutoTeamBalanceThreshold.SetValue(0);
+        MissionPeer peer = Captains[0].GetComponent<MissionPeer>();
+        foreach (bool wait in WaitUntil("captain spawned in the warmup", 20, () => peer.ControlledAgent != null))
+        {
+            yield return wait;
+        }
+
+        Equip(Captains[0], Array.Empty<string>());
+        foreach (bool wait in Wait(3))
+        {
+            yield return wait;
+        }
+
+        Report(peer.Team == mission.SpectatorTeam && !peer.IsControlledAgentActive, "unarmed captain leaves their team during the warmup");
+        Equip(Captains[0], Loadouts[0].weapons);
+        foreach (bool wait in Wait(3))
+        {
+            yield return wait;
+        }
+
+        Report(peer.Team != mission.SpectatorTeam && peer.IsControlledAgentActive, "captain who got a weapon plays the warmup again");
+    }
+
+    /// <summary>Captains who would lead unarmed soldiers wait in spectator until all their formations have a weapon.</summary>
+    private static IEnumerable<bool> TestUnarmed(Mission mission)
+    {
+        var round = mission.GetMissionBehavior<MultiplayerRoundController>();
+        var teamSelect = mission.GetMissionBehavior<CrpgTeamSelectServerComponent>();
+        NetworkCommunicator unarmed = Captains[0];
+        NetworkCommunicator withUnarmedFormation = Captains[1];
+        NetworkCommunicator withArmedFormations = Captains[2];
+        NetworkCommunicator withoutArrows = Captains[3];
+        NetworkCommunicator spectator = Captains[4];
+        NetworkCommunicator[] benched = { unarmed, withUnarmedFormation, withoutArrows };
+        string[] sword = Loadouts[0].weapons;
+        string[] bow = Loadouts[1].weapons;
+
+        MissionPeer GetPeer(NetworkCommunicator player) => player.GetComponent<MissionPeer>();
+        bool IsPlaying(NetworkCommunicator player) => GetPeer(player).Team != mission.SpectatorTeam && GetPeer(player).IsControlledAgentActive;
+        bool IsWatching(NetworkCommunicator player) => GetPeer(player).Team == mission.SpectatorTeam && player.ControlledAgent == null && GetBots(GetPeer(player)).Count == 0;
+        void AskForTeam(NetworkCommunicator player) => ReflectionHelper.InvokeMethod(teamSelect, "HandleTeamChange", new object[] { player, new TeamChange(true, -1) });
+        void AskToWatch(NetworkCommunicator player) => ReflectionHelper.InvokeMethod(teamSelect, "HandleTeamChange", new object[] { player, new TeamChange(false, mission.SpectatorTeam.TeamIndex) });
+        string GetMessage(NetworkCommunicator player)
+        {
+            var messages = (Dictionary<PlayerId, int[]>)ReflectionHelper.GetField(teamSelect, "_benchedPlayers")!;
+            return messages.TryGetValue(player.VirtualPlayer.Id, out int[]? numbers) ? string.Join(",", numbers) : "none";
+        }
+
+        void SetFormations(NetworkCommunicator player, params string[][] weapons)
+        {
+            CrpgUser user = player.GetComponent<CrpgPeer>().User!;
+            user.CaptainFormations = weapons.Select((w, i) => new CrpgCaptainFormation
+            {
+                Number = i + 1,
+                Share = 100 / weapons.Length,
+                PresetName = $"Preset {i + 1}",
+                Characteristics = user.Character.Characteristics,
+                EquippedItems = CreateItems(w),
+            }).ToArray();
+        }
+
+        // Kills a team, then changes the equipment when the API would: between the end of the round and the balancing.
+        IEnumerable<bool> PlayNextRound(Action changeEquipment)
+        {
+            int roundCount = round.RoundCount;
+            foreach (Agent agent in mission.Agents.Where(a => a.IsHuman && a.Team == mission.DefenderTeam).ToArray())
+            {
+                mission.KillAgentCheat(agent);
+            }
+
+            return WaitUntil($"round {roundCount} ended", 30, () => round.CurrentRoundState == MultiplayerRoundState.Ending)
+                .Concat(Do(changeEquipment))
+                .Concat(WaitUntil($"round {roundCount + 1} deployment", 30, () => round.RoundCount > roundCount && round.CurrentRoundState == MultiplayerRoundState.Preparation))
+                .Concat(EndDeployment(mission))
+                .Concat(Wait(2));
+        }
+
+        static IEnumerable<bool> Do(Action action)
+        {
+            action();
+            yield return true;
+        }
+
+        Equip(unarmed, Array.Empty<string>());
+        SetFormations(withUnarmedFormation, sword, Array.Empty<string>());
+        Equip(withArmedFormations, Array.Empty<string>());
+        SetFormations(withArmedFormations, sword, bow);
+        Equip(withoutArrows, bow.Take(1).ToArray());
+        foreach (bool wait in Wait(3))
+        {
+            yield return wait;
+        }
+
+        Report(benched.Append(withArmedFormations).All(IsPlaying), "captains finish the round they started");
+
+        NetworkCommunicator late = AddPlayer(100);
+        NetworkCommunicator lateWithoutUser = AddPlayer(101);
+        foreach (bool wait in WaitUntil("late players loaded", 10, () => new[] { late, lateWithoutUser }.All(l => l.GetComponent<CrpgPeer>()?.User != null)))
+        {
+            yield return wait;
+        }
+
+        Equip(late, Array.Empty<string>());
+        AskForTeam(late);
+        Report(IsWatching(late) && GetMessage(late) == "0", "unarmed late player can't join a team", $"message: {GetMessage(late)}");
+
+        CrpgPeer loadingPeer = lateWithoutUser.GetComponent<CrpgPeer>();
+        CrpgUser loadedUser = loadingPeer.User!;
+        loadedUser.Character.EquippedItems = Array.Empty<CrpgEquippedItem>();
+        ReflectionHelper.SetField(loadingPeer, "_user", null!);
+        AskForTeam(lateWithoutUser);
+        bool hadTeam = GetPeer(lateWithoutUser).Team != mission.SpectatorTeam;
+        loadingPeer.User = loadedUser;
+        foreach (bool wait in Wait(3))
+        {
+            yield return wait;
+        }
+
+        Report(hadTeam && IsWatching(lateWithoutUser), "unarmed late player leaves their team once their equipment is loaded");
+
+        foreach (bool wait in PlayNextRound(() => { }))
+        {
+            yield return wait;
+        }
+
+        Report(benched.All(IsWatching), "unarmed captains are in spectator", string.Join(", ", benched.Select(b => $"{GetPeer(b).Team.Side} {GetBots(GetPeer(b)).Count} bots")));
+        Report(GetMessage(unarmed) == "0" && GetMessage(withoutArrows) == "0", "message about the character", $"{GetMessage(unarmed)} and {GetMessage(withoutArrows)}");
+        Report(GetMessage(withUnarmedFormation) == "2", "message about the unarmed formation", GetMessage(withUnarmedFormation));
+        var armedBots = GetBots(GetPeer(withArmedFormations));
+        Report(IsPlaying(withArmedFormations) && GetWeaponClasses(withArmedFormations.ControlledAgent).Count == 0, "unarmed captain with armed formations plays");
+        Report(armedBots.Count != 0 && armedBots.All(b => GetWeaponClasses(b).Count != 0), "their soldiers are armed", $"{armedBots.Count} bots");
+        Report(Captains.Except(benched).All(IsPlaying), "the other captains play");
+
+        benched.ToList().ForEach(AskForTeam);
+        Report(benched.All(IsWatching), "unarmed captains can't come back to a team");
+
+        AskToWatch(spectator);
+        Equip(spectator, Array.Empty<string>());
+        foreach (bool wait in Wait(3))
+        {
+            yield return wait;
+        }
+
+        Report(GetMessage(spectator) == "none", "player who only watches isn't told about their weapons");
+        AskForTeam(spectator);
+        Report(GetPeer(spectator).Team == mission.SpectatorTeam && GetMessage(spectator) == "0", "until they ask for a team", $"message: {GetMessage(spectator)}");
+
+        foreach (bool wait in PlayNextRound(() =>
+                 {
+                     Equip(unarmed, sword);
+                     SetFormations(withUnarmedFormation, sword, sword);
+                     Equip(withoutArrows, bow);
+                 }))
+        {
+            yield return wait;
+        }
+
+        Report(benched.All(b => IsPlaying(b) && GetBots(GetPeer(b)).Count != 0), "captains who got a weapon play the next round",
+            string.Join(", ", benched.Select(b => $"{GetPeer(b).Team.Side} {GetBots(GetPeer(b)).Count} bots")));
+        Report(benched.All(b => GetMessage(b) == "none"), "their message is removed");
+        Report(new[] { late, lateWithoutUser, spectator }.All(IsWatching), "the others still wait");
     }
 
     private static void HitTeammate(Mission mission, NetworkCommunicator attacker, NetworkCommunicator victim)
