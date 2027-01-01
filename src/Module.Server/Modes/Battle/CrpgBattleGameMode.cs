@@ -1,6 +1,7 @@
 #if CRPG_SERVER
 using Crpg.Module.Api;
 using Crpg.Module.Api.Models;
+using Crpg.Module.Common.BotShooting;
 using Crpg.Module.Common.Chambers;
 using Crpg.Module.Common.ChatCommands;
 #else
@@ -191,7 +192,7 @@ internal class CrpgBattleGameMode : MissionBasedMultiplayerGameMode
         MissionBehavior[] gameTypeBehaviors = _gameType == MultiplayerGameType.Captain
 #if CRPG_SERVER
             ? new MissionBehavior[] { captainDeployment, captainTopDown, new CrpgCaptainShootingServer(_constants) }
-            : new MissionBehavior[] { new DrowningBehavior() };
+            : new MissionBehavior[] { new DrowningBehavior(), new BotShootingServer(_constants) };
 #else
             ? new MissionBehavior[] { captainDeployment, captainTopDown }
             : Array.Empty<MissionBehavior>();

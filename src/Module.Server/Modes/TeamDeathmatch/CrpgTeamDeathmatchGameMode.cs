@@ -1,6 +1,7 @@
 #if CRPG_SERVER
 using Crpg.Module.Api;
 using Crpg.Module.Api.Models;
+using Crpg.Module.Common.BotShooting;
 using Crpg.Module.Common.Chambers;
 using Crpg.Module.Common.ChatCommands;
 #else
@@ -158,6 +159,7 @@ internal class CrpgTeamDeathmatchGameMode : MissionBasedMultiplayerGameMode
                 new ServerMetricsBehavior(),
                 new NotAllPlayersReadyComponent(),
                 new DrowningBehavior(),
+                new BotShootingServer(_constants),
                 new PopulationBasedEntityVisibilityBehavior(lobbyComponent),
                 new BreakableWeaponsBehaviorServer(),
                 new CrpgCustomTeamBannersAndNamesServer(null),

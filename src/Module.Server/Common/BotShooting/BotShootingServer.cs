@@ -17,19 +17,28 @@ internal class BotShootingServer : MissionNetwork
     /// <summary>In meters per second. Slower formations have stopped.</summary>
     private const float StoppedSpeed = 0.5f;
 
+    /// <summary>In seconds, without a shot from a formation that has stopped.</summary>
+    private const float StuckDuration = 5f;
+
     /// <summary>For bots who came closer not to start walking again as soon as their target moves back.</summary>
     private const float ClosingTolerance = 1.1f;
+
+    /// <summary>For bots not to keep changing their target, and stop drawing their bow, when it walks along the limit.</summary>
+    private const float TargetTolerance = 1.1f;
+
+    private static readonly List<(Agent agent, Vec2 position)> NoSoldiers = new();
 
     private readonly CrpgConstants _constants;
     private readonly Dictionary<Formation, float> _maxDistances = new();
     private readonly Dictionary<Formation, float> _previousMaxDistances = new();
 
-    /// <summary>With at least one archer who has an enemy in range.</summary>
-    private readonly HashSet<Formation> _formationsInRange = new();
-    private readonly Dictionary<BattleSideEnum, List<Vec2>> _positions = new()
+    /// <summary>Those ordered to advance, with at least one archer close enough to an enemy to shoot.</summary>
+    private readonly HashSet<Formation> _advancingFormationsInRange = new();
+    private readonly Dictionary<Formation, float> _lastShotTimes = new();
+    private readonly Dictionary<BattleSideEnum, List<(Agent agent, Vec2 position)>> _soldiers = new()
     {
-        [BattleSideEnum.Defender] = new List<Vec2>(),
-        [BattleSideEnum.Attacker] = new List<Vec2>(),
+        [BattleSideEnum.Defender] = new List<(Agent agent, Vec2 position)>(),
+        [BattleSideEnum.Attacker] = new List<(Agent agent, Vec2 position)>(),
     };
 
     private float _nextUpdateTime;
@@ -40,12 +49,19 @@ internal class BotShootingServer : MissionNetwork
         _constants = constants;
     }
 
+    /// <summary>
+    /// Whether bots aim at another enemy when theirs is too far. Not in the modes that choose the target of their bots, like the
+    /// viscount in DTV.
+    /// </summary>
+    protected virtual bool CanChangeTargets => false;
+
     public override void OnClearScene()
     {
         base.OnClearScene();
         _maxDistances.Clear();
         _previousMaxDistances.Clear();
-        _formationsInRange.Clear();
+        _advancingFormationsInRange.Clear();
+        _lastShotTimes.Clear();
         _nextStuckCheckTime = 0f;
         UpdateSoon();
     }
@@ -60,7 +76,7 @@ internal class BotShootingServer : MissionNetwork
 
         _nextUpdateTime = Mission.CurrentTime + UpdateInterval;
         OnUpdate();
-        UpdatePositions();
+        UpdateSoldiers();
         _previousMaxDistances.Clear();
         foreach (var formationDistance in _maxDistances)
         {
@@ -68,7 +84,7 @@ internal class BotShootingServer : MissionNetwork
         }
 
         _maxDistances.Clear();
-        _formationsInRange.Clear();
+        _advancingFormationsInRange.Clear();
         foreach (Agent agent in Mission.Agents)
         {
             if (agent.IsHuman && agent.IsActive())
@@ -88,10 +104,19 @@ internal class BotShootingServer : MissionNetwork
             Formation formation = formationDistance.Key;
             bool hasDistanceChanged = _previousMaxDistances.TryGetValue(formation, out float previousDistance)
                                       && Math.Abs(formationDistance.Value - previousDistance) > 1f;
-            if (hasDistanceChanged || (isCheckingStuck && !_formationsInRange.Contains(formation) && IsStuck(formation)))
+            if (hasDistanceChanged || (isCheckingStuck && IsStuck(formation)))
             {
                 RenewAdvance(formation);
             }
+        }
+    }
+
+    public override void OnAgentShootMissile(Agent shooterAgent, EquipmentIndex weaponIndex, Vec3 position, Vec3 velocity, Mat3 orientation, bool hasRigidBody, int forcedMissileIndex)
+    {
+        base.OnAgentShootMissile(shooterAgent, weaponIndex, position, velocity, orientation, hasRigidBody, forcedMissileIndex);
+        if (shooterAgent.IsAIControlled && shooterAgent.Formation != null)
+        {
+            _lastShotTimes[shooterAgent.Formation] = Mission.CurrentTime;
         }
     }
 
@@ -117,11 +142,9 @@ internal class BotShootingServer : MissionNetwork
 
     protected void UpdateSoon() => _nextUpdateTime = 0f;
 
-    /// <summary>Never for throwers: the game makes them advance like infantry, all the way to the enemy.</summary>
-    private static bool IsStuck(Formation formation)
+    private static bool IsAdvancing(Formation formation)
     {
-        return (formation.QuerySystem.IsRangedFormation || formation.QuerySystem.IsRangedCavalryFormation)
-               && formation.CachedCurrentVelocity.LengthSquared < StoppedSpeed * StoppedSpeed;
+        return formation.GetReadonlyMovementOrderReference().OrderEnum == MovementOrder.MovementOrderEnum.Advance;
     }
 
     /// <summary>
@@ -131,7 +154,7 @@ internal class BotShootingServer : MissionNetwork
     /// </summary>
     private static void RenewAdvance(Formation formation)
     {
-        if (formation.GetReadonlyMovementOrderReference().OrderEnum != MovementOrder.MovementOrderEnum.Advance)
+        if (!IsAdvancing(formation))
         {
             return;
         }
@@ -148,13 +171,6 @@ internal class BotShootingServer : MissionNetwork
         const Agent.AISpecialCombatModeFlags ignoreAmmoFlag = Agent.AISpecialCombatModeFlags.IgnoreAmmoLimitForRangeCalculation;
         Agent.AISpecialCombatModeFlags flags = agent.GetScriptedCombatFlags();
         agent.SetScriptedCombatFlags(ignoresAmmo ? flags | ignoreAmmoFlag : flags & ~ignoreAmmoFlag);
-    }
-
-    /// <summary>The target isn't always the closest enemy, for example when a bot goes for the viscount.</summary>
-    private static bool IsTargetInRange(Agent agent, float distance)
-    {
-        Agent? target = agent.GetTargetAgent();
-        return target == null || agent.Position.AsVec2.DistanceSquared(target.Position.AsVec2) <= distance * distance;
     }
 
     /// <summary>The methods of the game don't find any ammo when a bot holds its javelins like a spear.</summary>
@@ -184,18 +200,31 @@ internal class BotShootingServer : MissionNetwork
         return AiShootingDistance.GetDefault(inaccuracy, weapon.MissileSpeed);
     }
 
-    private void UpdatePositions()
+    /// <summary>
+    /// Whether a formation ordered to advance has stopped too far from the enemy. Never for throwers: the game makes them advance
+    /// like infantry, all the way to the enemy.
+    /// </summary>
+    private bool IsStuck(Formation formation)
     {
-        foreach (List<Vec2> positions in _positions.Values)
+        return IsAdvancing(formation)
+               && !_advancingFormationsInRange.Contains(formation)
+               && (formation.QuerySystem.IsRangedFormation || formation.QuerySystem.IsRangedCavalryFormation)
+               && formation.CachedCurrentVelocity.LengthSquared < StoppedSpeed * StoppedSpeed
+               && (!_lastShotTimes.TryGetValue(formation, out float lastShotTime) || Mission.CurrentTime - lastShotTime > StuckDuration);
+    }
+
+    private void UpdateSoldiers()
+    {
+        foreach (List<(Agent agent, Vec2 position)> soldiers in _soldiers.Values)
         {
-            positions.Clear();
+            soldiers.Clear();
         }
 
         foreach (Agent agent in Mission.Agents)
         {
-            if (agent.IsHuman && agent.IsActive() && agent.Team != null && _positions.TryGetValue(agent.Team.Side, out List<Vec2>? positions))
+            if (agent.IsHuman && agent.IsActive() && agent.Team != null && _soldiers.TryGetValue(agent.Team.Side, out List<(Agent agent, Vec2 position)>? soldiers))
             {
-                positions.Add(agent.Position.AsVec2);
+                soldiers.Add((agent, agent.Position.AsVec2));
             }
         }
     }
@@ -227,11 +256,16 @@ internal class BotShootingServer : MissionNetwork
         }
 
         bool isAlreadyClose = isSavingAmmo && archer is { IsEnemyInRange: true };
-        bool isEnemyInRange = IsTargetInRange(agent, reach)
-                              && IsAnyEnemyInRange(agent, isAlreadyClose ? maxDistance * ClosingTolerance : maxDistance);
-        if (isEnemyInRange && agent.Formation != null)
+        float range = Math.Min(isAlreadyClose ? maxDistance * ClosingTolerance : maxDistance, reach);
+        bool isEnemyInRange = IsAnyEnemyInRange(agent, range) && HasTargetInRange(agent, range, reach);
+        if (agent.Formation != null && IsAdvancing(agent.Formation) && !_advancingFormationsInRange.Contains(agent.Formation))
         {
-            _formationsInRange.Add(agent.Formation);
+            // On auto, the AI shoots from closer than what the weapon can reach.
+            float shotDistance = shootingDistance == null ? Math.Min(GetDefaultDistance(agent, slot, weapon), maxDistance) : maxDistance;
+            if (IsAnyEnemyInRange(agent, shotDistance))
+            {
+                _advancingFormationsInRange.Add(agent.Formation);
+            }
         }
 
         float? closingDistance = isSavingAmmo && !isEnemyInRange && IsCharging(agent) ? maxDistance : null;
@@ -269,15 +303,69 @@ internal class BotShootingServer : MissionNetwork
                && (IsCharging(agent) || !agent.Formation.IsAIControlled);
     }
 
-    private bool IsAnyEnemyInRange(Agent agent, float distance)
+    /// <summary>
+    /// The AI doesn't know from how far it has to shoot, so it often aims at an enemy who is farther while others are in range. Then
+    /// it gets one of them as a target, which it can still change.
+    /// </summary>
+    private bool HasTargetInRange(Agent agent, float range, float reach)
     {
-        if (agent.Team == null || !_positions.TryGetValue(agent.Team.Side.GetOppositeSide(), out List<Vec2>? enemyPositions))
+        Agent? target = agent.GetTargetAgent();
+        if (target == null)
+        {
+            return true;
+        }
+
+        float maxTargetDistance = CanChangeTargets ? Math.Min(range * TargetTolerance, reach) : reach;
+        if (agent.Position.AsVec2.DistanceSquared(target.Position.AsVec2) <= maxTargetDistance * maxTargetDistance)
+        {
+            return true;
+        }
+
+        Agent? closerTarget = CanChangeTargets ? FindEnemyInRange(agent, range, target.Formation) : null;
+        if (closerTarget == null)
         {
             return false;
         }
 
+        agent.SetTargetAgent(closerTarget);
+        return true;
+    }
+
+    /// <summary>A random one, for bots not to all shoot the same, from a formation if possible.</summary>
+    private Agent? FindEnemyInRange(Agent agent, float range, Formation? preferredFormation)
+    {
+        Agent? enemy = null;
+        bool isPreferred = false;
+        int count = 0;
         Vec2 position = agent.Position.AsVec2;
-        foreach (Vec2 enemyPosition in enemyPositions)
+        foreach (var (candidate, candidatePosition) in GetEnemies(agent))
+        {
+            bool isCandidatePreferred = preferredFormation != null && candidate.Formation == preferredFormation;
+            if ((isPreferred && !isCandidatePreferred) || position.DistanceSquared(candidatePosition) > range * range)
+            {
+                continue;
+            }
+
+            if (isCandidatePreferred && !isPreferred)
+            {
+                isPreferred = true;
+                count = 0;
+            }
+
+            count += 1;
+            if (MBRandom.RandomInt(count) == 0)
+            {
+                enemy = candidate;
+            }
+        }
+
+        return enemy;
+    }
+
+    private bool IsAnyEnemyInRange(Agent agent, float distance)
+    {
+        Vec2 position = agent.Position.AsVec2;
+        foreach (var (_, enemyPosition) in GetEnemies(agent))
         {
             if (position.DistanceSquared(enemyPosition) <= distance * distance)
             {
@@ -286,5 +374,12 @@ internal class BotShootingServer : MissionNetwork
         }
 
         return false;
+    }
+
+    private List<(Agent agent, Vec2 position)> GetEnemies(Agent agent)
+    {
+        return agent.Team != null && _soldiers.TryGetValue(agent.Team.Side.GetOppositeSide(), out List<(Agent agent, Vec2 position)>? enemies)
+            ? enemies
+            : NoSoldiers;
     }
 }

@@ -20,6 +20,8 @@ internal class CrpgCaptainShootingServer : BotShootingServer
         _constants = constants;
     }
 
+    protected override bool CanChangeTargets => true;
+
     public override void AfterStart()
     {
         base.AfterStart();
