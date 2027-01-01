@@ -1,0 +1,63 @@
+<Brushes>
+  <Brush Name="CrpgCaptain.ReadyButton.Waiting" TransitionDuration="0.1">
+    <Layers>
+      <BrushLayer Name="Default" Sprite="BlankWhiteSquare_9" Color="#FFD27AFF" />
+      <BrushLayer Name="Fill" Sprite="BlankWhiteSquare_9" Color="#B87A12FF" ExtendLeft="-2" ExtendRight="-2" ExtendTop="-2" ExtendBottom="-2" />
+    </Layers>
+    <Styles>
+      <Style Name="Default">
+        <BrushLayer Name="Fill" Color="#B87A12FF" />
+      </Style>
+      <Style Name="Hovered">
+        <BrushLayer Name="Fill" Color="#DB9A26FF" />
+      </Style>
+      <Style Name="Pressed">
+        <BrushLayer Name="Fill" Color="#8F5D0AFF" />
+      </Style>
+    </Styles>
+  </Brush>
+
+  <Brush Name="CrpgCaptain.ReadyButton.Pulse">
+    <Layers>
+      <BrushLayer Name="Default" Sprite="BlankWhiteSquare_9" Color="#FFE08AFF" AlphaFactor="0" />
+    </Layers>
+    <Styles>
+      <Style Name="Default" AnimationToPlayOnBegin="Pulse">
+        <BrushLayer Name="Default" AlphaFactor="0" />
+      </Style>
+    </Styles>
+    <Animations>
+      <Animation Name="Pulse" Duration="1.2" Loop="true">
+        <AnimationProperty LayerName="Default" PropertyName="AlphaFactor">
+          <KeyFrame Time="0" Value="0" />
+          <KeyFrame Time="0.6" Value="0.55" />
+          <KeyFrame Time="1.2" Value="0" />
+        </AnimationProperty>
+      </Animation>
+    </Animations>
+  </Brush>
+
+  <Brush Name="CrpgCaptain.ReadyButton.Ready" TransitionDuration="0.1">
+    <Layers>
+      <BrushLayer Name="Default" Sprite="BlankWhiteSquare_9" Color="#6FBF62FF" />
+      <BrushLayer Name="Fill" Sprite="BlankWhiteSquare_9" Color="#2F6B2AFF" ExtendLeft="-2" ExtendRight="-2" ExtendTop="-2" ExtendBottom="-2" />
+    </Layers>
+    <Styles>
+      <Style Name="Default">
+        <BrushLayer Name="Fill" Color="#2F6B2AFF" />
+      </Style>
+      <Style Name="Hovered">
+        <BrushLayer Name="Fill" Color="#3F8738FF" />
+      </Style>
+      <Style Name="Pressed">
+        <BrushLayer Name="Fill" Color="#214D1DFF" />
+      </Style>
+    </Styles>
+  </Brush>
+
+  <Brush Name="CrpgCaptain.ReadyButton.Text" Font="FiraSansExtraCondensed-Regular" TextHorizontalAlignment="Center" TextVerticalAlignment="Center">
+    <Styles>
+      <Style Name="Default" FontColor="#FFFFFFFF" TextOutlineColor="#000000FF" TextOutlineAmount="0.2" TextGlowRadius="0" TextBlur="0" FontSize="28" />
+    </Styles>
+  </Brush>
+</Brushes>

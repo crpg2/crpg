@@ -74,7 +74,12 @@ internal class CrpgBattleGameMode : MissionBasedMultiplayerGameMode
     public static MissionView[] OpenCrpgCaptain(Mission mission)
     {
         return OpenCrpgBattleOrSkirmish(mission)
-            .Select(v => v is MissionGauntletMultiplayerOrderUIHandler ? new CrpgCaptainOrderUiHandler() : v)
+            .Select(v => v switch
+            {
+                MissionGauntletMultiplayerOrderUIHandler => new CrpgCaptainOrderUiHandler(),
+                OrderTroopPlacer => new CaptainOrderTroopPlacer(),
+                _ => v,
+            })
             .Append(new CaptainDeploymentView())
             .Append(new CaptainZoneMarkers())
             .Append(new CaptainFormationMarkersView())
