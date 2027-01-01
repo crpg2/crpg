@@ -45,6 +45,6 @@ internal class CaptainUnarmedVm : ViewModel
         title.SetTextVariable("NUMBERS", string.Join(", ", formationNumbers));
         title.SetTextVariable("IS_PLURAL", formationNumbers.Count > 1 ? 1 : 0);
         Title = title.ToString();
-        Help = new TextObject("{=rXu47LcJ}Equip a melee or throwing weapon, or a ranged one with its ammunition, on c-rpg.eu. You will then join a team automatically before the next round.").ToString();
+        Help = new TextObject("{=rXu47LcJ}Equip or repair a melee or throwing weapon, or a ranged one with its ammunition, on c-rpg.eu. You will then join a team automatically before the next round.").ToString();
     }
 }

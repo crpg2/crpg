@@ -162,10 +162,17 @@ internal class CrpgCaptainSpawningBehavior : CrpgBattleSpawningBehavior
 
     protected override bool IsPlayerAllowedToSpawn(NetworkCommunicator networkPeer)
     {
-        // Players without bots have nothing to place.
-        return (!_deployment.IsActive || _armies.ContainsKey(networkPeer.GetComponent<MissionPeer>()))
-               && base.IsPlayerAllowedToSpawn(networkPeer)
-               && GetUnarmedFormations(networkPeer.GetComponent<CrpgPeer>().User!).Length == 0;
+        bool hasArmy = _armies.ContainsKey(networkPeer.GetComponent<MissionPeer>());
+        if ((_deployment.IsActive && !hasArmy) // Players without bots have nothing to place.
+            || !base.IsPlayerAllowedToSpawn(networkPeer))
+        {
+            return false;
+        }
+
+        // Players who joined after the bots were shared out fight alone this round, so they need a weapon themselves.
+        CrpgUser user = networkPeer.GetComponent<CrpgPeer>().User!;
+        return GetUnarmedFormations(user).Length == 0
+               && (hasArmy || CaptainBotStrength.HasUsableWeapon(CrpgCharacterBuilder.CreateCharacterEquipment(user.Character.EquippedItems)));
     }
 
     protected override void SpawnRoundBots()

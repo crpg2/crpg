@@ -1053,7 +1053,10 @@ internal static class CaptainSelfTest
 
         NetworkCommunicator late = AddPlayer(100);
         NetworkCommunicator lateWithoutUser = AddPlayer(101);
-        foreach (bool wait in WaitUntil("late players loaded", 10, () => new[] { late, lateWithoutUser }.All(l => l.GetComponent<CrpgPeer>()?.User != null)))
+        NetworkCommunicator lateWithArmedFormations = AddPlayer(102);
+        NetworkCommunicator lateWithWeapon = AddPlayer(103);
+        NetworkCommunicator[] latePlayers = { late, lateWithoutUser, lateWithArmedFormations, lateWithWeapon };
+        foreach (bool wait in WaitUntil("late players loaded", 10, () => latePlayers.All(l => l.GetComponent<CrpgPeer>()?.User != null)))
         {
             yield return wait;
         }
@@ -1061,6 +1064,12 @@ internal static class CaptainSelfTest
         Equip(late, Array.Empty<string>());
         AskForTeam(late);
         Report(IsWatching(late) && GetMessage(late) == "0", "unarmed late player can't join a team", $"message: {GetMessage(late)}");
+
+        Equip(lateWithArmedFormations, Array.Empty<string>());
+        SetFormations(lateWithArmedFormations, sword);
+        AskForTeam(lateWithArmedFormations);
+        Equip(lateWithWeapon, sword);
+        AskForTeam(lateWithWeapon);
 
         CrpgPeer loadingPeer = lateWithoutUser.GetComponent<CrpgPeer>();
         CrpgUser loadedUser = loadingPeer.User!;
@@ -1075,6 +1084,9 @@ internal static class CaptainSelfTest
         }
 
         Report(hadTeam && IsWatching(lateWithoutUser), "unarmed late player leaves their team once their equipment is loaded");
+        Report(IsPlaying(lateWithWeapon) && GetBots(GetPeer(lateWithWeapon)).Count == 0, "late player with a weapon fights alone");
+        Report(GetPeer(lateWithArmedFormations).Team != mission.SpectatorTeam && lateWithArmedFormations.ControlledAgent == null,
+            "late player whose soldiers are the only ones to be armed waits for them in their team");
 
         foreach (bool wait in PlayNextRound(() => { }))
         {
@@ -1088,6 +1100,7 @@ internal static class CaptainSelfTest
         Report(IsPlaying(withArmedFormations) && GetWeaponClasses(withArmedFormations.ControlledAgent).Count == 0, "unarmed captain with armed formations plays");
         Report(armedBots.Count != 0 && armedBots.All(b => GetWeaponClasses(b).Count != 0), "their soldiers are armed", $"{armedBots.Count} bots");
         Report(Captains.Except(benched).All(IsPlaying), "the other captains play");
+        Report(IsPlaying(lateWithArmedFormations) && GetBots(GetPeer(lateWithArmedFormations)).Count != 0, "late player plays once they have soldiers");
 
         benched.ToList().ForEach(AskForTeam);
         Report(benched.All(IsWatching), "unarmed captains can't come back to a team");
@@ -1102,12 +1115,15 @@ internal static class CaptainSelfTest
         Report(GetMessage(spectator) == "none", "player who only watches isn't told about their weapons");
         AskForTeam(spectator);
         Report(GetPeer(spectator).Team == mission.SpectatorTeam && GetMessage(spectator) == "0", "until they ask for a team", $"message: {GetMessage(spectator)}");
+        AskToWatch(spectator);
+        Report(GetMessage(spectator) == "none", "the message is removed if they prefer to watch", GetMessage(spectator));
 
         foreach (bool wait in PlayNextRound(() =>
                  {
                      Equip(unarmed, sword);
                      SetFormations(withUnarmedFormation, sword, sword);
                      Equip(withoutArrows, bow);
+                     Equip(spectator, sword);
                  }))
         {
             yield return wait;
@@ -1116,7 +1132,8 @@ internal static class CaptainSelfTest
         Report(benched.All(b => IsPlaying(b) && GetBots(GetPeer(b)).Count != 0), "captains who got a weapon play the next round",
             string.Join(", ", benched.Select(b => $"{GetPeer(b).Team.Side} {GetBots(GetPeer(b)).Count} bots")));
         Report(benched.All(b => GetMessage(b) == "none"), "their message is removed");
-        Report(new[] { late, lateWithoutUser, spectator }.All(IsWatching), "the others still wait");
+        Report(new[] { late, lateWithoutUser }.All(IsWatching), "the others still wait");
+        Report(IsWatching(spectator), "player who prefers to watch stays in spectator even with a weapon");
     }
 
     private static void HitTeammate(Mission mission, NetworkCommunicator attacker, NetworkCommunicator victim)

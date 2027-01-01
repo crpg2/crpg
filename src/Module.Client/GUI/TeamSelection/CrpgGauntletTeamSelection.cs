@@ -1,4 +1,5 @@
-﻿using TaleWorlds.Engine.GauntletUI;
+﻿using NetworkMessages.FromClient;
+using TaleWorlds.Engine.GauntletUI;
 using TaleWorlds.Library;
 using TaleWorlds.MountAndBlade;
 using TaleWorlds.MountAndBlade.Multiplayer.GauntletUI.Mission;
@@ -146,6 +147,17 @@ public class CrpgGauntletTeamSelection : MissionView
 
     private void OnChangeTeamTo(Team targetTeam)
     {
+        if (targetTeam == Mission.SpectatorTeam && targetTeam == GameNetwork.MyPeer.GetComponent<MissionPeer>().Team)
+        {
+            // The game ignores the choice of the current team, but the server can have players in spectator who wait for a
+            // team. That's how it knows that they only want to watch.
+            GameNetwork.BeginModuleEventAsClient();
+            GameNetwork.WriteMessage(new TeamChange(false, targetTeam.TeamIndex));
+            GameNetwork.EndModuleEventAsClient();
+            OnClose();
+            return;
+        }
+
         _multiplayerTeamSelectComponent.ChangeTeam(targetTeam);
     }
 
