@@ -1,6 +1,7 @@
 ﻿using Crpg.Module.Common;
 using Crpg.Module.Common.Commander;
 using Crpg.Module.Helpers;
+using Crpg.Module.Modes.Captain;
 using Crpg.Module.Modes.Dtv;
 using Crpg.Module.Modes.Duel;
 using Crpg.Module.Modes.Siege;
@@ -320,7 +321,8 @@ internal class CrpgMissionMarkerVm : ViewModel
 
     private void InitCapturePoints()
     {
-        if (_commanderInfo == null)
+        // Captains always see the flag, see CaptainFlagMarkersView.
+        if (_commanderInfo is null or CrpgCaptainClient)
         {
             return;
         }

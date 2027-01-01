@@ -78,6 +78,7 @@ internal class CrpgBattleGameMode : MissionBasedMultiplayerGameMode
             .Append(new CaptainDeploymentView())
             .Append(new CaptainZoneMarkers())
             .Append(new CaptainFormationMarkersView())
+            .Append(new CaptainFlagMarkersView())
             .Append(new CaptainTopDownView())
             .ToArray();
     }

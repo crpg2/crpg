@@ -1,0 +1,32 @@
+<Prefab>
+  <Constants>
+  </Constants>
+  <Window>
+    <Widget DataSource="{Markers}"
+            DoNotAcceptEvents="true"
+            WidthSizePolicy="StretchToParent"
+            HeightSizePolicy="StretchToParent">
+      <ItemTemplate>
+        <Widget DoNotAcceptEvents="true"
+                WidthSizePolicy="StretchToParent"
+                HeightSizePolicy="StretchToParent">
+          <Children>
+            <MPMissionMarkerFlag />
+            <CaptainFlagArrowWidget DoNotAcceptEvents="true"
+                                    WidthSizePolicy="Fixed"
+                                    HeightSizePolicy="Fixed"
+                                    SuggestedWidth="40"
+                                    SuggestedHeight="40"
+                                    PivotX="0.5"
+                                    PivotY="0.5"
+                                    Sprite="StdAssets\arrow_thiqq_pointing_left"
+                                    IsVisible="@HasArrow"
+                                    Position="@ScreenPosition"
+                                    Angle="@ArrowAngle"
+                                    Distance="65" />
+          </Children>
+        </Widget>
+      </ItemTemplate>
+    </Widget>
+  </Window>
+</Prefab>
