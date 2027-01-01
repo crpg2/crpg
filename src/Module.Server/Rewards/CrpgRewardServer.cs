@@ -544,7 +544,7 @@ internal class CrpgRewardServer : MissionLogic
         bool themeEventApplied = false;
         if (activeThemeEvents != null && activeThemeEvents.Count > 0)
         {
-            var themeEventMultipliers = ThemesRewardHelper.GetActiveEventMultipliers(crpgPeer.User!.Character.EquippedItems, activeThemeEvents);
+            var themeEventMultipliers = ThemesRewardHelper.GetActiveEventMultipliers(crpgPeer.LastSpawnInfo!.EquippedItems, activeThemeEvents);
             serverXpMultiplier *= themeEventMultipliers.expMultiplier;
             goldMultiplier *= themeEventMultipliers.goldMultiplier;
             themeEventApplied = themeEventMultipliers.expMultiplier > 1.0f || themeEventMultipliers.goldMultiplier > 1.0f;
