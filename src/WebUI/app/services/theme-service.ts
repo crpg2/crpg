@@ -7,6 +7,7 @@ import type {
   UpdateThemeCommand,
   UpdateThemeEventCommand,
 } from '#api'
+import type { ItemFlat, ItemTheme } from '~/models/item'
 
 import {
   getThemes as _getThemes,
@@ -48,3 +49,17 @@ export const addThemesToItems = (baseIds: string[], themeIds: number[]) =>
 
 export const removeThemesFromItems = (baseIds: string[], themeIds: number[]) =>
   deleteItemsThemes({ body: { baseIds, themeIds } })
+
+// The shop can list an item family in several rows, one per weapon class, plus its upgrades. They all share the themes.
+export const updateThemesOfItemRows = (
+  rows: ItemFlat[],
+  baseIds: string[],
+  getNewThemes: (currentThemes: ItemTheme[]) => ItemTheme[],
+) => {
+  rows
+    .filter(row => baseIds.includes(row.baseId))
+    .flatMap(row => [row, ...row.upgrades])
+    .forEach((row) => {
+      row.themes = getNewThemes(row.themes)
+    })
+}

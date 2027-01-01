@@ -8,6 +8,7 @@ import {
   getFacetedUniqueValues,
   getPaginationRowModel,
 } from '@tanstack/vue-table'
+import { uniqBy } from 'es-toolkit'
 
 import type { ItemFlat, ItemTheme, ItemType, WeaponClass } from '~/models/item'
 import type { AggregationOptions } from '~/services/item-search-service/aggregations'
@@ -51,7 +52,7 @@ import {
   humanizeBucket,
 } from '~/services/item-service'
 import { isAdmin as isUserAdmin } from '~/services/role-service'
-import { addThemesToItems, getThemes, removeThemesFromItems, setItemThemes } from '~/services/theme-service'
+import { addThemesToItems, getThemes, removeThemesFromItems, setItemThemes, updateThemesOfItemRows } from '~/services/theme-service'
 import { buyUserItem } from '~/services/user-service'
 
 definePageMeta({
@@ -250,29 +251,22 @@ const { execute: submitThemes, isLoading: savingThemes } = useAsyncCallback(asyn
   const chosen: ItemTheme[] = allThemes.value.filter(theme => themeIds.includes(theme.id))
 
   if (themeModalMode.value === 'set' && themeEditTarget.value) {
-    const updated = await setItemThemes(themeEditTarget.value.baseId, themeIds)
-    themeEditTarget.value.themes = (updated.themes ?? []).map(theme => ({ id: theme.id, name: theme.name }))
+    const { baseId } = themeEditTarget.value
+    const { themes } = await setItemThemes(baseId, themeIds)
+    updateThemesOfItemRows(items.value, [baseId], () => themes)
     toast.add({ title: t('theme.tag.notify.set'), close: false, color: 'success' })
   }
   else if (themeModalMode.value === 'add') {
-    const items = selectedItems.value
-    await addThemesToItems(items.map(item => item.baseId), themeIds)
-    for (const item of items) {
-      for (const theme of chosen) {
-        if (!item.themes.some(t => t.id === theme.id)) {
-          item.themes.push(theme)
-        }
-      }
-    }
+    const baseIds = selectedItems.value.map(item => item.baseId)
+    await addThemesToItems(baseIds, themeIds)
+    updateThemesOfItemRows(items.value, baseIds, themes => uniqBy([...themes, ...chosen], theme => theme.id))
     toast.add({ title: t('theme.tag.notify.added'), close: false, color: 'success' })
     resetSelection()
   }
   else if (themeModalMode.value === 'remove') {
-    const items = selectedItems.value
-    await removeThemesFromItems(items.map(item => item.baseId), themeIds)
-    for (const item of items) {
-      item.themes = item.themes.filter(theme => !themeIds.includes(theme.id))
-    }
+    const baseIds = selectedItems.value.map(item => item.baseId)
+    await removeThemesFromItems(baseIds, themeIds)
+    updateThemesOfItemRows(items.value, baseIds, themes => themes.filter(theme => !themeIds.includes(theme.id)))
     toast.add({ title: t('theme.tag.notify.removed'), close: false, color: 'success' })
     resetSelection()
   }

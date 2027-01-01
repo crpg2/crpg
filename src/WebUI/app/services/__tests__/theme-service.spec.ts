@@ -2,6 +2,8 @@ import type { ThemeEventViewModelIListResult, ThemeViewModelIListResult } from '
 
 import { describe, expect, it, vi } from 'vitest'
 
+import type { ItemFlat } from '~/models/item'
+
 import {
   addThemesToItems,
   createTheme,
@@ -14,6 +16,7 @@ import {
   setItemThemes,
   updateTheme,
   updateThemeEvent,
+  updateThemesOfItemRows,
 } from '~/services/theme-service'
 
 const {
@@ -187,6 +190,26 @@ describe('theme service', () => {
       await removeThemesFromItems(['sword'], [3])
 
       expect(_deleteItemsThemes).toHaveBeenCalledWith({ body: { baseIds: ['sword'], themeIds: [3] } })
+    })
+
+    it('updateThemesOfItemRows updates every row and upgrade of the given items', () => {
+      // Arrange
+      const roman = { id: 1, name: 'Roman' }
+      const viking = { id: 2, name: 'Viking' }
+      const row = (baseId: string, upgrades: ItemFlat[] = []) => ({ baseId, themes: [roman], upgrades }) as unknown as ItemFlat
+      const upgrade = row('staff')
+      const oneHandedStaff = row('staff')
+      const twoHandedStaff = row('staff', [upgrade])
+      const sword = row('sword')
+
+      // Act
+      updateThemesOfItemRows([oneHandedStaff, twoHandedStaff, sword], ['staff'], () => [viking])
+
+      // Assert
+      expect(oneHandedStaff.themes).toEqual([viking])
+      expect(twoHandedStaff.themes).toEqual([viking])
+      expect(upgrade.themes).toEqual([viking])
+      expect(sword.themes).toEqual([roman])
     })
   })
 })
