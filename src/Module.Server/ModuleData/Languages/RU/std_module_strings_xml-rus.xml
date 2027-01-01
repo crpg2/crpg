@@ -118,6 +118,19 @@
     <string id="WH15BANu" text="Дружественный урон от {ATTACKER} (Урон: {DAMAGE}). Нажмите [{MODIFIERKEY}+{REPORTKEY}], доносить." />
     <string id="KORWOuGO" text="Дружественный урон от {ATTACKER} (Урон: {DAMAGE}). Нажмите [{MODIFIERKEY}+{REPORTKEY}], доносить. ({TIMELEFT} секунд осталось)." />
 
+    <!-- Captain mode: soldiers without a name -->
+    <string id="adbzP18S" text="Пехотинец" />
+    <string id="0eK6PfL2" text="Щитоносец" />
+    <string id="eH6uqOaH" text="Двуручник" />
+    <string id="IJ3fxfNF" text="Алебардщик" />
+    <string id="6PT0g72o" text="Копейщик" />
+    <string id="D9vj2lDw" text="Пикинёр" />
+    <string id="bGK4BsSb" text="Лучник" />
+    <string id="GPiprvxO" text="Арбалетчик" />
+    <string id="xf1L88IR" text="Стрелок" />
+    <string id="V3O6uMIU" text="Метатель" />
+    <string id="pb1CwsV2" text="Всадник" />
+
     <!-- KeyBinder Options Menu -->
     <string id="KORWOuGG" text="cRPG Общее" />
     <string id="KORWOuG1" text="Донос на тимхит" />

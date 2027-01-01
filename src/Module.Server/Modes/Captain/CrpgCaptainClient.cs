@@ -1,8 +1,10 @@
 using System.Reflection;
 using Crpg.Module.Common;
+using Crpg.Module.Helpers;
 using Crpg.Module.Modes.Battle;
 using NetworkMessages.FromServer;
 using TaleWorlds.Core;
+using TaleWorlds.Localization;
 using TaleWorlds.MountAndBlade;
 
 namespace Crpg.Module.Modes.Captain;
@@ -27,6 +29,7 @@ internal class CrpgCaptainClient : CrpgBattleClient
 
     private readonly CrpgConstants _constants;
     private readonly Dictionary<int, int> _formationIndexesByNumber = new();
+    private readonly Dictionary<(VirtualPlayer captain, int formationNumber), TextObject> _botNames = new();
     private CompressionInfo.Integer _nativeFormationCompressionInfo;
     private CompressionInfo.Integer _nativeBotsCountCompressionInfo;
 
@@ -103,6 +106,7 @@ internal class CrpgCaptainClient : CrpgBattleClient
         if (GameNetwork.IsClientOrReplay)
         {
             registerer.Register<SetAgentOwningMissionPeer>(HandleSetAgentOwningMissionPeer);
+            registerer.Register<UpdateCaptainBotNames>(HandleUpdateCaptainBotNames);
             registerer.Register<UpdateCaptainFormations>(HandleUpdateCaptainFormations);
             registerer.Register<UpdateCaptainUnarmedFormations>(HandleUpdateCaptainUnarmedFormations);
         }
@@ -134,12 +138,51 @@ internal class CrpgCaptainClient : CrpgBattleClient
         UnarmedFormationNumbers = message.FormationNumbers;
     }
 
-    /// <summary>Bots use the skills of their owner, so their stats have to be computed again once the owner is known.</summary>
+    private void HandleUpdateCaptainBotNames(UpdateCaptainBotNames message)
+    {
+        if (message.Captain == null)
+        {
+            return;
+        }
+
+        foreach (var (formationNumber, name, troopType) in message.Names)
+        {
+            _botNames[(message.Captain.VirtualPlayer, formationNumber)] = name.Length == 0
+                ? CaptainBots.GetTroopName(troopType)
+                : new TextObject("{=!}" + name);
+        }
+    }
+
+    /// <summary>
+    /// Bots use the skills of their owner, so their stats have to be computed again once the owner is known. Their name depends
+    /// on the owner too.
+    /// </summary>
     private void HandleSetAgentOwningMissionPeer(SetAgentOwningMissionPeer message)
     {
-        if (message.Peer != null)
+        Agent? agent = message.Peer == null ? null : Mission.FindAgentWithIndex(message.AgentIndex);
+        if (agent == null)
         {
-            Mission.FindAgentWithIndex(message.AgentIndex)?.UpdateAgentProperties();
+            return;
         }
+
+        agent.UpdateAgentProperties();
+        TextObject? name = GetBotName(agent, message.Peer!);
+        if (name != null)
+        {
+            ReflectionHelper.SetField(agent, "_name", name);
+        }
+    }
+
+    private TextObject? GetBotName(Agent agent, VirtualPlayer captain)
+    {
+        int? formationNumber = CaptainBots.GetFormationNumber(agent.Character);
+        if (formationNumber == null)
+        {
+            // The captain's own character, that the AI moves while they play a subcaptain.
+            MissionPeer? missionPeer = captain.GetComponent<MissionPeer>();
+            return missionPeer == null ? null : new TextObject("{=!}" + missionPeer.DisplayedName);
+        }
+
+        return _botNames.TryGetValue((captain, formationNumber.Value), out TextObject? name) ? name : null;
     }
 }

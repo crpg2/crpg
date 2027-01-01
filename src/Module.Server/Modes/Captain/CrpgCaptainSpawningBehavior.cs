@@ -100,6 +100,23 @@ internal class CrpgCaptainSpawningBehavior : CrpgBattleSpawningBehavior
         GameNetwork.EndModuleEventAsServer();
     }
 
+    /// <summary>Tells a player who joins during the round what the bots of each captain are called.</summary>
+    public void SendBotNames(NetworkCommunicator networkPeer)
+    {
+        foreach (NetworkCommunicator captain in GameNetwork.NetworkPeers)
+        {
+            MissionPeer? missionPeer = captain.GetComponent<MissionPeer>();
+            if (missionPeer == null || !_armies.TryGetValue(missionPeer, out CaptainArmy? army))
+            {
+                continue;
+            }
+
+            GameNetwork.BeginModuleEventAsServer(networkPeer);
+            GameNetwork.WriteMessage(CreateBotNamesMessage(army));
+            GameNetwork.EndModuleEventAsServer();
+        }
+    }
+
     /// <summary>
     /// Lets the agent of a captain give orders to all their formations. The game does it for one formation, that becomes the
     /// controlled one, so it's asked again for each of them and ends with the one the captain is in.
@@ -254,6 +271,11 @@ internal class CrpgCaptainSpawningBehavior : CrpgBattleSpawningBehavior
 
         SendFormations(missionPeer);
         TakeCommand(missionPeer);
+
+        GameNetwork.BeginBroadcastModuleEvent();
+        GameNetwork.WriteMessage(CreateBotNamesMessage(army));
+        GameNetwork.EndBroadcastModuleEvent(GameNetwork.EventBroadcastFlags.None);
+
         foreach (CaptainArmyFormation armyFormation in army.Formations.Where(f => f.Formation != null))
         {
             CrpgCaptainFormation troop = armyFormation.Troop;
@@ -312,6 +334,20 @@ internal class CrpgCaptainSpawningBehavior : CrpgBattleSpawningBehavior
     private static (double cost, double share)[] GetCosts(CaptainArmy army)
     {
         return army.Formations.Select(f => (f.BotCost, (double)f.Troop.Share)).ToArray();
+    }
+
+    private UpdateCaptainBotNames CreateBotNamesMessage(CaptainArmy army)
+    {
+        return new UpdateCaptainBotNames
+        {
+            Captain = army.Captain.GetNetworkPeer(),
+            Names = army.Formations
+                .Select(f => (
+                    f.Troop.Number,
+                    CaptainBots.GetName(f.Troop.PresetName),
+                    _botStrength.GetTroopType(f.Troop.Characteristics, f.Troop.EquippedItems)))
+                .ToArray(),
+        };
     }
 
     private void OnRoundStarted()
