@@ -40,6 +40,12 @@ internal static class CrpgServerConfiguration
 
     /// <summary>Seconds to place formations before each round in captain mode. 0 for no deployment.</summary>
     public static int CaptainDeploymentDuration { get; private set; } = 150;
+
+    /// <summary>
+    /// 1400 bytes each, a player only gets as many as needed. More than 1 only helps with many captains on a slow server. 0 before
+    /// a match to leave the network code of the game as it is.
+    /// </summary>
+    public static int CaptainMaxPacketsPerFrame { get; private set; } = 1;
     public static Tuple<TimeSpan, TimeSpan, TimeZoneInfo>? HappyHours { get; private set; }
     public static bool DisableAllChargeDamage { get; set; } = false;
     public static bool AllowFriendlyChargeDamage { get; set; } = true;
@@ -174,6 +180,20 @@ internal static class CrpgServerConfiguration
 
         CaptainDeploymentDuration = duration;
         Debug.Print($"Set captain deployment duration to {duration}");
+    }
+
+    [UsedImplicitly]
+    [ConsoleCommandMethod("crpg_captain_max_packets_per_frame", "Sets how many packets of 1400 bytes each player can get per frame in captain mode. 0 before a match to leave the network code of the game as it is.")]
+    private static void SetCaptainMaxPacketsPerFrame(string? packetsStr)
+    {
+        if (packetsStr == null || !int.TryParse(packetsStr, out int packets) || packets < 0 || packets > 10)
+        {
+            Debug.Print($"Invalid captain max packets per frame: {packetsStr}");
+            return;
+        }
+
+        CaptainMaxPacketsPerFrame = packets;
+        Debug.Print($"Set captain max packets per frame to {packets}");
     }
 
     [UsedImplicitly]

@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Diagnostics;
 using System.Globalization;
 using Crpg.Module.Api.Models.ActivityLogs;
 using Crpg.Module.Api.Models.Captains;
@@ -33,7 +34,7 @@ namespace Crpg.Module.SelfTest;
 /// <summary>
 /// Plays captain mode with fake players when the server is launched with <c>/crpg_captain_test section port results.txt</c>,
 /// writes what works to that file, then quits. Sections: orders, weapons, load, cavalry, solo,
-/// formations, deployment, topdown, unarmed and simulation, see <see cref="CaptainSimulation"/>. Doesn't need a token, the cRPG API
+/// formations, deployment, topdown, unarmed, network and simulation, see <see cref="CaptainSimulation"/>. Doesn't need a token, the cRPG API
 /// or any client.
 /// </summary>
 internal static class CaptainSelfTest
@@ -74,7 +75,7 @@ internal static class CaptainSelfTest
     private static readonly string Section = Arguments.FirstOrDefault()?.TrimEnd('0', '1', '2', '3', '4', '5', '6', '7', '8', '9') ?? string.Empty;
     private static readonly string Scene = Environment.GetEnvironmentVariable("CRPG_TEST_SCENE") ?? Section switch
     {
-        "orders" or "deployment" or "topdown" => "crpg_captain_howlingmeadow",
+        "orders" or "deployment" or "topdown" or "network" => "crpg_captain_howlingmeadow",
         "solo" => "crpg_captain_chauxforest",
         "simulation" => int.Parse(Arguments[1]) % 2 == 0 ? "mp_battle_map_001" : "mp_battle_map_003",
         _ => "mp_battle_map_001",
@@ -145,7 +146,11 @@ internal static class CaptainSelfTest
     private static IEnumerable<bool> Run()
     {
         File.WriteAllText(ResultsPath!, string.Empty);
-        FakeNetwork.Install();
+        if (Section != "network")
+        {
+            FakeNetwork.Install();
+        }
+
         foreach (bool wait in WaitUntil("server ready", 120, () => GameStateManager.Current?.ActiveState is InitialListedGameServerState))
         {
             yield return wait;
@@ -172,6 +177,14 @@ internal static class CaptainSelfTest
             GameNetwork.HandleConsoleCommand(command);
         }
 
+        int[] maxPackets = Array.Empty<int>();
+        if (Section == "network")
+        {
+            maxPackets = Environment.GetEnvironmentVariable("CRPG_TEST_MAX_PACKETS")!.Split(',').Select(int.Parse).ToArray();
+            GameNetwork.HandleConsoleCommand("crpg_captain_deployment_duration 0");
+            GameNetwork.HandleConsoleCommand($"crpg_captain_max_packets_per_frame {maxPackets[0]}");
+        }
+
         TaleWorlds.MountAndBlade.Module.CurrentModule.StartMultiplayerGame("cRPGCaptain", Scene);
         foreach (bool wait in WaitUntil("mission started", 180, () => Mission.Current?.CurrentState == Mission.State.Continuing))
         {
@@ -192,6 +205,16 @@ internal static class CaptainSelfTest
             // Without any player, the time is stopped.
             SetTeam(AddPlayer(0), mission.SpectatorTeam);
             foreach (bool wait in new CaptainSimulation(mission, Write, ResultsPath + ".order").Run())
+            {
+                yield return wait;
+            }
+
+            yield break;
+        }
+
+        if (Section == "network")
+        {
+            foreach (bool wait in TestNetwork(mission, maxPackets))
             {
                 yield return wait;
             }
@@ -504,6 +527,96 @@ internal static class CaptainSelfTest
         }
 
         Report(_tickCount / _tickSum > 30f, $"{name}: server speed", $"{_tickCount / _tickSum:0} ticks/s on average, slowest tick {_tickMax * 1000f:0}ms");
+    }
+
+    /// <summary>
+    /// All the bots fight while real connections, see <c>tools/captain/FakeClients.cs</c>, receive it. Measures the server with
+    /// each number of packets per frame in turn, then again once half of the captains are eliminated. The section has the number
+    /// of players, like <c>network100</c>.
+    /// </summary>
+    private static IEnumerable<bool> TestNetwork(Mission mission, int[] maxPackets)
+    {
+        const int turns = 2;
+        const float turnDuration = 4f;
+        int players = int.Parse(Arguments[0].Substring(Section.Length));
+        for (int i = 0; i < players; i += 1)
+        {
+            NetworkCommunicator captain = AddPlayer(i);
+            Captains.Add(captain);
+            Write($"PLAYER|{captain.Index}|{captain.SessionKey}");
+        }
+
+        foreach (bool wait in WaitUntil("players loaded", 30, () => Captains.All(c => c.GetComponent<CrpgPeer>()?.User != null)))
+        {
+            yield return wait;
+        }
+
+        for (int i = 0; i < Captains.Count; i += 1)
+        {
+            Equip(Captains[i], Loadouts[i % Loadouts.Length].weapons);
+            SetTeam(Captains[i], i % 2 == 0 ? mission.AttackerTeam : mission.DefenderTeam);
+        }
+
+        GameNetwork.HandleConsoleCommand($"crpg_controlled_bots_count {LoadTestBots}");
+        ReflectionHelper.InvokeMethod(mission.GetMissionBehavior<CrpgWarmupComponent>(), "EndWarmup", Array.Empty<object>());
+        foreach (bool wait in EndDeployment(mission))
+        {
+            yield return wait;
+        }
+
+        Vec2 attackers = mission.GetAverageOf(mission.AttackerTeam);
+        Vec2 center = (attackers + mission.GetAverageOf(mission.DefenderTeam)) * 0.5f;
+        Vec2 side = (attackers - center).Normalized().LeftVec();
+        Vec2 camera = center - side * 45f;
+        float height = mission.Scene.GetGroundHeightAtPosition(new Vec3(camera, 1000f)) + 25f;
+        Write(FormattableString.Invariant($"VIEW|{camera.x}|{camera.y}|{height}|{side.x * 0.9f}|{side.y * 0.9f}|-0.4"));
+
+        // Nobody dies, so that the load stays the same.
+        mission.DisableDying = true;
+        foreach (Formation formation in mission.Teams.SelectMany(t => t.FormationsIncludingEmpty).Where(f => f.CountOfUnits > 0))
+        {
+            formation.SetMovementOrder(MovementOrder.MovementOrderCharge);
+        }
+
+        foreach (bool wait in Wait(20))
+        {
+            yield return wait;
+        }
+
+        foreach (bool eliminateCaptains in new[] { false, true })
+        {
+            if (eliminateCaptains)
+            {
+                mission.DisableDying = false;
+                foreach (NetworkCommunicator captain in Captains.Where((_, i) => i % 4 < 2 && Captains[i].ControlledAgent != null))
+                {
+                    mission.KillAgentCheat(captain.ControlledAgent);
+                }
+
+                mission.DisableDying = true;
+            }
+
+            foreach (int packets in Enumerable.Repeat(maxPackets, turns).SelectMany(p => p))
+            {
+                GameNetwork.HandleConsoleCommand($"crpg_captain_max_packets_per_frame {packets}");
+                foreach (bool wait in Wait(0.5f))
+                {
+                    yield return wait;
+                }
+
+                _tickSum = _tickMax = _tickCount = 0;
+                TimeSpan processorTime = Process.GetCurrentProcess().TotalProcessorTime;
+                foreach (bool wait in Wait(turnDuration))
+                {
+                    yield return wait;
+                }
+
+                double processors = (Process.GetCurrentProcess().TotalProcessorTime - processorTime).TotalSeconds / _tickSum;
+                int bots = mission.Agents.Count(a => a.IsHuman && a.IsAIControlled);
+                string values = FormattableString.Invariant($"{_tickCount / _tickSum:0.0}|{_tickMax * 1000f:0}|{processors:0.0}");
+                Write($"WINDOW|{DateTime.UtcNow:HH:mm:ss}|{packets}|{values}|{bots}|{GameNetwork.NetworkPeers.Count(p => p.IsSynchronized)}");
+            }
+        }
     }
 
     private static IEnumerable<bool> TestTeamWithoutCaptain(Mission mission)
