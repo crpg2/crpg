@@ -41,6 +41,7 @@
     <Compile Remove="..\Module.Server\Modes\Captain\CaptainBotStrength.cs" />
     <Compile Remove="..\Module.Server\Modes\Captain\CaptainRoundReport.cs" />
     <Compile Remove="..\Module.Server\Modes\Captain\CrpgCaptainServer.cs" />
+    <Compile Remove="..\Module.Server\Modes\Captain\CrpgCaptainTeamSelectServer.cs" />
     <Compile Remove="..\Module.Server\Modes\Captain\Deployment\CaptainLane.cs" />
     <Compile Remove="..\Module.Server\Modes\Captain\Deployment\CaptainReadiness.cs" />
     <Compile Remove="..\Module.Server\Modes\Captain\Deployment\CrpgCaptainDeploymentServer.cs" />

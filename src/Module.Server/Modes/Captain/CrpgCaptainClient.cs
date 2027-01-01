@@ -38,6 +38,9 @@ internal class CrpgCaptainClient : CrpgBattleClient
     /// </summary>
     public IReadOnlyDictionary<int, int> FormationIndexesByNumber => _formationIndexesByNumber;
 
+    /// <summary>On the client, what keeps the player in spectator, see <see cref="UpdateCaptainUnarmedFormations"/>.</summary>
+    public IList<int> UnarmedFormationNumbers { get; private set; } = Array.Empty<int>();
+
     public override void OnBehaviorInitialize()
     {
         base.OnBehaviorInitialize();
@@ -96,6 +99,7 @@ internal class CrpgCaptainClient : CrpgBattleClient
         {
             registerer.Register<SetAgentOwningMissionPeer>(HandleSetAgentOwningMissionPeer);
             registerer.Register<UpdateCaptainFormations>(HandleUpdateCaptainFormations);
+            registerer.Register<UpdateCaptainUnarmedFormations>(HandleUpdateCaptainUnarmedFormations);
         }
     }
 
@@ -118,6 +122,11 @@ internal class CrpgCaptainClient : CrpgBattleClient
         {
             missionPeer.ControlledFormation = missionPeer.Team.GetFormation((FormationClass)message.ControlledFormationIndex);
         }
+    }
+
+    private void HandleUpdateCaptainUnarmedFormations(UpdateCaptainUnarmedFormations message)
+    {
+        UnarmedFormationNumbers = message.FormationNumbers;
     }
 
     /// <summary>Bots use the skills of their owner, so their stats have to be computed again once the owner is known.</summary>

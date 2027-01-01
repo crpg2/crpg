@@ -25,6 +25,9 @@ internal class CrpgBattleSpawningBehavior : CrpgSpawningBehaviorBase
     /// <summary>Whether players with a mount spawn later than the others.</summary>
     protected virtual bool IsCavalryDelayed => true;
 
+    /// <summary>Whether players without a weapon can't spawn.</summary>
+    protected virtual bool IsWeaponRequired => true;
+
     public override void Initialize(SpawnComponent spawnComponent)
     {
         base.Initialize(spawnComponent);
@@ -111,7 +114,7 @@ internal class CrpgBattleSpawningBehavior : CrpgSpawningBehaviorBase
         }
 
         var characterEquipment = CrpgCharacterBuilder.CreateCharacterEquipment(crpgPeer.User.Character.EquippedItems);
-        if (!DoesEquipmentContainWeapon(characterEquipment)) // Disallow spawning without weapons.
+        if (IsWeaponRequired && !DoesEquipmentContainWeapon(characterEquipment)) // Disallow spawning without weapons.
         {
             if (_notifiedPlayersAboutSpawnRestriction.Add(networkPeer.VirtualPlayer.Id))
             {

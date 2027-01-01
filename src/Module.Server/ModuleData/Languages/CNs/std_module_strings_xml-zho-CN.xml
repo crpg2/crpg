@@ -139,5 +139,8 @@
     <string id="SIGzfSX5" text="接管 {NUMBER}" />
     <string id="GhUjifda" text="你" />
     <string id="ef3Am10F" text="按 {KEY} 切换到指挥官视角" />
+    <string id="cCByhoY0" text="你无法加入队伍：你的角色没有可用的武器" />
+    <string id="5hW4Xtvu" text="你无法加入队伍：编队 {NUMBERS} 没有可用的武器" />
+    <string id="rXu47LcJ" text="请在 c-rpg.eu 上装备或修理近战或投掷武器，或带有弹药的远程武器。之后你将在下一回合开始前自动加入队伍。" />
   </strings>
 </base>
