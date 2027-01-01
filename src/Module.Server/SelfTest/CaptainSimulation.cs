@@ -44,7 +44,7 @@ internal class CaptainSimulation
     private const float QuickDefeatedShare = 0.12f;
 
     /// <summary>
-    /// Ground without obstacles, inside the map: agents die outside and in deep water. The first size has room for armies
+    /// Ground without obstacles or deep water, inside the map: agents die outside. The first size has room for armies
     /// that start 250 m apart and go around each other, the second one for armies that start 80 m apart and charge.
     /// </summary>
     private static readonly GroundSize[] GroundSizes =
