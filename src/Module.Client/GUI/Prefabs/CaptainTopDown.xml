@@ -41,7 +41,7 @@
             </CaptainMarkerButtonWidget>
           </ItemTemplate>
         </Widget>
-        <!-- Same layout as the cards of OrderBar.xml and OrderTroopItem.xml in the game, to be on top of them. -->
+        <!-- Same layout as the cards of OrderBar.xml and OrderTroopItem.xml in the game, to be on top of them. The choice of the distance is in the 30 pixels above each card. -->
         <Widget DoNotAcceptEvents="true"
                 WidthSizePolicy="StretchToParent"
                 HeightSizePolicy="StretchToParent"
@@ -63,10 +63,78 @@
                         WidthSizePolicy="Fixed"
                         HeightSizePolicy="Fixed"
                         SuggestedWidth="131"
-                        SuggestedHeight="223"
-                        MarginTop="30"
+                        SuggestedHeight="253"
                         MarginBottom="10">
                   <Children>
+                    <Widget DoNotAcceptEvents="true"
+                            WidthSizePolicy="StretchToParent"
+                            HeightSizePolicy="StretchToParent"
+                            IsVisible="@IsShootingDistanceVisible">
+                      <Children>
+                        <CaptainDropdownWidget DataSource="{ShootingDistance}"
+                                               WidthSizePolicy="Fixed"
+                                               HeightSizePolicy="Fixed"
+                                               SuggestedWidth="120"
+                                               SuggestedHeight="24"
+                                               HorizontalAlignment="Center"
+                                               VerticalAlignment="Top"
+                                               MarginTop="3"
+                                               Button="Button"
+                                               ListPanel="List"
+                                               TextWidget="Button\Text"
+                                               CurrentSelectedIndex="@SelectedIndex">
+                          <Children>
+                            <ButtonWidget Id="Button"
+                                          DoNotPassEventsToChildren="true"
+                                          WidthSizePolicy="StretchToParent"
+                                          HeightSizePolicy="StretchToParent">
+                              <Children>
+                                <Widget WidthSizePolicy="StretchToParent"
+                                        HeightSizePolicy="StretchToParent"
+                                        Sprite="BlankWhiteSquare_9"
+                                        Color="#5A4522FF"
+                                        AlphaFactor="0.9" />
+                                <TextWidget Id="Text"
+                                            WidthSizePolicy="StretchToParent"
+                                            HeightSizePolicy="StretchToParent"
+                                            Brush="MPHUD.WarmupInfoText"
+                                            Brush.FontSize="16" />
+                              </Children>
+                            </ButtonWidget>
+                            <ListPanel Id="List"
+                                       DataSource="{ItemList}"
+                                       WidthSizePolicy="Fixed"
+                                       HeightSizePolicy="CoverChildren"
+                                       SuggestedWidth="120"
+                                       Sprite="BlankWhiteSquare_9"
+                                       Color="#100404FF"
+                                       IsVisible="false"
+                                       StackLayout.LayoutMethod="VerticalTopToBottom">
+                              <ItemTemplate>
+                                <ButtonWidget DoNotPassEventsToChildren="true"
+                                              UpdateChildrenStates="true"
+                                              ButtonType="Radio"
+                                              WidthSizePolicy="StretchToParent"
+                                              HeightSizePolicy="Fixed"
+                                              SuggestedHeight="26"
+                                              Brush="Standard.DropdownItem.SoundBrush">
+                                  <Children>
+                                    <ImageWidget WidthSizePolicy="StretchToParent"
+                                                 HeightSizePolicy="StretchToParent"
+                                                 Brush="Standard.DropdownItem" />
+                                    <TextWidget WidthSizePolicy="StretchToParent"
+                                                HeightSizePolicy="StretchToParent"
+                                                Brush="MPHUD.WarmupInfoText"
+                                                Brush.FontSize="16"
+                                                Text="@StringItem" />
+                                  </Children>
+                                </ButtonWidget>
+                              </ItemTemplate>
+                            </ListPanel>
+                          </Children>
+                        </CaptainDropdownWidget>
+                      </Children>
+                    </Widget>
                     <ButtonWidget DoNotPassEventsToChildren="true"
                                   UpdateChildrenStates="true"
                                   WidthSizePolicy="Fixed"
@@ -115,10 +183,78 @@
                         WidthSizePolicy="Fixed"
                         HeightSizePolicy="Fixed"
                         SuggestedWidth="131"
-                        SuggestedHeight="223"
-                        MarginTop="30"
+                        SuggestedHeight="253"
                         MarginBottom="10">
                   <Children>
+                    <Widget DoNotAcceptEvents="true"
+                            WidthSizePolicy="StretchToParent"
+                            HeightSizePolicy="StretchToParent"
+                            IsVisible="@IsShootingDistanceVisible">
+                      <Children>
+                        <CaptainDropdownWidget DataSource="{ShootingDistance}"
+                                               WidthSizePolicy="Fixed"
+                                               HeightSizePolicy="Fixed"
+                                               SuggestedWidth="120"
+                                               SuggestedHeight="24"
+                                               HorizontalAlignment="Center"
+                                               VerticalAlignment="Top"
+                                               MarginTop="3"
+                                               Button="Button"
+                                               ListPanel="List"
+                                               TextWidget="Button\Text"
+                                               CurrentSelectedIndex="@SelectedIndex">
+                          <Children>
+                            <ButtonWidget Id="Button"
+                                          DoNotPassEventsToChildren="true"
+                                          WidthSizePolicy="StretchToParent"
+                                          HeightSizePolicy="StretchToParent">
+                              <Children>
+                                <Widget WidthSizePolicy="StretchToParent"
+                                        HeightSizePolicy="StretchToParent"
+                                        Sprite="BlankWhiteSquare_9"
+                                        Color="#5A4522FF"
+                                        AlphaFactor="0.9" />
+                                <TextWidget Id="Text"
+                                            WidthSizePolicy="StretchToParent"
+                                            HeightSizePolicy="StretchToParent"
+                                            Brush="MPHUD.WarmupInfoText"
+                                            Brush.FontSize="16" />
+                              </Children>
+                            </ButtonWidget>
+                            <ListPanel Id="List"
+                                       DataSource="{ItemList}"
+                                       WidthSizePolicy="Fixed"
+                                       HeightSizePolicy="CoverChildren"
+                                       SuggestedWidth="120"
+                                       Sprite="BlankWhiteSquare_9"
+                                       Color="#100404FF"
+                                       IsVisible="false"
+                                       StackLayout.LayoutMethod="VerticalTopToBottom">
+                              <ItemTemplate>
+                                <ButtonWidget DoNotPassEventsToChildren="true"
+                                              UpdateChildrenStates="true"
+                                              ButtonType="Radio"
+                                              WidthSizePolicy="StretchToParent"
+                                              HeightSizePolicy="Fixed"
+                                              SuggestedHeight="26"
+                                              Brush="Standard.DropdownItem.SoundBrush">
+                                  <Children>
+                                    <ImageWidget WidthSizePolicy="StretchToParent"
+                                                 HeightSizePolicy="StretchToParent"
+                                                 Brush="Standard.DropdownItem" />
+                                    <TextWidget WidthSizePolicy="StretchToParent"
+                                                HeightSizePolicy="StretchToParent"
+                                                Brush="MPHUD.WarmupInfoText"
+                                                Brush.FontSize="16"
+                                                Text="@StringItem" />
+                                  </Children>
+                                </ButtonWidget>
+                              </ItemTemplate>
+                            </ListPanel>
+                          </Children>
+                        </CaptainDropdownWidget>
+                      </Children>
+                    </Widget>
                     <ButtonWidget DoNotPassEventsToChildren="true"
                                   UpdateChildrenStates="true"
                                   WidthSizePolicy="Fixed"

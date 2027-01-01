@@ -1,4 +1,5 @@
-﻿using Crpg.Module.Helpers;
+﻿using Crpg.Module.Common.BotShooting;
+using Crpg.Module.Helpers;
 using Crpg.Module.Modes.Captain;
 using TaleWorlds.Core;
 using TaleWorlds.Library;
@@ -637,7 +638,7 @@ internal class CrpgAgentStatCalculateModel : AgentStatCalculateModel
         // Chance the AI picks a random (likely wrong) block direction instead of reading the attack. At 0, it always
         // reads correctly, at 1 it's purely guessing. https://www.desmos.com/calculator/mhxwgd4dcs
         props.AiRandomizedDefendDirectionChance = 1f - MathF.Pow(meleeLevel, 5f);
-        props.AiShooterError = 0.008f;
+        props.AiShooterError = AiShootingDistance.DefaultShooterError;
         props.AISetNoAttackTimerAfterBeingHitAbility = MBMath.Lerp(0.33f, 1f, meleeLevel);
         props.AISetNoAttackTimerAfterBeingParriedAbility = MBMath.Lerp(0.2f, 1f, meleeLevel * meleeLevel);
         props.AISetNoDefendTimerAfterHittingAbility = MBMath.Lerp(0.1f, 0.99f, meleeLevel * meleeLevel);
@@ -671,6 +672,49 @@ internal class CrpgAgentStatCalculateModel : AgentStatCalculateModel
         props.AiWeaponFavorMultiplierMelee = 1f;
         props.AiWeaponFavorMultiplierRanged = 1f;
         props.AiWeaponFavorMultiplierPolearm = HasPike(agent.Equipment) ? PikeAiFavorMultiplier : 1f;
+
+        BotArcherComponent? archer = agent.GetComponent<BotArcherComponent>();
+        if (archer != null)
+        {
+            SetShootingDistance(agent, props, equippedItem, archer);
+        }
+    }
+
+    /// <summary>Changes from how far a bot shoots, but not its accuracy.</summary>
+    private void SetShootingDistance(Agent agent, AgentDrivenProperties props, WeaponComponentData? equippedItem, BotArcherComponent archer)
+    {
+        if (!archer.IsEnemyInRange)
+        {
+            props.AiShootFreq = 0f; // With the order to hold fire, they would put their bow away.
+        }
+
+        WeaponComponentData? rangedWeapon = agent.GetRangedWeapon()?.weapon;
+        if (rangedWeapon == null)
+        {
+            return;
+        }
+
+        // Also when they don't hold it, because the AI uses the distance to decide whether to take it.
+        float inaccuracy = rangedWeapon == equippedItem
+            ? props.WeaponInaccuracy
+            : GetWeaponInaccuracy(agent, rangedWeapon, GetEffectiveSkillForWeapon(agent, rangedWeapon));
+        if (archer.ClosingDistance != null)
+        {
+            // Their accuracy doesn't matter, they don't shoot until they are close enough.
+            props.AiShooterError = Math.Max(
+                props.AiShooterError,
+                AiShootingDistance.GetErrorToComeCloser(archer.ClosingDistance.Value, inaccuracy));
+        }
+        else if (archer.ShootingDistance != null)
+        {
+            float shooterError = AiShootingDistance.GetErrorToShootFrom(archer.ShootingDistance.Value, inaccuracy);
+            if (shooterError < props.AiShooterError)
+            {
+                // Both are added to the error of each shot, but only the first one limits the distance.
+                props.AiShooterErrorWoRangeUpdate = props.AiShooterError - shooterError;
+                props.AiShooterError = shooterError;
+            }
+        }
     }
 
     private bool HasPike(MissionEquipment equipment)

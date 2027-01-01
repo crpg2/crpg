@@ -18,5 +18,6 @@
     <native_parameter id="humanoid_physics_capsule_radius_multiplier_for_friend" value="1.3" /> <!--Native = 0.95-->
     <native_parameter	id="humanoid_physics_capsule_radius_multiplier_for_enemy"	value="2.055" /> <!--Native = 1.5-->
     <native_parameter id="smaller_humanoid_physics_capsule_radius_multiplier_for_static_bodies" value="0.845" /> <!--Environment (trees/walls, any entities) Native = 0.67-->
+    <native_parameter id="ranged_target_radius_multiplier" value="5"/> <!-- The distance from which bots shoot is proportional to it. AiShootingDistance.cs has a copy. Native = 2.5 -->
   </native_parameters>
 </base>

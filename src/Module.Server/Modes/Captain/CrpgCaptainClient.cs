@@ -41,6 +41,9 @@ internal class CrpgCaptainClient : CrpgBattleClient
 
     public override float FlagManipulationTime => _constants.CaptainFlagSpawnTime;
 
+    /// <summary>Distances, in meters, a captain can choose for the archers of a formation to shoot from.</summary>
+    public IReadOnlyList<int> ShootingDistances => _constants.CaptainShootingDistances;
+
     /// <summary>
     /// On the client, index in the team of the formations of the player, by their position in the order bar, from 1.
     /// </summary>

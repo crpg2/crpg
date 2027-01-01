@@ -20,7 +20,7 @@ internal class CaptainCharacterMarkerVm : MissionMarkerTargetVM
         _formationNumber = formationNumber;
         _play = play;
         Agent = agent;
-        Name = CaptainTakeoverVm.GetName(formationNumber, isPlayed: false);
+        Name = CaptainCardVm.GetName(formationNumber, isPlayed: false);
         IsEnabled = true;
     }
 
@@ -37,7 +37,7 @@ internal class CaptainCharacterMarkerVm : MissionMarkerTargetVM
         {
             if (SetField(ref _isPlayed, value, nameof(IsPlayed)))
             {
-                Name = CaptainTakeoverVm.GetName(_formationNumber, value);
+                Name = CaptainCardVm.GetName(_formationNumber, value);
             }
         }
     }

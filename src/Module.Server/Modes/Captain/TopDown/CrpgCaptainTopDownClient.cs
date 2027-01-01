@@ -1,3 +1,4 @@
+using Crpg.Module.Modes.Captain.Shooting;
 using TaleWorlds.Core;
 using TaleWorlds.MountAndBlade;
 
@@ -86,6 +87,23 @@ internal class CrpgCaptainTopDownClient : MissionNetwork
     {
         GameNetwork.BeginModuleEventAsClient();
         GameNetwork.WriteMessage(new PlayCaptainCharacter { AgentIndex = agent.Index });
+        GameNetwork.EndModuleEventAsClient();
+    }
+
+    /// <param name="formationNumber">Position in the order bar, from 1.</param>
+    public bool HasArchers(int formationNumber)
+    {
+        return Mission.PlayerTeam != null
+               && _captainClient!.FormationIndexesByNumber.TryGetValue(formationNumber, out int formationIndex)
+               && Mission.PlayerTeam.GetFormation((FormationClass)formationIndex).HasUnitsWithCondition(a => a.HasRangedWeapon());
+    }
+
+    /// <param name="formationNumber">Position in the order bar, from 1.</param>
+    /// <param name="distance">In meters, or <see cref="SetCaptainShootingDistance.AutomaticDistance"/>.</param>
+    public void SetShootingDistance(int formationNumber, int distance)
+    {
+        GameNetwork.BeginModuleEventAsClient();
+        GameNetwork.WriteMessage(new SetCaptainShootingDistance { FormationNumber = formationNumber, Distance = distance });
         GameNetwork.EndModuleEventAsClient();
     }
 

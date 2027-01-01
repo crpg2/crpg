@@ -159,5 +159,7 @@
     <string id="cCByhoY0" text="你无法加入队伍：你的角色没有可用的武器" />
     <string id="5hW4Xtvu" text="你无法加入队伍：编队 {NUMBERS} 没有可用的武器" />
     <string id="rXu47LcJ" text="请在 c-rpg.eu 上装备或修理近战或投掷武器，或带有弹药的远程武器。之后你将在下一回合开始前自动加入队伍。" />
+    <string id="Bh4yJZKH" text="射程：自动" />
+    <string id="KvZFYxJn" text="射程：{DISTANCE} 米" />
   </strings>
 </base>

@@ -1,6 +1,7 @@
 ﻿#if CRPG_SERVER
 using Crpg.Module.Api;
 using Crpg.Module.Api.Models;
+using Crpg.Module.Common.BotShooting;
 using Crpg.Module.Common.Chambers;
 using Crpg.Module.Common.ChatCommands;
 using Crpg.Module.Modes.Siege;
@@ -156,6 +157,7 @@ internal class CrpgConquestGameMode : MissionBasedMultiplayerGameMode
                 new ServerMetricsBehavior(),
                 new NotAllPlayersReadyComponent(),
                 new DrowningBehavior(),
+                new BotShootingServer(_constants),
                 new PopulationBasedEntityVisibilityBehavior(lobbyComponent),
                 new CrpgCommanderBehaviorServer(),
                 new FriendlyFireReportServerBehavior(), // Ctrl+M to report friendly fire
