@@ -34,7 +34,7 @@ namespace Crpg.Module.SelfTest;
 /// <summary>
 /// Plays captain mode with fake players when the server is launched with <c>/crpg_captain_test section port results.txt</c>,
 /// writes what works to that file, then quits. Sections: orders, weapons, load, cavalry, solo,
-/// formations, deployment, topdown, unarmed, network and simulation, see <see cref="CaptainSimulation"/>. Doesn't need a token, the cRPG API
+/// formations, deployment, topdown, unarmed, network, shooting1 to shooting11, see <see cref="CaptainShootingTest"/>, dtv followed by a round and 1, or 2 without the limits, see <see cref="DtvShootingTest"/>, and simulation, see <see cref="CaptainSimulation"/>. Doesn't need a token, the cRPG API
 /// or any client.
 /// </summary>
 internal static class CaptainSelfTest
@@ -42,6 +42,7 @@ internal static class CaptainSelfTest
     private const string LaunchArgument = "/crpg_captain_test";
     private const int WeaponTestBots = 480;
     private const int LoadTestBots = 800;
+    private const int DtvTestPlayers = 6;
 
     private static readonly (string name, string[] weapons)[] Loadouts =
     {
@@ -77,9 +78,11 @@ internal static class CaptainSelfTest
     {
         "orders" or "deployment" or "topdown" or "network" => "crpg_captain_howlingmeadow",
         "solo" => "crpg_captain_chauxforest",
+        "dtv" => "crpg_dtv_nirvana",
         "simulation" => int.Parse(Arguments[1]) % 2 == 0 ? "mp_battle_map_001" : "mp_battle_map_003",
         _ => "mp_battle_map_001",
     };
+    private static readonly string GameType = Section == "dtv" ? "cRPGDTV" : "cRPGCaptain";
     private static readonly string? ResultsPath = Arguments.Length == 3 ? Arguments[2] : null;
     private static readonly List<NetworkCommunicator> Captains = new();
     private static readonly CombatRecorder Combat = new();
@@ -167,7 +170,7 @@ internal static class CaptainSelfTest
 
         foreach (string command in new[]
                  {
-                     "GameType cRPGCaptain", $"Map {Scene}", "CultureTeam1 vlandia", "CultureTeam2 battania",
+                     $"GameType {GameType}", $"Map {Scene}", "CultureTeam1 vlandia", "CultureTeam2 battania",
                      "MaxNumberOfPlayers 120", "MinNumberOfPlayersForMatchStart 1", "WarmupTimeLimitInSeconds 3600",
                      "RoundPreparationTimeLimit 2", "RoundTimeLimit 600", "RoundTotal 20", "MapTimeLimit 60",
                      "AutoTeamBalanceThreshold 30", "NumberOfBotsTeam1 0", "NumberOfBotsTeam2 0", "NumberOfBotsPerFormation 0",
@@ -185,7 +188,7 @@ internal static class CaptainSelfTest
             GameNetwork.HandleConsoleCommand($"crpg_captain_max_packets_per_frame {maxPackets[0]}");
         }
 
-        TaleWorlds.MountAndBlade.Module.CurrentModule.StartMultiplayerGame("cRPGCaptain", Scene);
+        TaleWorlds.MountAndBlade.Module.CurrentModule.StartMultiplayerGame(GameType, Scene);
         foreach (bool wait in WaitUntil("mission started", 180, () => Mission.Current?.CurrentState == Mission.State.Continuing))
         {
             yield return wait;
@@ -194,7 +197,7 @@ internal static class CaptainSelfTest
         Mission mission = Mission.Current;
         mission.RemoveMissionBehavior(mission.GetMissionBehavior<KickInactiveBehavior>());
         mission.AddMissionBehavior(Combat);
-        Report(MultiplayerOptions.OptionType.NumberOfBotsPerFormation.GetIntValue() > 0, "order menu option forced on");
+        Report(MultiplayerOptions.OptionType.NumberOfBotsPerFormation.GetIntValue() > 0 || Section == "dtv", "order menu option forced on");
         foreach (bool wait in Wait(2))
         {
             yield return wait;
@@ -222,7 +225,7 @@ internal static class CaptainSelfTest
             yield break;
         }
 
-        for (int i = 0; i < Loadouts.Length; i += 1)
+        for (int i = 0; i < (Section == "dtv" ? DtvTestPlayers : Loadouts.Length); i += 1)
         {
             Captains.Add(AddPlayer(i));
         }
@@ -235,7 +238,7 @@ internal static class CaptainSelfTest
         for (int i = 0; i < Captains.Count; i += 1)
         {
             Equip(Captains[i], Loadouts[i].weapons);
-            SetTeam(Captains[i], i % 4 < 2 ? mission.AttackerTeam : mission.DefenderTeam);
+            SetTeam(Captains[i], i % 4 < 2 && Section != "dtv" ? mission.AttackerTeam : mission.DefenderTeam);
         }
 
         if (Section == "unarmed")
@@ -248,6 +251,17 @@ internal static class CaptainSelfTest
 
         _warmupComponent = mission.GetMissionBehavior<CrpgWarmupComponent>(); // It leaves the mission when it ends.
         ReflectionHelper.InvokeMethod(_warmupComponent, "EndWarmup", Array.Empty<object>());
+        if (Section == "dtv")
+        {
+            int number = int.Parse(Arguments[0].Substring(Section.Length));
+            foreach (bool wait in new DtvShootingTest(mission, Report, Write).Run(number / 10, number % 10 == 1))
+            {
+                yield return wait;
+            }
+
+            yield break;
+        }
+
         foreach (bool wait in TestArmies(mission))
         {
             yield return wait;
@@ -272,6 +286,8 @@ internal static class CaptainSelfTest
             "deployment" => TestDeployment(mission),
             "topdown" => TestTopDown(mission),
             "unarmed" => TestUnarmed(mission),
+            "shooting" => new CaptainShootingTest(mission, Loadouts.Select((l, i) => (l.name, Captains[i])), Report, Write)
+                .Run(int.Parse(Arguments[0].Substring(Section.Length))),
             _ => throw new ArgumentException($"Unknown section {Section}"),
         };
         foreach (bool wait in section)

@@ -27,6 +27,7 @@ using Crpg.Module.Common.HotConstants;
 using Crpg.Module.Common.TeamSelect;
 using Crpg.Module.Modes.Captain;
 using Crpg.Module.Modes.Captain.Deployment;
+using Crpg.Module.Modes.Captain.Shooting;
 using Crpg.Module.Modes.Captain.TopDown;
 using Crpg.Module.Modes.Skirmish;
 using Crpg.Module.Modes.Warmup;
@@ -188,10 +189,11 @@ internal class CrpgBattleGameMode : MissionBasedMultiplayerGameMode
 
         // Nobody drowns in captain mode, because bots walk into deep water by themselves.
         MissionBehavior[] gameTypeBehaviors = _gameType == MultiplayerGameType.Captain
-            ? new MissionBehavior[] { captainDeployment, captainTopDown }
 #if CRPG_SERVER
+            ? new MissionBehavior[] { captainDeployment, captainTopDown, new CrpgCaptainShootingServer(_constants) }
             : new MissionBehavior[] { new DrowningBehavior() };
 #else
+            ? new MissionBehavior[] { captainDeployment, captainTopDown }
             : Array.Empty<MissionBehavior>();
 #endif
 

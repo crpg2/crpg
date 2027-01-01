@@ -80,6 +80,8 @@
   "campaignMercenaryMaxWage": 100000,
   "campaignMercenaryNoteMaxLength": 64,
   "campaignBattleSideBriefingNoteMaxLength": 500,
+  "botLowAmmoShare": 0.5, /* Bots shoot from closer once this share of their ammo is left, in the captain and DTV modes. */
+  "botLowAmmoDistanceMultiplier": 0.5, /* From how much closer. */
   "captainPresetLevel": 30, /* Level of the bots that players build for captain mode. */
   "captainMaxPresets": 16,
   "captainMaxFormations": 8, /* The order bar of the game has 8 cards and 8 keys. */
@@ -90,6 +92,7 @@
   "captainDeploymentMinTeamsDistanceRatio": 0.6, /* On big maps, at least this share of the distance between their spawn points. */
   "captainFlagSpawnTime": 180, /* Seconds after the start of the round when the flag comes up, unless a team is almost dead before. */
   "captainFlagHoldDuration": 75, /* Seconds a team has to hold the flag to win the round, when the other team never held it. */
+  "captainShootingDistances": [50, 100, 150, 200, 250, 300, 400, 500], /* Meters from which captains can order their archers to shoot. Those who can't shoot that far do it from as far as they can. */
   "captainBotStrengthPerArmor": 0.0015, /* Strengths are e^(sum). Per point of armor, all body parts together. */
   "captainMainWeaponMinWorth": 0.85, /* A weapon counts as the main one of a captain's bots only if they get this share of its strength out of it. Otherwise it's a backup. */
   "captainWeaponWorthWithoutDamageSkill": 0.82, /* That share is this without the skill that adds to the damage of the weapon (Power Strike, Power Draw or Power Throw), */

@@ -1,6 +1,7 @@
 #if CRPG_SERVER
 using Crpg.Module.Api;
 using Crpg.Module.Api.Models;
+using Crpg.Module.Common.BotShooting;
 using Crpg.Module.Common.Chambers;
 using Crpg.Module.Common.ChatCommands;
 #else
@@ -151,6 +152,7 @@ internal class CrpgDtvGameMode : MissionBasedMultiplayerGameMode
                 // SpawnFrameBehaviour: where to spawn, SpawningBehaviour: when to spawn
                 new SpawnComponent(new BattleSpawnFrameBehavior(), spawnBehaviour),
                 new AgentHumanAILogic(), // bot intelligence
+                new BotShootingServer(_constants),
                 new MultiplayerAdminComponent(), // admin UI to kick player or restart game
                 new CrpgUserManagerServer(crpgClient, _constants, CrpgGameMode.CRPGDTV),
                 new KickInactiveBehavior(inactiveTimeLimit: 120, warmupComponent),

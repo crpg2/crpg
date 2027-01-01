@@ -1,5 +1,6 @@
 using Crpg.Module.Common.KeyBinder;
 using Crpg.Module.Common.KeyBinder.Models;
+using Crpg.Module.Modes.Captain;
 using Crpg.Module.Modes.Captain.TopDown;
 using TaleWorlds.Core;
 using TaleWorlds.Engine.GauntletUI;
@@ -12,7 +13,7 @@ namespace Crpg.Module.GUI.Captain;
 
 /// <summary>
 /// Key that shows the battle from above to a captain, called commander view in the game, with buttons above the characters they
-/// can play and on the cards of their formations.
+/// can play and on the cards of their formations, where they also choose from how far their archers shoot.
 /// </summary>
 internal class CaptainTopDownView : MissionView, IUseKeyBinder
 {
@@ -67,7 +68,10 @@ internal class CaptainTopDownView : MissionView, IUseKeyBinder
     public override void OnMissionScreenInitialize()
     {
         base.OnMissionScreenInitialize();
-        _dataSource = new CaptainTopDownVm(agent => _topDown?.Play(agent));
+        _dataSource = new CaptainTopDownVm(
+            Mission.GetMissionBehavior<CrpgCaptainClient>().ShootingDistances,
+            agent => _topDown?.Play(agent),
+            (formationNumber, distance) => _topDown?.SetShootingDistance(formationNumber, distance));
         _gauntletLayer = new GauntletLayer("CaptainTopDown", ViewOrderPriority);
         _gauntletLayer.LoadMovie("CaptainTopDown", _dataSource);
         MissionScreen.AddLayer(_gauntletLayer);
@@ -78,6 +82,18 @@ internal class CaptainTopDownView : MissionView, IUseKeyBinder
         MissionScreen.RemoveLayer(_gauntletLayer);
         _dataSource!.OnFinalize();
         base.OnMissionScreenFinalize();
+    }
+
+    public override void OnMissionModeChange(MissionMode oldMissionMode, bool atStart)
+    {
+        base.OnMissionModeChange(oldMissionMode, atStart);
+        KeepCameraFromKiller();
+    }
+
+    public override void OnAgentRemoved(Agent affectedAgent, Agent affectorAgent, AgentState agentState, KillingBlow blow)
+    {
+        base.OnAgentRemoved(affectedAgent, affectorAgent, agentState, blow);
+        KeepCameraFromKiller();
     }
 
     public override void OnMissionScreenTick(float dt)
@@ -98,7 +114,7 @@ internal class CaptainTopDownView : MissionView, IUseKeyBinder
         {
             if (_topDown.IsOpen)
             {
-                _dataSource.Open(_viewKey);
+                _dataSource.Open(_topDown, _viewKey);
                 _reportedCamera = null;
                 _nextCameraReportTime = Mission.CurrentTime + CameraReportInterval;
 
@@ -144,6 +160,15 @@ internal class CaptainTopDownView : MissionView, IUseKeyBinder
         else if (!_dataSource.IsHintVisible)
         {
             _dataSource.ShowHint(_viewKey!);
+        }
+    }
+
+    /// <summary>When the character of a player dies, the game moves the camera of this view to their killer.</summary>
+    private void KeepCameraFromKiller()
+    {
+        if (_topDown is { IsOpen: true })
+        {
+            MissionScreen.SetAgentToFollow(null);
         }
     }
 

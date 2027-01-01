@@ -23,13 +23,16 @@ internal class CaptainTopDownVm : ViewModel
     private string _help = string.Empty;
     private string _hint = string.Empty;
 
-    public CaptainTopDownVm(Action<Agent> play)
+    /// <param name="shootingDistances">Meters that the captain can choose for each formation.</param>
+    /// <param name="play">Called with the character to play.</param>
+    /// <param name="setShootingDistance">Called with the number of a formation and the distance.</param>
+    public CaptainTopDownVm(IReadOnlyList<int> shootingDistances, Action<Agent> play, Action<int, int> setShootingDistance)
     {
         _play = play;
         for (int i = 1; i <= CardsPerSide; i += 1)
         {
-            LeftCards.Add(new CaptainTakeoverVm(i, play));
-            RightCards.Add(new CaptainTakeoverVm(CardsPerSide + i, play));
+            LeftCards.Add(new CaptainCardVm(i, shootingDistances, play, setShootingDistance));
+            RightCards.Add(new CaptainCardVm(CardsPerSide + i, shootingDistances, play, setShootingDistance));
         }
     }
 
@@ -81,10 +84,10 @@ internal class CaptainTopDownVm : ViewModel
     public MBBindingList<CaptainCharacterMarkerVm> Markers { get; } = new();
 
     [DataSourceProperty]
-    public MBBindingList<CaptainTakeoverVm> LeftCards { get; } = new();
+    public MBBindingList<CaptainCardVm> LeftCards { get; } = new();
 
     [DataSourceProperty]
-    public MBBindingList<CaptainTakeoverVm> RightCards { get; } = new();
+    public MBBindingList<CaptainCardVm> RightCards { get; } = new();
 
     public void ShowHint(GameKey viewKey)
     {
@@ -92,8 +95,13 @@ internal class CaptainTopDownVm : ViewModel
         IsHintVisible = true;
     }
 
-    public void Open(GameKey? viewKey)
+    public void Open(CrpgCaptainTopDownClient topDown, GameKey? viewKey)
     {
+        foreach (CaptainCardVm card in LeftCards.Concat(RightCards))
+        {
+            card.Open(topDown);
+        }
+
         _choiceWithCaptain = AddKey(new TextObject("{=0Q5uHePe}You died. Click on a Takeover button, or press {KEY} to play your captain."), viewKey);
         _choiceWithoutCaptain = new TextObject("{=boUClcbc}You died. Click on a Takeover button to play another character.").ToString();
         Help = AddKey(new TextObject("{=kIUOocxx}Click on Takeover to play the subcaptain of a formation. Press {KEY} to go back to your character."), viewKey);
@@ -124,7 +132,7 @@ internal class CaptainTopDownVm : ViewModel
 
         characters.RemoveAll(c => !c.agent.IsActive());
         UpdateMarkers(characters, playedAgent, camera);
-        foreach (CaptainTakeoverVm card in LeftCards.Concat(RightCards))
+        foreach (CaptainCardVm card in LeftCards.Concat(RightCards))
         {
             card.Update(areCardsOnSides ? characters.FirstOrDefault(c => c.formationNumber == card.FormationNumber).agent : null, playedAgent);
         }
