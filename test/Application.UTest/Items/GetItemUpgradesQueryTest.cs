@@ -1,5 +1,6 @@
 using Crpg.Application.Items.Queries;
 using Crpg.Domain.Entities.Items;
+using Crpg.Domain.Entities.Themes;
 using NUnit.Framework;
 
 namespace Crpg.Application.UTest.Items;
@@ -100,5 +101,20 @@ public class GetItemUpgradesQueryTest : TestBase
             new GetItemUpgradesQuery { BaseId = "a" }, CancellationToken.None);
 
         Assert.That(result.Data!.Count, Is.EqualTo(4));
+    }
+
+    [Test]
+    public async Task Should_show_the_themes_of_each_item()
+    {
+        // Arrange
+        ArrangeDb.Items.Add(new Item { Id = "1", BaseId = "a", Themes = [new Theme("roman")] });
+        await ArrangeDb.SaveChangesAsync();
+
+        // Act
+        var result = await new GetItemUpgradesQuery.Handler(ActDb, Mapper).Handle(
+            new GetItemUpgradesQuery { BaseId = "a" }, CancellationToken.None);
+
+        // Assert
+        Assert.That(result.Data!.Single().Themes.Select(t => t.Name), Is.EqualTo(new[] { "roman" }));
     }
 }
