@@ -177,6 +177,15 @@ internal class CrpgBattleGameMode : MissionBasedMultiplayerGameMode
             : new CrpgBattleServer(battleClient, _gameType, rewardServer);
 #endif
 
+        // Nobody drowns in captain mode, because bots walk into deep water by themselves.
+        MissionBehavior[] gameTypeBehaviors = _gameType == MultiplayerGameType.Captain
+            ? new MissionBehavior[] { captainDeployment, captainTopDown }
+#if CRPG_SERVER
+            : new MissionBehavior[] { new DrowningBehavior() };
+#else
+            : Array.Empty<MissionBehavior>();
+#endif
+
         MissionState.OpenNew(
             Name,
             new MissionInitializerRecord(scene),
@@ -233,7 +242,6 @@ internal class CrpgBattleGameMode : MissionBasedMultiplayerGameMode
                     new CrpgChamberBehaviorServer(),
                     new ServerMetricsBehavior(),
                     new NotAllPlayersReadyComponent(),
-                    new DrowningBehavior(),
                     new PopulationBasedEntityVisibilityBehavior(lobbyComponent),
                     new BreakableWeaponsBehaviorServer(),
                     new CrpgCustomTeamBannersAndNamesServer(roundController),
@@ -249,6 +257,6 @@ internal class CrpgBattleGameMode : MissionBasedMultiplayerGameMode
                     new BreakableWeaponsBehaviorClient(),
                     new CrpgCustomTeamBannersAndNamesClient(),
 #endif
-                }.Concat(_gameType == MultiplayerGameType.Captain ? new MissionBehavior[] { captainDeployment, captainTopDown } : Array.Empty<MissionBehavior>()));
+                }.Concat(gameTypeBehaviors));
     }
 }
