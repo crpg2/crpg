@@ -151,6 +151,9 @@ The servers run in the session of the Windows user `crpg`, that the deployment c
 Windows starts. Scheduled tasks start them then, and they are restarted if they stop. Nobody has to stay connected. The first
 time, the deployment restarts Windows to open this session, only if no other game server is running.
 
+The website gets the number of players from Datadog: each server sends its own to the Datadog agent of its machine, that the
+deployment installs if it is missing. This needs `datadog_api_key`, that is only set in production.
+
 To restart a server without interrupting its round, run this on the machine through SSH as `ansible`, or in PowerShell as an
 administrator, for example for the battle of the beta of `crpg01`:
 

@@ -77,9 +77,8 @@ internal class DatadogGameServerStatsService : IGameServerStatsService
             foreach (var serie in res!.Series)
             {
                 latestTimestamp = serie.PointList.Max(point => (int)point[0]!);
-                string regionStr = serie.Scope.Split(',').Last().Split(':').Last();
-                string instanceAliasStr = serie.Scope.Split(',').First().Split(':').Last();
-                instanceAliasStr = instanceAliasStr[^1..];
+                string? regionStr = GetTagValue(serie, "region");
+                string? instanceAliasStr = GetTagValue(serie, "instance")?[^1..];
 
                 if (Enum.TryParse(regionStr, ignoreCase: true, out Region region))
                 {
@@ -113,6 +112,13 @@ internal class DatadogGameServerStatsService : IGameServerStatsService
         _lastUpdate = _dateTime.UtcNow;
         _serverStats = serverStats;
         return _serverStats;
+    }
+
+    // The scope also contains the tags of the filter of the query, the tag set only contains the ones of its group by.
+    private static string? GetTagValue(DatadogSeries serie, string tag)
+    {
+        string prefix = tag + ":";
+        return serie.TagSet.FirstOrDefault(t => t.StartsWith(prefix, StringComparison.Ordinal))?[prefix.Length..];
     }
 
     private class DatadogQueryResponse
