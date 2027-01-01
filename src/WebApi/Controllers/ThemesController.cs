@@ -46,6 +46,7 @@ public class ThemesController : BaseController
     /// </summary>
     /// <response code="200">Ok.</response>
     [HttpGet("events")]
+    [Authorize(Policy = AdminPolicy)]
     public Task<ActionResult<Result<IList<ThemeEventViewModel>>>> GetThemeEvents() => ResultToActionAsync(Mediator.Send(new GetThemeEventsQuery()));
 
     /// <summary>
