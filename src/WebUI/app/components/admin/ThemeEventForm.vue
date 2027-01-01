@@ -17,6 +17,7 @@ const emit = defineEmits<{
 
 const MAX_WEAPON_SLOTS = 5
 const MAX_THEMED_ITEMS = 12
+const MAX_MULTIPLIER = 5
 
 const toInputValue = (date?: Date | string | null): string => {
   if (!date) {
@@ -103,6 +104,7 @@ const onSubmit = () => {
         <UInputNumber
           v-model="model.goldMultiplier"
           :min="1"
+          :max="MAX_MULTIPLIER"
           :step="0.1"
           size="xl"
           class="w-full"
@@ -113,6 +115,7 @@ const onSubmit = () => {
         <UInputNumber
           v-model="model.expMultiplier"
           :min="1"
+          :max="MAX_MULTIPLIER"
           :step="0.1"
           size="xl"
           class="w-full"

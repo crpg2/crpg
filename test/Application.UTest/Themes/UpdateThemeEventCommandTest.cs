@@ -307,6 +307,45 @@ public class UpdateThemeEventCommandTest : TestBase
         Assert.That(result.Errors.Select(e => e.PropertyName), Is.EqualTo(new[] { nameof(command.RequiredEquipmentSlotsMatchingTheme) }));
     }
 
+    [Test]
+    public void Should_reject_an_event_with_a_gold_multiplier_above_the_maximum()
+    {
+        // Arrange
+        var command = CreateDefaultUpdateThemeEventCommand(goldMultiplier: 5.1f, minimumThemedItemsEquipped: 1);
+
+        // Act
+        var result = new UpdateThemeEventCommand.Validator().Validate(command);
+
+        // Assert
+        Assert.That(result.Errors.Select(e => e.PropertyName), Is.EqualTo(new[] { nameof(command.GoldMultiplier) }));
+    }
+
+    [Test]
+    public void Should_reject_an_event_with_an_experience_multiplier_above_the_maximum()
+    {
+        // Arrange
+        var command = CreateDefaultUpdateThemeEventCommand(expMultiplier: 5.1f, minimumThemedItemsEquipped: 1);
+
+        // Act
+        var result = new UpdateThemeEventCommand.Validator().Validate(command);
+
+        // Assert
+        Assert.That(result.Errors.Select(e => e.PropertyName), Is.EqualTo(new[] { nameof(command.ExpMultiplier) }));
+    }
+
+    [Test]
+    public void Should_accept_an_event_with_both_multipliers_at_the_maximum()
+    {
+        // Arrange
+        var command = CreateDefaultUpdateThemeEventCommand(goldMultiplier: 5, expMultiplier: 5, minimumThemedItemsEquipped: 1);
+
+        // Act
+        var result = new UpdateThemeEventCommand.Validator().Validate(command);
+
+        // Assert
+        Assert.That(result.IsValid, Is.True);
+    }
+
     private static UpdateThemeEventCommand CreateDefaultUpdateThemeEventCommand(
             int id = 1,
             string name = "Theme event",

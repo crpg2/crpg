@@ -467,4 +467,62 @@ public class CreateThemeEventCommandTest : TestBase
         // Assert
         Assert.That(result.Errors.Select(e => e.PropertyName), Is.EqualTo(new[] { nameof(command.RequiredEquipmentSlotsMatchingTheme) }));
     }
+
+    [Test]
+    public void Should_reject_an_event_with_a_gold_multiplier_above_the_maximum()
+    {
+        // Arrange
+        var command = new CreateThemeEventCommand
+        {
+            Name = "Test",
+            GoldMultiplier = 5.1f,
+            ActiveFromUtc = DateTimeOffset.UtcNow,
+            MinimumThemedItemsEquipped = 1,
+        };
+
+        // Act
+        var result = new CreateThemeEventCommand.Validator().Validate(command);
+
+        // Assert
+        Assert.That(result.Errors.Select(e => e.PropertyName), Is.EqualTo(new[] { nameof(command.GoldMultiplier) }));
+    }
+
+    [Test]
+    public void Should_reject_an_event_with_an_experience_multiplier_above_the_maximum()
+    {
+        // Arrange
+        var command = new CreateThemeEventCommand
+        {
+            Name = "Test",
+            ExpMultiplier = 5.1f,
+            ActiveFromUtc = DateTimeOffset.UtcNow,
+            MinimumThemedItemsEquipped = 1,
+        };
+
+        // Act
+        var result = new CreateThemeEventCommand.Validator().Validate(command);
+
+        // Assert
+        Assert.That(result.Errors.Select(e => e.PropertyName), Is.EqualTo(new[] { nameof(command.ExpMultiplier) }));
+    }
+
+    [Test]
+    public void Should_accept_an_event_with_both_multipliers_at_the_maximum()
+    {
+        // Arrange
+        var command = new CreateThemeEventCommand
+        {
+            Name = "Test",
+            GoldMultiplier = 5,
+            ExpMultiplier = 5,
+            ActiveFromUtc = DateTimeOffset.UtcNow,
+            MinimumThemedItemsEquipped = 1,
+        };
+
+        // Act
+        var result = new CreateThemeEventCommand.Validator().Validate(command);
+
+        // Assert
+        Assert.That(result.IsValid, Is.True);
+    }
 }

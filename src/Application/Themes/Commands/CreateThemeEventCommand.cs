@@ -38,8 +38,8 @@ public record CreateThemeEventCommand : IMediatorRequest<ThemeEventViewModel>
                 .NotEmpty().WithMessage("Theme name is required.")
                 .MaximumLength(100).WithMessage("Theme name cannot exceed 100 characters.");
 
-            RuleFor(r => r.GoldMultiplier).GreaterThanOrEqualTo(1);
-            RuleFor(r => r.ExpMultiplier).GreaterThanOrEqualTo(1);
+            RuleFor(r => r.GoldMultiplier).InclusiveBetween(1, ThemeEvent.MaxMultiplier);
+            RuleFor(r => r.ExpMultiplier).InclusiveBetween(1, ThemeEvent.MaxMultiplier);
 
             RuleFor(r => r.ActiveFromUtc)
                 .NotEmpty()

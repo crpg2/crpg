@@ -10,6 +10,9 @@ public class ThemeEvent : AuditableEntity
     /// <summary>The number of those slots that can hold a weapon or a banner.</summary>
     public const int MaxThemedWeapons = 5;
 
+    /// <summary>The highest gold or experience multiplier an event can give.</summary>
+    public const float MaxMultiplier = 5;
+
     public ThemeEvent(
             string name,
             float goldMultiplier,

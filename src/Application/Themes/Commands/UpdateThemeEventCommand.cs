@@ -33,8 +33,8 @@ public class UpdateThemeEventCommand : IMediatorRequest<ThemeEventViewModel>
                 .NotEmpty().WithMessage("Theme event name is required.")
                 .MaximumLength(100).WithMessage("Theme event name cannot exceed 100 characters.");
 
-            RuleFor(t => t.GoldMultiplier).GreaterThanOrEqualTo(1);
-            RuleFor(t => t.ExpMultiplier).GreaterThanOrEqualTo(1);
+            RuleFor(t => t.GoldMultiplier).InclusiveBetween(1, ThemeEvent.MaxMultiplier);
+            RuleFor(t => t.ExpMultiplier).InclusiveBetween(1, ThemeEvent.MaxMultiplier);
 
             RuleFor(t => t.ActiveFromUtc)
                 .NotEmpty()
