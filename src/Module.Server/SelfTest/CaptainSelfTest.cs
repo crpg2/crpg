@@ -811,6 +811,8 @@ internal static class CaptainSelfTest
         mission.KillAgentCheat(GetBots(peer).First(b => b.Formation == formations[1].formation));
         Report(peer.BotsUnderControlAlive == aliveBefore - 1 && peer.DeathCount == deathsBefore + 1, "deaths are counted in all formations",
             $"{aliveBefore} -> {peer.BotsUnderControlAlive} alive, {deathsBefore} -> {peer.DeathCount} deaths");
+        Report(peer.ControlledFormation == formations[0].formation, "captain keeps their formation when a bot of another one dies",
+            $"{formations[0].formation.Index} -> {peer.ControlledFormation?.Index}");
 
         // The captain continues in another formation once theirs is dead.
         foreach (Agent bot in GetBots(peer).Where(b => b.Formation == peer.ControlledFormation))
@@ -826,8 +828,10 @@ internal static class CaptainSelfTest
         }
 
         Agent? newAgent = peer.ControlledAgent;
+        string character = newAgent == deadAgent ? "dead captain" : $"new character in formation {newAgent?.Formation?.Index}";
+        string soldiersLeft = $"{formations[0].formation.CountOfUnits} soldiers left in formation {formations[0].formation.Index}";
         Report(newAgent != null && newAgent != deadAgent && newAgent.Formation == peer.ControlledFormation && newAgent.Formation != formations[0].formation,
-            "dead captain continues in another formation");
+            "dead captain continues in another formation", $"{character}, controlled formation {peer.ControlledFormation?.Index}, {soldiersLeft}");
         Report(newAgent != null && formations.Where(f => f.formation.CountOfUnits > 0).All(f => f.formation.PlayerOwner == newAgent),
             "still commands all the formations");
 
