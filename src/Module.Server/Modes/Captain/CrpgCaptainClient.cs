@@ -140,14 +140,17 @@ internal class CrpgCaptainClient : CrpgBattleClient
 
     private void HandleUpdateCaptainBotNames(UpdateCaptainBotNames message)
     {
-        if (message.Captain == null)
+        MissionPeer? missionPeer = message.Captain?.GetComponent<MissionPeer>();
+        if (missionPeer == null)
         {
             return;
         }
 
+        // Players can hide the names of strangers in the options of the game, so what strangers write is hidden too.
+        bool isCaptainNameHidden = missionPeer.DisplayedName != missionPeer.Name;
         foreach (var (formationNumber, name, troopType) in message.Names)
         {
-            _botNames[(message.Captain.VirtualPlayer, formationNumber)] = name.Length == 0
+            _botNames[(message.Captain!.VirtualPlayer, formationNumber)] = name.Length == 0 || isCaptainNameHidden
                 ? CaptainBots.GetTroopName(troopType)
                 : new TextObject("{=!}" + name);
         }
@@ -180,7 +183,9 @@ internal class CrpgCaptainClient : CrpgBattleClient
         {
             // The captain's own character, that the AI moves while they play a subcaptain.
             MissionPeer? missionPeer = captain.GetComponent<MissionPeer>();
-            return missionPeer == null ? null : new TextObject("{=!}" + missionPeer.DisplayedName);
+            return missionPeer == null
+                ? null
+                : new TextObject("{=!}" + missionPeer.DisplayedName.Replace("{", string.Empty).Replace("}", string.Empty));
         }
 
         return _botNames.TryGetValue((captain, formationNumber.Value), out TextObject? name) ? name : null;

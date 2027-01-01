@@ -40,18 +40,18 @@ internal static class CaptainBots
     }
 
     /// <summary>
-    /// What the bots made from a preset are called in the game. Empty if the player didn't rename the preset, see
-    /// <see cref="GetTroopName"/>. Players write these names, so the characters that the game interprets in its texts, and the
-    /// invisible ones, are removed.
+    /// What the bots made from a preset are called in the game. Empty if the player didn't rename the preset or if nothing readable
+    /// is left, see <see cref="GetTroopName"/>. Players write these names, so the characters that the game interprets in its texts,
+    /// the invisible ones and the emojis are removed.
     /// </summary>
     public static string GetName(string presetName)
     {
-        if (DefaultNameRegex.IsMatch(presetName))
+        string name = Regex.Replace(presetName, @"[{}<>\p{C}]", string.Empty).Trim();
+        if (DefaultNameRegex.IsMatch(name) || !name.Any(char.IsLetterOrDigit))
         {
             return string.Empty;
         }
 
-        string name = Regex.Replace(presetName, @"[{}<>\p{C}]", string.Empty);
         return name.Length <= NameMaxLength
             ? name
             : name.Substring(0, NameMaxLength - CutNameEnd.Length).TrimEnd() + CutNameEnd;
