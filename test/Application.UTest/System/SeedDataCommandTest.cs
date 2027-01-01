@@ -417,6 +417,22 @@ public class SeedDataCommandTest : TestBase
         Assert.That(newItem.Themes, Is.Empty);
     }
 
+    [Test]
+    public async Task Should_keep_the_themes_of_an_item_that_is_updated()
+    {
+        // Arrange
+        ArrangeDb.Items.Add(CreateDefaultItem(baseId: "crpg_voulge_v2", themes: [new Theme("roman")]));
+        await ArrangeDb.SaveChangesAsync();
+        var handler = CreateSeedDataCommandHandler(itemsSource: CreateItemsSource("crpg_voulge_v2"));
+
+        // Act
+        await handler.Handle(new SeedDataCommand(), CancellationToken.None);
+
+        // Assert
+        var item = await AssertDb.Items.Include(i => i.Themes).SingleAsync();
+        Assert.That(item.Themes.Select(t => t.Name), Is.EqualTo(new[] { "roman" }));
+    }
+
     private static Item CreateDefaultItem(string baseId = "crpg_item_v1", List<Theme>? themes = null) => new()
     {
         Id = $"{baseId}_h0",

@@ -21,7 +21,6 @@ using Crpg.Domain.Entities.Restrictions;
 using Crpg.Domain.Entities.Servers;
 using Crpg.Domain.Entities.Settlements;
 using Crpg.Domain.Entities.Terrains;
-using Crpg.Domain.Entities.Themes;
 using Crpg.Domain.Entities.Users;
 using Crpg.Sdk.Abstractions;
 using Microsoft.EntityFrameworkCore;
@@ -2814,8 +2813,6 @@ public record SeedDataCommand : IMediatorRequest
                 .Include(i => i.Themes)
                 .AsSplitQuery()
                 .ToDictionaryAsync(i => i.Id, cancellationToken);
-            var dbThemesById = await _db.Themes.ToDictionaryAsync(t => t.Id, cancellationToken);
-            var themes = new Dictionary<int, Theme>(dbThemesById);
 
             var themesByReworkedItemFamily = dbItemsById.Values
                 .Where(i => !itemsById.ContainsKey(i.Id))
@@ -2823,11 +2820,11 @@ public record SeedDataCommand : IMediatorRequest
 
             foreach (ItemCreation item in itemsById.Values)
             {
-                Item itemToCreate = ItemCreationToItem(item, themes);
+                Item itemToCreate = ItemCreationToItem(item);
                 if (!dbItemsById.ContainsKey(item.Id))
                 {
                     var previousThemes = themesByReworkedItemFamily[GetBaseIdWithoutVersion(item.BaseId)].SelectMany(t => t);
-                    itemToCreate.Themes = itemToCreate.Themes.Union(previousThemes).ToList();
+                    itemToCreate.Themes = previousThemes.Distinct().ToList();
                 }
 
                 CreateOrUpdateItem(dbItemsById, itemToCreate);
@@ -2869,16 +2866,6 @@ public record SeedDataCommand : IMediatorRequest
                 dbItem.PrimaryWeapon = item.PrimaryWeapon;
                 dbItem.SecondaryWeapon = item.SecondaryWeapon;
                 dbItem.TertiaryWeapon = item.TertiaryWeapon;
-                // Preserve themes already on the item (e.g. tagged through the API). Only add themes coming from the
-                // items source that aren't present yet; never remove. Themes are dropped only when the item is removed
-                // without being replaced by a new version.
-                foreach (var theme in item.Themes)
-                {
-                    if (dbItem.Themes.All(t => t.Id != theme.Id))
-                    {
-                        dbItem.Themes.Add(theme);
-                    }
-                }
             }
             else
             {
@@ -2901,7 +2888,7 @@ public record SeedDataCommand : IMediatorRequest
             }
         }
 
-        private Item ItemCreationToItem(ItemCreation item, Dictionary<int, Theme> themes)
+        private Item ItemCreationToItem(ItemCreation item)
         {
             Item res = new()
             {
@@ -2917,7 +2904,6 @@ public record SeedDataCommand : IMediatorRequest
                 Requirement = item.Requirement,
                 Flags = item.Flags,
                 Enabled = true,
-                Themes = new(),
             };
 
             if (item.Armor != null)
@@ -2961,32 +2947,7 @@ public record SeedDataCommand : IMediatorRequest
                 res.TertiaryWeapon = IteamWeaponComponentFromViewModel(item.Weapons[2]);
             }
 
-            if (item.Themes != null && item.Themes.Count > 0)
-            {
-                res.Themes.AddRange(CreateThemesForItem(item, themes));
-            }
-
             return res;
-        }
-
-        private static List<Theme> CreateThemesForItem(ItemCreation item, Dictionary<int, Theme> themeInstances)
-        {
-            var themes = new List<Theme>();
-            foreach (var themeVm in item.Themes)
-            {
-                if (themeInstances.TryGetValue(themeVm.Id, out var existingTheme))
-                {
-                    themes.Add(existingTheme);
-                }
-                else
-                {
-                    var newTheme = new Theme(themeVm.Name) { Id = themeVm.Id };
-                    themeInstances[themeVm.Id] = newTheme;
-                    themes.Add(newTheme);
-                }
-            }
-
-            return themes;
         }
 
         private ItemWeaponComponent IteamWeaponComponentFromViewModel(ItemWeaponComponentViewModel weaponComponent)
