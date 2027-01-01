@@ -55,6 +55,7 @@ internal class CrpgConstants
     public int CaptainDeploymentReadyPercentage { get; set; }
     public float CaptainDeploymentMinTeamsDistance { get; set; }
     public float CaptainDeploymentMinTeamsDistanceRatio { get; set; }
+    public float CaptainFlagSpawnTime { get; set; }
     public float CaptainFlagHoldDuration { get; set; }
     public float CaptainBotStrengthPerArmor { get; set; }
     public float CaptainMainWeaponMinWorth { get; set; }

@@ -22,7 +22,7 @@ crpg_controlled_bots_count 200
 crpg_captain_deployment_duration 150
 RoundTotal 10
 MapTimeLimit 8
-RoundTimeLimit 300
+RoundTimeLimit 600
 WarmupTimeLimitInSeconds 60
 crpg_happy_hours 19:00-23:00,Central European Standard Time
 start_game
