@@ -6,12 +6,11 @@ using Crpg.Application.Items.Models;
 using Crpg.Application.Items.Queries;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.OutputCaching;
 
 namespace Crpg.WebApi.Controllers;
 
 [Authorize(Policy = UserPolicy)]
-public class ItemsController(IOutputCacheStore outputCacheStore) : BaseController
+public class ItemsController : BaseController
 {
     /// <summary>
     /// Gets all enabled items of rank 0.
@@ -77,12 +76,10 @@ public class ItemsController(IOutputCacheStore outputCacheStore) : BaseControlle
     /// <response code="404">Item or theme not found.</response>
     [Authorize(Policy = AdminPolicy)]
     [HttpPut("{baseId}/themes")]
-    public async Task<ActionResult<Result<ItemViewModel>>> SetItemThemes([FromRoute] string baseId, [FromBody] SetItemThemesCommand req)
+    public Task<ActionResult<Result<ItemViewModel>>> SetItemThemes([FromRoute] string baseId, [FromBody] SetItemThemesCommand req)
     {
         req = req with { BaseId = baseId };
-        var result = await ResultToActionAsync(Mediator.Send(req));
-        await EvictActiveThemeEventsCacheAsync();
-        return result;
+        return ResultToActionAsync(Mediator.Send(req));
     }
 
     /// <summary>
@@ -94,12 +91,7 @@ public class ItemsController(IOutputCacheStore outputCacheStore) : BaseControlle
     /// <response code="404">An item or theme was not found.</response>
     [Authorize(Policy = AdminPolicy)]
     [HttpPut("themes")]
-    public async Task<ActionResult> AddThemesToItems([FromBody] AddThemesToItemsCommand req)
-    {
-        var result = await ResultToActionAsync(Mediator.Send(req));
-        await EvictActiveThemeEventsCacheAsync();
-        return result;
-    }
+    public Task<ActionResult> AddThemesToItems([FromBody] AddThemesToItemsCommand req) => ResultToActionAsync(Mediator.Send(req));
 
     /// <summary>
     /// Removes a set of themes from several item families at once (each BaseId covers all its rank variants),
@@ -110,12 +102,5 @@ public class ItemsController(IOutputCacheStore outputCacheStore) : BaseControlle
     /// <response code="404">An item or theme was not found.</response>
     [Authorize(Policy = AdminPolicy)]
     [HttpDelete("themes")]
-    public async Task<ActionResult> RemoveThemesFromItems([FromBody] RemoveThemesFromItemsCommand req)
-    {
-        var result = await ResultToActionAsync(Mediator.Send(req));
-        await EvictActiveThemeEventsCacheAsync();
-        return result;
-    }
-
-    private Task EvictActiveThemeEventsCacheAsync() => outputCacheStore.EvictByTagAsync(ActiveThemeEventsCacheTag, CancellationToken.None).AsTask();
+    public Task<ActionResult> RemoveThemesFromItems([FromBody] RemoveThemesFromItemsCommand req) => ResultToActionAsync(Mediator.Send(req));
 }
