@@ -11,6 +11,7 @@ public class ThemesRewardHelperTest
         new() { Slot = slot, UserItem = new CrpgUserItem { ItemId = itemId } };
 
     private static ThemeEvent ThemeEvent(
+        string name = "Viking week",
         float expMultiplier = 2f,
         float goldMultiplier = 2f,
         int minimumThemedItemsEquipped = 0,
@@ -18,6 +19,7 @@ public class ThemesRewardHelperTest
         List<string>? eligibleItemIds = null) =>
         new()
         {
+            Name = name,
             ExpMultiplier = expMultiplier,
             GoldMultiplier = goldMultiplier,
             MinimumThemedItemsEquipped = minimumThemedItemsEquipped,
@@ -28,7 +30,7 @@ public class ThemesRewardHelperTest
     [Test]
     public void ShouldReturnNeutralMultipliersWhenNoActiveEvents()
     {
-        var (exp, gold) = ThemesRewardHelper.GetActiveEventMultipliers(
+        var (exp, gold, _) = ThemesRewardHelper.GetThemeEventBonus(
             new List<CrpgEquippedItem>(), new List<ThemeEvent>());
 
         Assert.That(exp, Is.EqualTo(1.0f));
@@ -44,7 +46,7 @@ public class ThemesRewardHelperTest
             minimumThemedItemsEquipped: 1,
             eligibleItemIds: new() { "themed_helmet" });
 
-        var (exp, gold) = ThemesRewardHelper.GetActiveEventMultipliers(equipped, new List<ThemeEvent> { themeEvent });
+        var (exp, gold, _) = ThemesRewardHelper.GetThemeEventBonus(equipped, new List<ThemeEvent> { themeEvent });
 
         Assert.That(exp, Is.EqualTo(2f));
         Assert.That(gold, Is.EqualTo(2f));
@@ -58,7 +60,7 @@ public class ThemesRewardHelperTest
             minimumThemedItemsEquipped: 2,
             eligibleItemIds: new() { "themed_helmet" });
 
-        var (exp, gold) = ThemesRewardHelper.GetActiveEventMultipliers(equipped, new List<ThemeEvent> { themeEvent });
+        var (exp, gold, _) = ThemesRewardHelper.GetThemeEventBonus(equipped, new List<ThemeEvent> { themeEvent });
 
         Assert.That(exp, Is.EqualTo(1f));
         Assert.That(gold, Is.EqualTo(1f));
@@ -72,7 +74,7 @@ public class ThemesRewardHelperTest
             requiredSlots: new() { ThemeEquipmentSlot.Body },
             eligibleItemIds: new() { "themed_helmet" });
 
-        var (exp, gold) = ThemesRewardHelper.GetActiveEventMultipliers(equipped, new List<ThemeEvent> { themeEvent });
+        var (exp, gold, _) = ThemesRewardHelper.GetThemeEventBonus(equipped, new List<ThemeEvent> { themeEvent });
 
         Assert.That(exp, Is.EqualTo(1f));
         Assert.That(gold, Is.EqualTo(1f));
@@ -86,7 +88,7 @@ public class ThemesRewardHelperTest
             requiredSlots: new() { ThemeEquipmentSlot.Weapon, ThemeEquipmentSlot.Weapon },
             eligibleItemIds: new() { "themed_sword" });
 
-        var (exp, gold) = ThemesRewardHelper.GetActiveEventMultipliers(equipped, new List<ThemeEvent> { themeEvent });
+        var (exp, gold, _) = ThemesRewardHelper.GetThemeEventBonus(equipped, new List<ThemeEvent> { themeEvent });
 
         Assert.That(exp, Is.EqualTo(1f));
         Assert.That(gold, Is.EqualTo(1f));
@@ -104,7 +106,7 @@ public class ThemesRewardHelperTest
             requiredSlots: new() { ThemeEquipmentSlot.Weapon, ThemeEquipmentSlot.Weapon },
             eligibleItemIds: new() { "themed_sword", "themed_bow" });
 
-        var (exp, gold) = ThemesRewardHelper.GetActiveEventMultipliers(equipped, new List<ThemeEvent> { themeEvent });
+        var (exp, gold, _) = ThemesRewardHelper.GetThemeEventBonus(equipped, new List<ThemeEvent> { themeEvent });
 
         Assert.That(exp, Is.EqualTo(2f));
         Assert.That(gold, Is.EqualTo(2f));
@@ -118,7 +120,7 @@ public class ThemesRewardHelperTest
             requiredSlots: new() { ThemeEquipmentSlot.Weapon },
             eligibleItemIds: new() { "themed_banner" });
 
-        var (exp, gold) = ThemesRewardHelper.GetActiveEventMultipliers(equipped, new List<ThemeEvent> { themeEvent });
+        var (exp, gold, _) = ThemesRewardHelper.GetThemeEventBonus(equipped, new List<ThemeEvent> { themeEvent });
 
         Assert.That(exp, Is.EqualTo(2f));
         Assert.That(gold, Is.EqualTo(2f));
@@ -134,7 +136,7 @@ public class ThemesRewardHelperTest
             ThemeEvent(expMultiplier: 2f, goldMultiplier: 4f, eligibleItemIds: new() { "themed_helmet" }),
         };
 
-        var (exp, gold) = ThemesRewardHelper.GetActiveEventMultipliers(equipped, events);
+        var (exp, gold, _) = ThemesRewardHelper.GetThemeEventBonus(equipped, events);
 
         Assert.That(exp, Is.EqualTo(3f));
         Assert.That(gold, Is.EqualTo(4f));
@@ -154,9 +156,62 @@ public class ThemesRewardHelperTest
                 eligibleItemIds: new() { "themed_cuirass" }),
         };
 
-        var (exp, gold) = ThemesRewardHelper.GetActiveEventMultipliers(equipped, events);
+        var (exp, gold, _) = ThemesRewardHelper.GetThemeEventBonus(equipped, events);
 
         Assert.That(exp, Is.EqualTo(2f));
         Assert.That(gold, Is.EqualTo(2f));
+    }
+
+    [Test]
+    public void Should_name_the_event_once_when_it_gives_both_the_experience_and_the_gold_bonus()
+    {
+        // Arrange
+        var equipped = new List<CrpgEquippedItem> { Equipped(CrpgItemSlot.Head, "themed_helmet") };
+        var events = new List<ThemeEvent>
+        {
+            ThemeEvent(name: "Viking week", expMultiplier: 3f, goldMultiplier: 3f, eligibleItemIds: new() { "themed_helmet" }),
+            ThemeEvent(name: "Helmet day", expMultiplier: 2f, goldMultiplier: 2f, eligibleItemIds: new() { "themed_helmet" }),
+        };
+
+        // Act
+        var (_, _, eventNames) = ThemesRewardHelper.GetThemeEventBonus(equipped, events);
+
+        // Assert
+        Assert.That(eventNames, Is.EqualTo(new[] { "Viking week" }));
+    }
+
+    [Test]
+    public void Should_name_both_events_when_experience_and_gold_bonuses_come_from_different_events()
+    {
+        // Arrange
+        var equipped = new List<CrpgEquippedItem> { Equipped(CrpgItemSlot.Head, "themed_helmet") };
+        var events = new List<ThemeEvent>
+        {
+            ThemeEvent(name: "Viking week", expMultiplier: 3f, goldMultiplier: 1.5f, eligibleItemIds: new() { "themed_helmet" }),
+            ThemeEvent(name: "Helmet day", expMultiplier: 2f, goldMultiplier: 4f, eligibleItemIds: new() { "themed_helmet" }),
+        };
+
+        // Act
+        var (_, _, eventNames) = ThemesRewardHelper.GetThemeEventBonus(equipped, events);
+
+        // Assert
+        Assert.That(eventNames, Is.EqualTo(new[] { "Viking week", "Helmet day" }));
+    }
+
+    [Test]
+    public void Should_not_name_an_event_that_gives_no_bonus()
+    {
+        // Arrange
+        var equipped = new List<CrpgEquippedItem> { Equipped(CrpgItemSlot.Head, "themed_helmet") };
+        var events = new List<ThemeEvent>
+        {
+            ThemeEvent(name: "Viking week", expMultiplier: 1f, goldMultiplier: 1f, eligibleItemIds: new() { "themed_helmet" }),
+        };
+
+        // Act
+        var (_, _, eventNames) = ThemesRewardHelper.GetThemeEventBonus(equipped, events);
+
+        // Assert
+        Assert.That(eventNames, Is.Empty);
     }
 }

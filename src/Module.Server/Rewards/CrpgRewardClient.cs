@@ -99,9 +99,12 @@ internal class CrpgRewardClient : MissionNetwork
                 new Color(0.48f, 0f, 1f)));
         }
 
-        if (message.ThemeEventBonus)
+        if (message.ThemeEventNames.Count != 0)
         {
-            TextObject themeEventTextObject = new("{=wRAuUAkB}You've participated in a theme event and have been given extra rewards!");
+            TextObject themeEventTextObject = new("{=jOnlkBXo}You've been given extra rewards for taking part in: {EVENTS}!", new Dictionary<string, object>
+            {
+                ["EVENTS"] = string.Join(", ", message.ThemeEventNames),
+            });
             InformationManager.DisplayMessage(
                 new InformationMessage(themeEventTextObject.ToString(),
                 new Color(46, 204, 113)));

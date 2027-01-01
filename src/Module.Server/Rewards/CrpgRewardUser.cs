@@ -11,7 +11,7 @@ internal sealed class CrpgRewardUser : GameNetworkMessage
 
     public CrpgUserEffectiveReward Reward { get; set; } = null!;
     public bool Valour { get; set; }
-    public bool ThemeEventBonus { get; set; }
+    public List<string> ThemeEventNames { get; set; } = new();
     public bool LowPopulation { get; set; }
     public int RepairCost { get; set; }
     public int Compensation { get; set; }
@@ -23,7 +23,12 @@ internal sealed class CrpgRewardUser : GameNetworkMessage
         WriteIntToPacket(Reward.Experience, Int32CompressionInfo);
         WriteBoolToPacket(Reward.LevelUp);
         WriteBoolToPacket(Valour);
-        WriteBoolToPacket(ThemeEventBonus);
+        WriteIntToPacket(ThemeEventNames.Count, Int32CompressionInfo);
+        foreach (string themeEventName in ThemeEventNames)
+        {
+            WriteStringToPacket(themeEventName);
+        }
+
         WriteBoolToPacket(LowPopulation);
         WriteIntToPacket(RepairCost, Int32CompressionInfo);
         WriteIntToPacket(Compensation, Int32CompressionInfo);
@@ -42,7 +47,12 @@ internal sealed class CrpgRewardUser : GameNetworkMessage
         bool levelUp = ReadBoolFromPacket(ref bufferReadValid);
         Reward = new CrpgUserEffectiveReward { Gold = gold, Experience = experience, LevelUp = levelUp };
         Valour = ReadBoolFromPacket(ref bufferReadValid);
-        ThemeEventBonus = ReadBoolFromPacket(ref bufferReadValid);
+        int themeEventNames = ReadIntFromPacket(Int32CompressionInfo, ref bufferReadValid);
+        for (int i = 0; i < themeEventNames; i += 1)
+        {
+            ThemeEventNames.Add(ReadStringFromPacket(ref bufferReadValid));
+        }
+
         LowPopulation = ReadBoolFromPacket(ref bufferReadValid);
         RepairCost = ReadIntFromPacket(Int32CompressionInfo, ref bufferReadValid);
         Compensation = ReadIntFromPacket(Int32CompressionInfo, ref bufferReadValid);

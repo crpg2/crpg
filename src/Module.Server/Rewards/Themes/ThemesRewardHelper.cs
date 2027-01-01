@@ -5,10 +5,12 @@ namespace Crpg.Module.Rewards.Themes;
 
 internal static class ThemesRewardHelper
 {
-    internal static (float expMultiplier, float goldMultiplier) GetActiveEventMultipliers(IList<CrpgEquippedItem> playerEquippedItems, List<ThemeEvent> activeThemeEvents)
+    internal static (float expMultiplier, float goldMultiplier, List<string> eventNames) GetThemeEventBonus(IList<CrpgEquippedItem> playerEquippedItems, List<ThemeEvent> activeThemeEvents)
     {
         float currentHighestEventExpMultiplier = 1.0f;
         float currentHighestEventGoldMultiplier = 1.0f;
+        string? expEventName = null;
+        string? goldEventName = null;
 
         foreach (var themeEvent in activeThemeEvents)
         {
@@ -19,16 +21,19 @@ internal static class ThemesRewardHelper
                 if (themeEvent.ExpMultiplier > currentHighestEventExpMultiplier)
                 {
                     currentHighestEventExpMultiplier = themeEvent.ExpMultiplier;
+                    expEventName = themeEvent.Name;
                 }
 
                 if (themeEvent.GoldMultiplier > currentHighestEventGoldMultiplier)
                 {
                     currentHighestEventGoldMultiplier = themeEvent.GoldMultiplier;
+                    goldEventName = themeEvent.Name;
                 }
             }
         }
 
-        return (currentHighestEventExpMultiplier, currentHighestEventGoldMultiplier);
+        var eventNames = new[] { expEventName, goldEventName }.OfType<string>().Distinct().ToList();
+        return (currentHighestEventExpMultiplier, currentHighestEventGoldMultiplier, eventNames);
     }
 
     private static bool PlayerIsEligibleForThemeEvent(ThemeEvent themeEvent, List<CrpgItemSlot> playerSlotsWithEligibleItemEquipped)
