@@ -13,6 +13,7 @@ using Crpg.Domain.Entities.Restrictions;
 using Crpg.Domain.Entities.Servers;
 using Crpg.Domain.Entities.Settlements;
 using Crpg.Domain.Entities.Terrains;
+using Crpg.Domain.Entities.Themes;
 using Crpg.Domain.Entities.Users;
 using Crpg.Sdk.Abstractions;
 using Microsoft.EntityFrameworkCore;
@@ -75,7 +76,8 @@ public static class DependencyInjection
                                 .MapEnum<NotificationType>()
                                 .MapEnum<QuestAggregationType>()
                                 .MapEnum<QuestType>()
-                                .MapEnum<TerrainType>())
+                                .MapEnum<TerrainType>()
+                                .MapEnum<ThemeEquipmentSlot>())
                     .UseSnakeCaseNamingConvention();
 
                 // TODO: FIXME: https://github.com/dotnet/efcore/issues/35110
