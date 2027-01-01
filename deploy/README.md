@@ -76,13 +76,16 @@ To deploy from a new PC:
 - if the WSL distro has another name than `crpg`, add `-WslDistro <name>`
 
 To run it without typing the passphrase of your SSH key, for example from a script, load the key into an agent in WSL and
-pass its socket:
+leave that window open:
 
-```powershell
-$env:SSH_AUTH_SOCK = "/home/<user>/.ssh/agent.sock"
-$env:WSLENV = "SSH_AUTH_SOCK"
-.\script\patch.ps1 -Beta
+```bash
+rm -f ~/.ssh/agent.sock
+ssh-agent -a ~/.ssh/agent.sock
+SSH_AUTH_SOCK=~/.ssh/agent.sock ssh-add
 ```
+
+`patch.ps1` and `beta-servers.ps1` use that socket. For another one, pass it in `SSH_AUTH_SOCK`, with `WSLENV` set to
+`SSH_AUTH_SOCK`.
 
 `-CheckOnly` does everything except deploying: it exports, builds, gets the missing assets and runs the checks.
 
