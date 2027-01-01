@@ -45,6 +45,7 @@ internal class CaptainFlagMarkerVm : MissionFlagMarkerTargetVM
     {
         SetOwner(owner);
         HasArrow = !UpdatePosition(camera);
+        FlagProgress = TargetFlag.GetFlagProgress();
         Distance = 0;
         IsEnabled = true;
     }
@@ -55,6 +56,7 @@ internal class CaptainFlagMarkerVm : MissionFlagMarkerTargetVM
         SetOwner(null);
         IsEnabled = UpdatePosition(camera);
         HasArrow = false;
+        FlagProgress = 1f;
         Distance = FadedDistance;
     }
 
@@ -76,8 +78,6 @@ internal class CaptainFlagMarkerVm : MissionFlagMarkerTargetVM
     /// <returns>False if the flag is out of the screen, or too close to its edge.</returns>
     private bool UpdatePosition(Camera camera)
     {
-        FlagProgress = TargetFlag.GetFlagProgress();
-
         Vec3 position = WorldPosition;
         position.z += HeightOffset;
         Vec2 center = new(Screen.RealScreenResolutionWidth / 2f, Screen.RealScreenResolutionHeight / 2f);
