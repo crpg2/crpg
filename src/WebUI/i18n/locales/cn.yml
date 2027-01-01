@@ -831,6 +831,13 @@ captain:
   autoSave:
     saving: 正在保存…
     saved: 更改会自动保存
+    failed: 未保存：无法连接到网站。下次更改时将重试。
+    unsavedCharacteristics: 属性的更改尚未保存
+  unsaved:
+    title: 不保存就离开？
+    desc: 部分更改尚未保存，离开后将丢失。
+    stay: 留下
+    leave: 离开
   army:
     title: 你的军队
     desc: 与平均水平的机器人相比。你的机器人越强，数量就越少。具体数量还取决于其他队长。

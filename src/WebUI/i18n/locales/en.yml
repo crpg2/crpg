@@ -833,6 +833,13 @@ captain:
   autoSave:
     saving: Saving...
     saved: Changes are saved automatically
+    failed: 'Not saved: the site can''t be reached. Your next change will try again.'
+    unsavedCharacteristics: Your changes to the characteristics are not saved
+  unsaved:
+    title: Leave without saving?
+    desc: Some of your changes are not saved and will be lost.
+    stay: Stay
+    leave: Leave
   army:
     title: Your army
     desc: Compared to average bots. The better your bots, the fewer of them you lead. The exact number also depends on the other captains.

@@ -12,6 +12,7 @@ import type { SortingConfig } from '~/services/item-search-service'
 import { useMainHeader } from '~/composables/app/use-main-header'
 import { useCaptain } from '~/composables/captain/use-captain'
 import { useCaptainPresetEditor } from '~/composables/captain/use-captain-preset-editor'
+import { useConfirmUnsaved } from '~/composables/captain/use-confirm-unsaved'
 import { provideInventoryDnD } from '~/composables/character/inventory/use-inventory-dnd'
 import { useInventoryQuickEquip } from '~/composables/character/inventory/use-inventory-quick-equip'
 import { useItemDetail } from '~/composables/item/use-item-detail'
@@ -89,14 +90,18 @@ const multiplier = computed(() => computeCaptainArmyMultiplier([{
   share: 100,
 }])!)
 
-const { flush, isSaving } = useAutoSave(update, {
+const { flush, status } = useAutoSave(update, {
   saved,
   save: async (newPreset) => {
-    onSaved(newPreset, await updateCaptainPreset(presetId, newPreset))
-    await refreshPresets()
+    const savedPreset = await updateCaptainPreset(presetId, newPreset)
+    onSaved(newPreset, savedPreset)
+    presets.value = presets.value.map(p => p.id === presetId ? savedPreset : p)
   },
-  onError: restoreSaved,
+  onRefused: restoreSaved,
 })
+
+const isDeleted = ref(false)
+useConfirmUnsaved(() => !isDeleted.value && (areCharacteristicsDirty.value || status.value === 'failed'))
 
 const [onSaveCharacteristics] = useAsyncCallback(async () => {
   confirmCharacteristics()
@@ -105,6 +110,8 @@ const [onSaveCharacteristics] = useAsyncCallback(async () => {
 
 const [onDelete] = useAsyncCallback(async () => {
   await deleteCaptainPreset(presetId)
+  isDeleted.value = true
+  restoreSaved()
   await Promise.all([refreshPresets(), refreshFormations()])
   await navigateTo({ name: 'captain' })
 }, { successMessage: t('captain.preset.notify.deleted') })
@@ -112,7 +119,11 @@ const [onDelete] = useAsyncCallback(async () => {
 const tab = ref<'items' | 'characteristics'>('items')
 const tabs = computed<TabsItem[]>(() => [
   { label: t('captain.preset.items'), value: 'items' },
-  { label: t('captain.preset.characteristics'), value: 'characteristics' },
+  {
+    label: t('captain.preset.characteristics'),
+    value: 'characteristics',
+    ...(areCharacteristicsDirty.value && { icon: 'crpg:alert' }),
+  },
 ])
 
 const sortingConfig: SortingConfig = {
@@ -261,7 +272,7 @@ const sortingModel = useStorage<string>('captain-inventory-sorting', 'rank_desc'
         backdrop-blur-sm
       "
     >
-      <CaptainAutoSaveStatus v-if="tab === 'items'" :is-saving />
+      <CaptainAutoSaveStatus :status :has-unsaved-characteristics="areCharacteristicsDirty" />
 
       <AppConfirmActionPopover :title="$t('captain.preset.delete.title')" @confirm="onDelete">
         <UButton

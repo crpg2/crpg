@@ -5,6 +5,7 @@ import type { CaptainFormationSlot } from '~/models/captain'
 
 import { useMainHeader } from '~/composables/app/use-main-header'
 import { useCaptain } from '~/composables/captain/use-captain'
+import { useConfirmUnsaved } from '~/composables/captain/use-confirm-unsaved'
 import { useUser } from '~/composables/user/use-user'
 import { useUserItemsProvider } from '~/composables/user/use-user-items'
 import { useAsyncCallback } from '~/composables/utils/use-async-callback'
@@ -28,7 +29,7 @@ const { t } = useI18n()
 const { user } = useUser()
 const { data: userItems } = useUserItemsProvider()
 const { mainHeaderHeight } = useMainHeader()
-const { presets, refreshPresets, formations, refreshFormations } = useCaptain()
+const { presets, refreshPresets, formations } = useCaptain()
 
 const presetViews = computed(() => presets.value.map((preset) => {
   const items = preset.items.map((equippedItem) => {
@@ -41,16 +42,16 @@ const presetViews = computed(() => presets.value.map((preset) => {
 
 const slots = ref<CaptainFormationSlot[]>(createCaptainFormationSlots(formations.value))
 const scaledSlots = computed(() => scaleShares(slots.value))
-const { isSaving } = useAutoSave(computed(() => getUsedCaptainFormations(scaledSlots.value)), {
+const { status } = useAutoSave(computed(() => getUsedCaptainFormations(scaledSlots.value)), {
   saved: formations,
   save: async (newFormations) => {
-    await updateCaptainFormations(newFormations)
-    await refreshFormations()
+    formations.value = await updateCaptainFormations(newFormations)
   },
-  onError: () => {
+  onRefused: () => {
     slots.value = createCaptainFormationSlots(formations.value)
   },
 })
+useConfirmUnsaved(() => status.value === 'failed')
 
 const armyMultiplier = computed(() => computeCaptainArmyMultiplier(
   getUsedCaptainFormations(scaledSlots.value).map(({ captainPresetId, share }) => ({
@@ -147,7 +148,7 @@ const [onCreatePreset] = useAsyncCallback(async () => {
 
           <template #footer>
             <div class="flex items-center justify-between gap-3">
-              <CaptainAutoSaveStatus :is-saving />
+              <CaptainAutoSaveStatus :status />
               <UButton
                 variant="outline"
                 color="neutral"

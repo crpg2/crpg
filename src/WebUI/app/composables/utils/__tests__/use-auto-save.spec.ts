@@ -13,8 +13,8 @@ vi.mock('vue-router', () => ({
 const setup = () => {
   const value = ref(0)
   const saved = ref(0)
-  const requests: { value: number, succeed: () => void, fail: () => void }[] = []
-  const onError = vi.fn(() => {
+  const requests: { value: number, succeed: (savedValue?: number) => void, refuse: () => void, disconnect: () => void }[] = []
+  const onRefused = vi.fn(() => {
     value.value = saved.value
   })
   const autoSave = useAutoSave(value, {
@@ -22,20 +22,21 @@ const setup = () => {
     save: newValue => new Promise<void>((resolve, reject) => {
       requests.push({
         value: newValue,
-        succeed: () => {
-          saved.value = newValue
+        succeed: (savedValue = newValue) => {
+          saved.value = savedValue
           resolve()
         },
-        fail: () => reject(new Error('refused')),
+        refuse: () => reject(Object.assign(new Error('refused'), { statusCode: 400 })),
+        disconnect: () => reject(new Error('no response')),
       })
     }),
-    onError,
+    onRefused,
   })
   const change = async (newValue: number) => {
     value.value = newValue
     await nextTick()
   }
-  return { ...autoSave, value, requests, onError, change }
+  return { ...autoSave, value, requests, onRefused, change }
 }
 
 describe('useAutoSave', () => {
@@ -48,7 +49,7 @@ describe('useAutoSave', () => {
   })
 
   it('saves once after several quick changes', async () => {
-    const { change, requests, isSaving } = setup()
+    const { change, requests, status } = setup()
 
     await change(1)
     await change(2)
@@ -56,11 +57,11 @@ describe('useAutoSave', () => {
 
     await vi.advanceTimersByTimeAsync(500)
     expect(requests.map(r => r.value)).toEqual([2])
-    expect(isSaving.value).toBe(true)
+    expect(status.value).toBe('saving')
 
     requests[0]!.succeed()
     await vi.advanceTimersByTimeAsync(0)
-    expect(isSaving.value).toBe(false)
+    expect(status.value).toBe('saved')
   })
 
   it('sends changes made during a request after it', async () => {
@@ -87,15 +88,46 @@ describe('useAutoSave', () => {
   })
 
   it('goes back to the saved value when the API refuses the new one', async () => {
-    const { change, value, requests, onError } = setup()
+    const { change, value, requests, onRefused, status } = setup()
 
     await change(1)
     await vi.advanceTimersByTimeAsync(500)
-    requests[0]!.fail()
+    requests[0]!.refuse()
     await vi.advanceTimersByTimeAsync(1000)
 
-    expect(onError).toHaveBeenCalledOnce()
+    expect(onRefused).toHaveBeenCalledOnce()
     expect(value.value).toBe(0)
+    expect(status.value).toBe('saved')
+    expect(requests).toHaveLength(1)
+  })
+
+  it('keeps the new value when the API can not be reached, and tries again at the next change', async () => {
+    const { change, value, requests, onRefused, status } = setup()
+
+    await change(1)
+    await vi.advanceTimersByTimeAsync(500)
+    requests[0]!.disconnect()
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(onRefused).not.toHaveBeenCalled()
+    expect(value.value).toBe(1)
+    expect(status.value).toBe('failed')
+
+    await change(2)
+    await vi.advanceTimersByTimeAsync(500)
+    requests[1]!.succeed()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(requests.map(r => r.value)).toEqual([1, 2])
+    expect(status.value).toBe('saved')
+  })
+
+  it('does not send back what the API changed', async () => {
+    const { change, value, requests } = setup()
+
+    await change(1)
+    await vi.advanceTimersByTimeAsync(500)
+    value.value = 5
+    requests[0]!.succeed(5)
+    await vi.advanceTimersByTimeAsync(1000)
     expect(requests).toHaveLength(1)
   })
 
@@ -104,7 +136,7 @@ describe('useAutoSave', () => {
 
     await change(1)
     const saving = expect(flush()).rejects.toThrow('refused')
-    requests[0]!.fail()
+    requests[0]!.refuse()
     await saving
   })
 
