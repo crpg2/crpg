@@ -13,8 +13,10 @@ public class CrpgEndOfRoundVm : ViewModel
 {
     private readonly MissionScoreboardComponent _scoreboardComponent;
     private readonly IRoundComponent _multiplayerRoundComponent;
+    private readonly CrpgCustomTeamBannersAndNamesClient? _customBanners;
     private readonly string _victoryText;
     private readonly string _defeatText;
+    private readonly string _drawText;
     private readonly TextObject _roundEndReasonAllyTeamSideDepletedTextObject;
     private readonly TextObject _roundEndReasonEnemyTeamSideDepletedTextObject;
     private readonly TextObject _roundEndReasonAllyTeamRoundTimeEndedTextObject;
@@ -27,6 +29,9 @@ public class CrpgEndOfRoundVm : ViewModel
     private string _description = string.Empty;
     private string _cultureId = string.Empty;
     private bool _isRoundWinner;
+    private bool _isAllyLoser;
+    private bool _isEnemyLoser;
+    private BattleSideEnum _allyBannerSide = BattleSideEnum.None;
     private MultiplayerEndOfRoundSideVM _attackerSide = null!;
     private MultiplayerEndOfRoundSideVM _defenderSide = null!;
     private BannerImageIdentifierVM? _allyBanner;
@@ -39,6 +44,7 @@ public class CrpgEndOfRoundVm : ViewModel
         _multiplayerRoundComponent = multiplayerRoundComponent;
         _victoryText = new TextObject("{=RCuCoVgd}ROUND WON").ToString();
         _defeatText = new TextObject("{=Dbkx4v90}ROUND LOST").ToString();
+        _drawText = new TextObject("{=rprmZL6q}Round Draw").ToString();
         _roundEndReasonAllyTeamSideDepletedTextObject = new TextObject("{=9M4G8DDd}Your team was wiped out");
         _roundEndReasonEnemyTeamSideDepletedTextObject =
             new TextObject("{=jPXglGWT}Enemy team was wiped out");
@@ -65,10 +71,10 @@ public class CrpgEndOfRoundVm : ViewModel
 
         AttackerSide = new MultiplayerEndOfRoundSideVM();
         DefenderSide = new MultiplayerEndOfRoundSideVM();
-        var customBanners = Mission.Current.GetMissionBehavior<CrpgCustomTeamBannersAndNamesClient>();
-        if (customBanners != null)
+        _customBanners = Mission.Current.GetMissionBehavior<CrpgCustomTeamBannersAndNamesClient>();
+        if (_customBanners != null)
         {
-            customBanners.BannersChanged += HandleBannerChange;
+            _customBanners.BannersChanged += HandleBannerChange;
         }
     }
 
@@ -83,6 +89,16 @@ public class CrpgEndOfRoundVm : ViewModel
         NetworkCommunicator myPeer = GameNetwork.MyPeer;
         MissionPeer missionPeer = myPeer.GetComponent<MissionPeer>();
         BattleSideEnum allyBattleSide = missionPeer.Team?.Side ?? BattleSideEnum.None;
+
+        // The player can have changed team since the banners were received.
+        if (GetAllyBannerSide() != _allyBannerSide)
+        {
+            UpdateBanners();
+        }
+
+        BattleSideEnum winner = _multiplayerRoundComponent.RoundWinner;
+        IsAllyLoser = winner != BattleSideEnum.None && winner != GetAllyBannerSide();
+        IsEnemyLoser = winner != BattleSideEnum.None && winner == GetAllyBannerSide();
 
         BattleSideEnum battleSideEnum = allyBattleSide == BattleSideEnum.Attacker
             ? BattleSideEnum.Defender
@@ -132,6 +148,8 @@ public class CrpgEndOfRoundVm : ViewModel
             else
             {
                 flag = true;
+                IsRoundWinner = false;
+                Title = _drawText;
             }
 
             RoundEndReason roundEndReason = _multiplayerRoundComponent.RoundEndReason;
@@ -162,10 +180,32 @@ public class CrpgEndOfRoundVm : ViewModel
         }
     }
 
+    private static BattleSideEnum GetAllyBannerSide()
+    {
+        // Spectators see the banner of the defenders on the side of the allies.
+        return GameNetwork.MyPeer.GetComponent<MissionPeer>()?.Team?.Side == BattleSideEnum.Attacker
+            ? BattleSideEnum.Attacker
+            : BattleSideEnum.Defender;
+    }
+
     private void HandleBannerChange(string attackerBanner, string defenderBanner, string attackerName, string defenderName)
     {
-        AllyBanner = new(GameNetwork.MyPeer.GetComponent<MissionPeer>()?.Team?.Side == BattleSideEnum.Attacker ? new Banner(attackerBanner) : new Banner(defenderBanner), true);
-        EnemyBanner = new(GameNetwork.MyPeer.GetComponent<MissionPeer>()?.Team?.Side == BattleSideEnum.Attacker ? new Banner(defenderBanner) : new Banner(attackerBanner), true);
+        UpdateBanners();
+    }
+
+    private void UpdateBanners()
+    {
+        if (_customBanners == null || _customBanners.AttackerBannerCode.Length == 0)
+        {
+            return;
+        }
+
+        _allyBannerSide = GetAllyBannerSide();
+        Banner attackerBanner = new(_customBanners.AttackerBannerCode);
+        Banner defenderBanner = new(_customBanners.DefenderBannerCode);
+        bool isAttacker = _allyBannerSide == BattleSideEnum.Attacker;
+        AllyBanner = new(isAttacker ? attackerBanner : defenderBanner, true);
+        EnemyBanner = new(isAttacker ? defenderBanner : attackerBanner, true);
     }
 
     [DataSourceProperty]
@@ -248,6 +288,40 @@ public class CrpgEndOfRoundVm : ViewModel
             if (value != _isRoundWinner)
             {
                 _isRoundWinner = value;
+                OnPropertyChangedWithValue(value);
+            }
+        }
+    }
+
+    [DataSourceProperty]
+    public bool IsAllyLoser
+    {
+        get
+        {
+            return _isAllyLoser;
+        }
+        set
+        {
+            if (value != _isAllyLoser)
+            {
+                _isAllyLoser = value;
+                OnPropertyChangedWithValue(value);
+            }
+        }
+    }
+
+    [DataSourceProperty]
+    public bool IsEnemyLoser
+    {
+        get
+        {
+            return _isEnemyLoser;
+        }
+        set
+        {
+            if (value != _isEnemyLoser)
+            {
+                _isEnemyLoser = value;
                 OnPropertyChangedWithValue(value);
             }
         }
