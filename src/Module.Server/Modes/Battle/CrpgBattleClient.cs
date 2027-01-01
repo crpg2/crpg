@@ -43,7 +43,7 @@ internal class CrpgBattleClient : MissionMultiplayerGameModeBaseClient, ICommand
     public override bool IsGameModeUsingCasualGold => false;
     public IEnumerable<FlagCapturePoint> AllCapturePoints => _flags;
     public bool AreMoralesIndependent => false;
-    public float FlagManipulationTime => GameType == MultiplayerGameType.Skirmish ? SkirmishFlagsRemovalTime : BattleFlagSpawnTime;
+    public virtual float FlagManipulationTime => GameType == MultiplayerGameType.Skirmish ? SkirmishFlagsRemovalTime : BattleFlagSpawnTime;
     public float FlagUnlockTime => GameType == MultiplayerGameType.Skirmish ? 0 : BattleFlagUnlockTime;
 
     public override void OnBehaviorInitialize()
@@ -238,7 +238,13 @@ internal class CrpgBattleClient : MissionMultiplayerGameModeBaseClient, ICommand
             return 0;
         }
 
-        int warningTimer = MathF.Ceiling(30.0f - timerEnd - RoundComponent.RemainingRoundTime);
+        bool hasFlagSpawnedEarly = GameType != MultiplayerGameType.Skirmish && _flags.Any(f => !f.IsDeactivated);
+        if (hasFlagSpawnedEarly)
+        {
+            return 0;
+        }
+
+        int warningTimer = MathF.Ceiling(RoundComponent.RemainingRoundTime - timerStart);
         if (!_notifiedForFlagRemoval)
         {
             _notifiedForFlagRemoval = true;

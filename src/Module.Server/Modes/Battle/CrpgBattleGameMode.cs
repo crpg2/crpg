@@ -172,7 +172,7 @@ internal class CrpgBattleGameMode : MissionBasedMultiplayerGameMode
         CrpgCaptainTopDownClient captainTopDown = new();
 #endif
         CrpgBattleClient battleClient = _gameType == MultiplayerGameType.Captain
-            ? new CrpgCaptainClient()
+            ? new CrpgCaptainClient(_constants)
             : new CrpgBattleClient(_gameType);
 #if CRPG_SERVER
         CrpgBattleServer battleServer = battleClient is CrpgCaptainClient captainClient

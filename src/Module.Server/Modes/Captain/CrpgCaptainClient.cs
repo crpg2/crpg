@@ -1,4 +1,5 @@
 using System.Reflection;
+using Crpg.Module.Common;
 using Crpg.Module.Modes.Battle;
 using NetworkMessages.FromServer;
 using TaleWorlds.Core;
@@ -24,14 +25,18 @@ internal class CrpgCaptainClient : CrpgBattleClient
     private static readonly MethodInfo WidthChangedHandler = GetOrderControllerHandler("Formation_OnWidthChanged");
     private static readonly MethodInfo UnitSpacingChangedHandler = GetOrderControllerHandler("Formation_OnUnitSpacingChanged");
 
+    private readonly CrpgConstants _constants;
     private readonly Dictionary<int, int> _formationIndexesByNumber = new();
     private CompressionInfo.Integer _nativeFormationCompressionInfo;
     private CompressionInfo.Integer _nativeBotsCountCompressionInfo;
 
-    public CrpgCaptainClient()
+    public CrpgCaptainClient(CrpgConstants constants)
         : base(MultiplayerGameType.Captain)
     {
+        _constants = constants;
     }
+
+    public override float FlagManipulationTime => _constants.CaptainFlagSpawnTime;
 
     /// <summary>
     /// On the client, index in the team of the formations of the player, by their position in the order bar, from 1.
