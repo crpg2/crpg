@@ -1,5 +1,7 @@
 ﻿using Crpg.Application.Themes.Queries;
 using Crpg.Domain.Entities.Themes;
+using Crpg.Sdk.Abstractions;
+using Moq;
 using NUnit.Framework;
 
 namespace Crpg.Application.UTest.Themes;
@@ -9,7 +11,7 @@ public class GetActiveThemeEventsQueryTest : TestBase
     [Test]
     public async Task ShouldReturnEmptyWhenNoActiveThemeEvents()
     {
-        var handler = new GetActiveThemeEventsQuery.Handler(ActDb);
+        var handler = new GetActiveThemeEventsQuery.Handler(ActDb, CreateClock(DateTime.UtcNow));
         var result = await handler.Handle(new GetActiveThemeEventsQuery(), CancellationToken.None);
 
         Assert.That(result?.Data, Is.Empty);
@@ -27,7 +29,7 @@ public class GetActiveThemeEventsQueryTest : TestBase
         ArrangeDb.ThemeEvents.AddRange(eventActiveForALimitedTime, eventActiveIndefinitely, eventThatHasntStartedYet, eventThatHasAlreadyEnded);
         await ArrangeDb.SaveChangesAsync(CancellationToken.None);
 
-        var handler = new GetActiveThemeEventsQuery.Handler(ActDb);
+        var handler = new GetActiveThemeEventsQuery.Handler(ActDb, CreateClock(now.UtcDateTime));
 
         var result = await handler.Handle(new GetActiveThemeEventsQuery(), CancellationToken.None);
 
@@ -59,6 +61,32 @@ public class GetActiveThemeEventsQueryTest : TestBase
         Assert.That(resultTwo.MinimumThemedItemsEquipped, Is.EqualTo(eventActiveIndefinitely.MinimumThemedItemsEquipped));
         Assert.That(resultTwo.EventTheme.Id, Is.EqualTo(eventActiveIndefinitely.EventTheme.Id));
         Assert.That(resultTwo.EventTheme.Name, Is.EqualTo(eventActiveIndefinitely.EventTheme.Name));
+    }
+
+    [Test]
+    public async Task Should_decide_which_events_are_active_from_the_application_clock()
+    {
+        // Arrange
+        DateTime newYear = new(2024, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        ArrangeDb.ThemeEvents.Add(CreateDefaultTheme(
+            name: "New year",
+            activeFromUtc: newYear,
+            activeUntilUtc: newYear.AddDays(1)));
+        await ArrangeDb.SaveChangesAsync();
+        var handler = new GetActiveThemeEventsQuery.Handler(ActDb, CreateClock(newYear.AddHours(1)));
+
+        // Act
+        var result = await handler.Handle(new GetActiveThemeEventsQuery(), CancellationToken.None);
+
+        // Assert
+        Assert.That(result.Data!.Select(e => e.Name), Is.EqualTo(new[] { "New year" }));
+    }
+
+    private static IDateTime CreateClock(DateTime utcNow)
+    {
+        Mock<IDateTime> dateTimeMock = new();
+        dateTimeMock.Setup(dt => dt.UtcNow).Returns(utcNow);
+        return dateTimeMock.Object;
     }
 
     private static ThemeEvent CreateDefaultTheme(

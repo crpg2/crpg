@@ -28,7 +28,7 @@ public record CreateThemeCommand : IMediatorRequest<ThemeViewModel>
         {
             var themeToAdd = new Theme(req.Name);
 
-            await db.Themes.AddAsync(themeToAdd);
+            await db.Themes.AddAsync(themeToAdd, cancellationToken);
             await db.SaveChangesAsync(cancellationToken);
 
             return new(mapper.Map<ThemeViewModel>(themeToAdd));

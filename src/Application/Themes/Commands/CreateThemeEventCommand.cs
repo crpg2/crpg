@@ -83,7 +83,7 @@ public record CreateThemeEventCommand : IMediatorRequest<ThemeEventViewModel>
                     minimumThemedItemsEquipped: req.MinimumThemedItemsEquipped ?? req.RequiredEquipmentSlotsMatchingTheme.Count,
                     theme: theme);
 
-            await db.ThemeEvents.AddAsync(themeEventToAdd);
+            await db.ThemeEvents.AddAsync(themeEventToAdd, cancellationToken);
             await db.SaveChangesAsync(cancellationToken);
 
             return new(mapper.Map<ThemeEventViewModel>(themeEventToAdd));

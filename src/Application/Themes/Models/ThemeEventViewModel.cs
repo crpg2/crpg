@@ -1,4 +1,5 @@
-﻿using AutoMapper;
+﻿using System.Text.Json.Serialization;
+using AutoMapper;
 using Crpg.Application.Common.Mappings;
 using Crpg.Domain.Entities.Themes;
 
@@ -31,6 +32,7 @@ public class ThemeEventViewModel : IMapFrom<ThemeEvent>
     /// <summary>
     /// The time where the theme stops being active. If null, the theme is active indefinitely.
     /// </summary>
+    [JsonRequired]
     public DateTimeOffset? ActiveUntilUtc { get; set; }
 
     /// <summary>

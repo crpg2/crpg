@@ -563,7 +563,7 @@ const columns = computed<TableColumn<ItemFlat>[]>(() => {
             : []),
         ])
       },
-      cell: ({ row }) => h(ItemTableMedia, { item: row.original, showTier: true, themes: row.original.themes }, {
+      cell: ({ row }) => h(ItemTableMedia, { item: row.original, showTier: true }, {
         'name-caption': () => row.original.themes?.length
           ? h(ItemThemePills, { themes: row.original.themes, max: 1 })
           : null,
