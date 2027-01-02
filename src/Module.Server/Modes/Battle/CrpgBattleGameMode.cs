@@ -4,7 +4,6 @@ using Crpg.Module.Api.Models;
 using Crpg.Module.Common.BotShooting;
 using Crpg.Module.Common.Chambers;
 using Crpg.Module.Common.ChatCommands;
-using Crpg.Module.Modes.Captain.Ai;
 #else
 using Crpg.Module.GUI;
 using Crpg.Module.GUI.AmmoQuiverChange;
@@ -189,11 +188,10 @@ internal class CrpgBattleGameMode : MissionBasedMultiplayerGameMode
             : new CrpgBattleServer(battleClient, _gameType, rewardServer);
 #endif
 
-        // Nobody drowns in captain mode, because bots walk into deep water by themselves.
         MissionBehavior[] gameTypeBehaviors = _gameType == MultiplayerGameType.Captain
 #if CRPG_SERVER
-            ? new MissionBehavior[] { captainDeployment, captainTopDown, new CrpgCaptainShootingServer(_constants), new CrpgCaptainSwimmingServer() }
-            : new MissionBehavior[] { new DrowningBehavior(), new BotShootingServer(_constants) };
+            ? new MissionBehavior[] { captainDeployment, captainTopDown, new CrpgCaptainShootingServer(_constants) }
+            : new MissionBehavior[] { new BotShootingServer(_constants) };
 #else
             ? new MissionBehavior[] { captainDeployment, captainTopDown }
             : Array.Empty<MissionBehavior>();
@@ -255,6 +253,7 @@ internal class CrpgBattleGameMode : MissionBasedMultiplayerGameMode
                     new CrpgChamberBehaviorServer(),
                     new ServerMetricsBehavior(),
                     new NotAllPlayersReadyComponent(),
+                    new BotSwimmingServer(),
                     new PopulationBasedEntityVisibilityBehavior(lobbyComponent),
                     new BreakableWeaponsBehaviorServer(),
                     new CrpgCustomTeamBannersAndNamesServer(roundController),

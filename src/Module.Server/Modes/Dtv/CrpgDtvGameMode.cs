@@ -160,7 +160,7 @@ internal class CrpgDtvGameMode : MissionBasedMultiplayerGameMode
                 new CrpgChamberBehaviorServer(),
                 new ServerMetricsBehavior(),
                 new NotAllPlayersReadyComponent(),
-                new DrowningBehavior(),
+                new BotSwimmingServer(),
                 new PopulationBasedEntityVisibilityBehavior(lobbyComponent),
                 new CrpgCommanderBehaviorServer(),
                 new FriendlyFireReportServerBehavior(), // Ctrl+M to report friendly fire

@@ -3,13 +3,13 @@ using TaleWorlds.Engine;
 using TaleWorlds.Library;
 using TaleWorlds.MountAndBlade;
 
-namespace Crpg.Module.Modes.Captain.Ai;
+namespace Crpg.Module.Common;
 
 /// <summary>
 /// Makes bots swim to where their order sends them. The AI of the game gives swimmers neither their place in the formation nor an
 /// enemy, so they would stay where they started to swim. Their order doesn't change, and the game moves them again once they stand.
 /// </summary>
-internal class CrpgCaptainSwimmingServer : MissionLogic
+internal class BotSwimmingServer : MissionLogic
 {
     /// <summary>Each bot is updated once in that many ticks.</summary>
     private const int UpdateTicks = 16;
@@ -70,16 +70,19 @@ internal class CrpgCaptainSwimmingServer : MissionLogic
         return agent.Formation?.GetReadonlyMovementOrderReference().MovementState ?? MovementOrder.MovementStateEnum.Charge;
     }
 
+    private static bool IsOnLand(Agent? agent) => agent != null && agent.IsActive() && !agent.IsInWater();
+
     /// <summary>The closest ground where the bot can stand.</summary>
-    private static WorldPosition FindBank(Agent agent, Vec2 center)
+    private WorldPosition FindBank(Agent agent, Vec2 center)
     {
-        WorldPosition position = agent.GetWorldPosition();
+        WorldPosition bank = agent.GetWorldPosition();
         for (float distance = BankDistanceStep; distance <= MaxBankDistance; distance += BankDistanceStep)
         {
             for (int i = 0; i < BankDirections; i += 1)
             {
                 Vec2 destination = center + Vec2.FromRotation(i * 2f * (float)Math.PI / BankDirections) * distance;
-                if (CaptainGround.TryGetPosition(destination, position, out WorldPosition bank, margin: 0f))
+                bank.SetVec2(destination);
+                if (CanStand(destination) && Mission.IsPositionInsideBoundaries(destination) && bank.GetNavMesh() != UIntPtr.Zero)
                 {
                     return bank;
                 }
@@ -99,7 +102,7 @@ internal class CrpgCaptainSwimmingServer : MissionLogic
         Agent.AIScriptedFrameFlags flags = agent.GetScriptedFlags();
         _swimmers.TryGetValue(agent, out Swimmer? swimmer);
 
-        // MainCaptainAi already chooses where the captain goes.
+        // Something else already chooses where the bot goes, like MainCaptainAi for captains.
         if (flags.HasAnyFlag(Agent.AIScriptedFrameFlags.GoToPosition)
             && (swimmer == null || flags.HasAnyFlag(Agent.AIScriptedFrameFlags.ConsiderRotation)))
         {
@@ -145,24 +148,38 @@ internal class CrpgCaptainSwimmingServer : MissionLogic
     private WorldPosition GetDestination(Agent agent, Swimmer swimmer)
     {
         MovementOrder.MovementStateEnum orderState = GetOrderState(agent);
-        switch (orderState)
+        if (orderState == MovementOrder.MovementStateEnum.Retreat || agent.IsRetreating())
         {
-            case MovementOrder.MovementStateEnum.Hold:
-                return agent.Formation.GetOrderPositionOfUnit(agent);
-            case MovementOrder.MovementStateEnum.Retreat:
-                return agent.GetRetreatPos();
-            case MovementOrder.MovementStateEnum.Charge:
-                if (swimmer.Enemy == null || !swimmer.Enemy.IsActive() || swimmer.Enemy.IsInWater())
-                {
-                    swimmer.Enemy = FindEnemy(agent, isInWater: false);
-                }
+            return agent.GetRetreatPos();
+        }
 
-                if (swimmer.Enemy != null)
-                {
-                    return swimmer.Enemy.GetWorldPosition();
-                }
+        // Detached soldiers have a place too, for example next to a siege engine.
+        if (agent.Formation != null && (orderState == MovementOrder.MovementStateEnum.Hold || agent.IsDetachedFromFormation))
+        {
+            WorldPosition place = agent.Formation.GetOrderPositionOfUnit(agent);
+            if (place.IsValid)
+            {
+                return place;
+            }
+        }
 
-                break;
+        if (orderState == MovementOrder.MovementStateEnum.Charge)
+        {
+            // Some bots have a target that they don't choose, like the viscount in DTV.
+            Agent? target = agent.GetTargetAgent();
+            if (IsOnLand(target) && target!.IsEnemyOf(agent))
+            {
+                swimmer.Enemy = target;
+            }
+            else if (!IsOnLand(swimmer.Enemy))
+            {
+                swimmer.Enemy = FindEnemy(agent, isInWater: false);
+            }
+
+            if (swimmer.Enemy != null)
+            {
+                return swimmer.Enemy.GetWorldPosition();
+            }
         }
 
         // Swimmers can't fight, so those who were ordered to stop get out of the water. When all the enemies swim as well, both sides

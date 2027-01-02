@@ -136,7 +136,7 @@ internal class CrpgSiegeGameMode : MissionBasedMultiplayerGameMode
                 new CrpgChamberBehaviorServer(),
                 new ServerMetricsBehavior(),
                 new NotAllPlayersReadyComponent(),
-                new DrowningBehavior(),
+                new BotSwimmingServer(),
                 new BotShootingServer(_constants),
                 new PopulationBasedEntityVisibilityBehavior(lobbyComponent),
 #else

@@ -36,7 +36,7 @@ SPAWN_FRONT, SPAWN_ROW_SPACING = 230.0, 5.0
 SPAWN_REAR = SPAWN_FRONT + (SPAWN_ROWS - 1) * SPAWN_ROW_SPACING
 
 WATER_LEVEL = 0.0
-RIVER_DEPTH = 1.1  # Chests stay above the water, or soldiers would drown.
+RIVER_DEPTH = 1.1  # Soldiers swim from 1.3 m, and can't fight there.
 FORD_DEPTH = 0.35
 BANK_HEIGHT = 1.6
 
@@ -263,7 +263,7 @@ def check(heights, vertices, faces, height_at, trees):
     slopes = np.degrees(np.arctan(np.hypot(*np.gradient(playable, scene.VERTEX_SPACING))))
     print(f"playable area {4 * HALF_WIDTH * HALF_DEPTH:.0f} m2, heights {playable.min():.1f} to {playable.max():.1f} m, "
           f"slopes 50/90/99/100%: {np.percentile(slopes, [50, 90, 99, 100]).round(1)} degrees")
-    assert playable.min() >= WATER_LEVEL - RIVER_DEPTH - 0.1, "soldiers would drown"
+    assert playable.min() >= WATER_LEVEL - RIVER_DEPTH - 0.1, "soldiers would swim"
     assert slopes.max() < 35, "too steep"
 
     edges = np.unique(np.sort(np.vstack([faces[:, [0, 1]], faces[:, [1, 2]], faces[:, [2, 0]]]), axis=1), axis=0)

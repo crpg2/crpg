@@ -1,6 +1,6 @@
 using System.Globalization;
+using Crpg.Module.Common;
 using Crpg.Module.Helpers;
-using Crpg.Module.Modes.Captain.Ai;
 using Crpg.Module.Modes.Captain.Deployment;
 using Crpg.Module.Modes.Captain.TopDown;
 using NetworkMessages.FromClient;
@@ -79,7 +79,7 @@ internal class CaptainSwimmingTest
         _mission.AddMissionBehavior(_hits);
         if (variant > 100)
         {
-            _mission.RemoveMissionBehavior(_mission.GetMissionBehavior<CrpgCaptainSwimmingServer>());
+            _mission.RemoveMissionBehavior(_mission.GetMissionBehavior<BotSwimmingServer>());
         }
 
         FindCrossing();
