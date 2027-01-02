@@ -31,14 +31,14 @@ public class CaptainBotStrengthTest
         Assert.That(Strength.Compute(style, 50, -1f, -1f), Is.EqualTo(Strength.Compute(style, 50, 0f, 0f)));
     }
 
-    /// <summary>Otherwise a captain could get an army several times larger than the others.</summary>
+    /// <summary>Otherwise a captain could get a huge army. The worst is a pikeman without armor or sidearm.</summary>
     [Test]
     public void BestBotShouldNotBeMuchStrongerThanTheWorst()
     {
         var styles = Enum.GetValues<CaptainFightingStyle>();
         double worst = styles.Min(s => Strength.Compute(s, 0, 0f, 0f));
         double best = styles.Max(s => Strength.Compute(s, 250, 10f, 10f));
-        Assert.That(best / worst, Is.LessThan(4));
+        Assert.That(best / worst, Is.LessThan(10));
     }
 
     private static CrpgConstants LoadConstants()

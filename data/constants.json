@@ -93,24 +93,24 @@
   "captainFlagSpawnTime": 180, /* Seconds after the start of the round when the flag comes up, unless a team is almost dead before. */
   "captainFlagHoldDuration": 75, /* Seconds a team has to hold the flag to win the round, when the other team never held it. */
   "captainShootingDistances": [50, 100, 150, 200, 250, 300, 400, 500], /* Meters from which captains can order their archers to shoot. Those who can't shoot that far do it from as far as they can. */
-  "captainBotStrengthPerArmor": 0.0015, /* Strengths are e^(sum). Per point of armor, all body parts together. */
+  "captainBotStrengthPerArmor": 0.002, /* Strengths are e^(sum). Per point of armor, all body parts together. */
   "captainMainWeaponMinWorth": 0.85, /* A weapon counts as the main one of a captain's bots only if they get this share of its strength out of it. Otherwise it's a backup. */
   "captainWeaponWorthWithoutDamageSkill": 0.82, /* That share is this without the skill that adds to the damage of the weapon (Power Strike, Power Draw or Power Throw), */
   "captainWeaponFullDamageSkill": 7, /* 1 from this level of the skill, */
   "captainWeaponWorthWithoutProficiency": 0.87, /* multiplied by this without proficiency, */
   "captainWeaponFullProficiency": 100, /* and by 1 from this proficiency. */
-  "captainBotStrengthAverage": 1.42, /* Average strength of the class bots. Only used to display multipliers. */
+  "captainBotStrengthAverage": 1.67, /* Average strength of the class bots. Only used to display multipliers. */
   "captainBotStrengthByFightingStyle": { /* Kinds of troops a bot can be: it's the strongest one its weapons allow. Base, then what is added by a main weapon of tier 5 and 10, and by a backup weapon of tier 5 and 10. */
-    "OneHanded": [ -0.42, 0.55, 0.60, 0.00, 0.00 ],
-    "Shield": [ -0.44, 0.57, 0.65, 0.00, 0.00 ],
-    "TwoHanded": [ 0.00, 0.21, 0.26, 0.00, 0.00 ],
-    "Polearm": [ 0.17, 0.04, 0.09, 0.00, 0.00 ],
-    "Spear": [ -0.67, 0.71, 0.71, 0.00, 0.00 ],
-    "SpearShield": [ -0.20, 0.00, 0.04, 0.00, 0.00 ],
-    "Pike": [ -0.44, 0.01, 0.02, 0.49, 0.54 ],
-    "Bow": [ -0.48, 0.15, 0.15, 0.21, 0.37 ],
-    "Crossbow": [ -0.28, 0.03, 0.17, 0.12, 0.15 ],
-    "Throwing": [ 0.00, 0.01, 0.09, 0.00, 0.00 ]
+    "OneHanded": [ -0.64, 0.74, 0.84, 0.00, 0.00 ],
+    "Shield": [ -0.35, 0.57, 0.78, 0.00, 0.00 ],
+    "TwoHanded": [ 0.00, 0.24, 0.46, 0.00, 0.00 ],
+    "Polearm": [ -0.10, 0.36, 0.36, 0.00, 0.00 ],
+    "Spear": [ -1.14, 1.08, 1.08, 0.00, 0.00 ],
+    "SpearShield": [ -0.14, 0.03, 0.03, 0.00, 0.00 ],
+    "Pike": [ -1.29, 0.00, 0.50, 0.66, 0.92 ],
+    "Bow": [ -0.20, 0.37, 0.37, 0.14, 0.17 ],
+    "Crossbow": [ -0.42, 0.49, 0.49, 0.10, 0.10 ],
+    "Throwing": [ -0.82, 0.41, 0.43, 0.54, 0.54 ]
   },
   "marketplaceListingDurationDays": 7,
   "marketplaceActiveListingLimit": 10,

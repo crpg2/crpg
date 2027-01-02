@@ -30,7 +30,7 @@ internal enum CaptainFightingStyle
 internal class CaptainBotStrength
 {
     /// <summary>Written in the logs. Change it with the formula or its numbers, so that rounds can be told apart.</summary>
-    public const string Version = "strongest-trained-style-armor-tier-5";
+    public const string Version = "strongest-trained-style-armor-tier-6";
 
     private const float MaxTier = 10f;
     private const int MinSwingDamage = 20;

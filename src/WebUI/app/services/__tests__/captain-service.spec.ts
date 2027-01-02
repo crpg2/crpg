@@ -70,14 +70,14 @@ describe('computeCaptainBotsMultiplier', () => {
   })
 
   it('matches the module', () => {
-    // Worked out from CaptainBotStrength.cs: 1.42 / e^(sum).
-    expect(computeCaptainBotsMultiplier(equip(twoHander(2.5)), allRounder)).toBeCloseTo(1.27846, 4) // TwoHanded, 0.105
-    expect(computeCaptainBotsMultiplier(equip(twoHander(7.5)), allRounder)).toBeCloseTo(1.12261, 4) // TwoHanded, 0.235
-    expect(computeCaptainBotsMultiplier(equip(twoHander(12)), allRounder)).toBeCloseTo(1.09489, 4) // TwoHanded, 0.26
-    expect(computeCaptainBotsMultiplier(equip(polearm(8, WEAPON_CLASS.TwoHandedPolearm, 21)), allRounder)).toBeCloseTo(1.11701, 4) // Polearm, 0.24
-    expect(computeCaptainBotsMultiplier(equip(polearm(8, WEAPON_CLASS.TwoHandedPolearm, 20)), allRounder)).toBeCloseTo(1.36432, 4) // Spear, 0.04
-    expect(computeCaptainBotsMultiplier(equip(sword(9), shield, armor), allRounder)).toBeCloseTo(1.05301, 4) // Shield, 0.299
-    expect(computeCaptainBotsMultiplier(equip(bow(8), arrows, sword(4)), archer)).toBeCloseTo(1.66972, 4) // Bow, -0.162
+    // Worked out from CaptainBotStrength.cs: 1.67 / e^(sum).
+    expect(computeCaptainBotsMultiplier(equip(twoHander(2.5)), allRounder)).toBeCloseTo(1.48116, 4) // TwoHanded, 0.12
+    expect(computeCaptainBotsMultiplier(equip(twoHander(7.5)), allRounder)).toBeCloseTo(1.17683, 4) // TwoHanded, 0.35
+    expect(computeCaptainBotsMultiplier(equip(twoHander(12)), allRounder)).toBeCloseTo(1.05424, 4) // TwoHanded, 0.46
+    expect(computeCaptainBotsMultiplier(equip(polearm(8, WEAPON_CLASS.TwoHandedPolearm, 21)), allRounder)).toBeCloseTo(1.28766, 4) // Polearm, 0.26
+    expect(computeCaptainBotsMultiplier(equip(polearm(8, WEAPON_CLASS.TwoHandedPolearm, 20)), allRounder)).toBeCloseTo(1.77327, 4) // Spear, -0.06
+    expect(computeCaptainBotsMultiplier(equip(sword(9), shield, armor), allRounder)).toBeCloseTo(0.98494, 4) // Shield, 0.528
+    expect(computeCaptainBotsMultiplier(equip(bow(8), arrows, sword(4)), archer)).toBeCloseTo(1.25964, 4) // Bow, 0.282
   })
 
   it('gives fewer bots for better equipment', () => {
@@ -95,16 +95,16 @@ describe('computeCaptainBotsMultiplier', () => {
   })
 
   it('does not rate an archer as a swordsman for carrying a sword', () => {
-    const archerWithSword = strength(equip(bow(8), arrows, sword(4)), archer)
-    expect(archerWithSword).toBeLessThan(strength(equip(sword(4))))
-    expect(archerWithSword).toBeGreaterThan(strength(equip(bow(8), arrows), archer))
-    expect(strength(equip(bow(8), arrows, sword(4)))).toBeCloseTo(strength(equip(sword(4))), 5)
+    const items = equip(bow(1), arrows, twoHander(9))
+    expect(strength(items, archer)).toBeLessThan(strength(equip(twoHander(9))))
+    expect(strength(items, archer)).toBeGreaterThan(strength(equip(bow(1), arrows), archer))
+    expect(strength(items)).toBeCloseTo(strength(equip(twoHander(9))), 5)
   })
 
   it('counts a weapon from the product of its skill and its proficiency', () => {
-    const withSword = (powerStrike: number, oneHanded: number) =>
-      strength(equip(bow(8), arrows, sword(4)), character({ powerDraw: 7, powerStrike }, { bow: 165, oneHanded }))
-    const asSwordsman = strength(equip(sword(4)))
+    const withSword = (powerStrike: number, twoHanded: number) =>
+      strength(equip(bow(1), arrows, twoHander(9)), character({ powerDraw: 7, powerStrike }, { bow: 165, twoHanded }))
+    const asSwordsman = strength(equip(twoHander(9)))
     expect(withSword(7, 0)).toBeCloseTo(asSwordsman, 5)
     expect(withSword(2, 100)).toBeCloseTo(asSwordsman, 5)
     expect(withSword(2, 50)).toBeLessThan(asSwordsman)
@@ -149,7 +149,7 @@ describe('computeCaptainArmyMultiplier', () => {
 
 describe('computeCaptainBotCost', () => {
   it('rates bots without a usable weapon', () => {
-    expect(computeCaptainBotCost([], allRounder)).toBeCloseTo(Math.exp(-0.42) / captainBotStrengthAverage)
+    expect(computeCaptainBotCost([], allRounder)).toBeCloseTo(Math.exp(-0.64) / captainBotStrengthAverage)
   })
 
   it('is the inverse of the bots multiplier', () => {
