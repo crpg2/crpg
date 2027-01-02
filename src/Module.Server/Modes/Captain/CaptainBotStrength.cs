@@ -25,12 +25,13 @@ internal enum CaptainFightingStyle
 /// How strong a bot is, from its armor and from the strongest kind of troop it can be with the weapons it carries and is
 /// trained with. The numbers come from thousands of battles between teams of bots. Skills are not part of it, apart from
 /// telling which weapons count. Horses don't count either: riders can always fight on foot, so they would otherwise bring
-/// more infantry than a captain without a horse.
+/// more infantry than a captain without a horse. A bad build isn't compensated with more bots either: read "Strength of captain
+/// bots" in tools/captain/README.md before changing the formula or its numbers.
 /// </summary>
 internal class CaptainBotStrength
 {
     /// <summary>Written in the logs. Change it with the formula or its numbers, so that rounds can be told apart.</summary>
-    public const string Version = "strongest-trained-style-armor-tier-5";
+    public const string Version = "strongest-trained-style-armor-tier-6";
 
     private const float MaxTier = 10f;
     private const int MinSwingDamage = 20;
