@@ -128,6 +128,7 @@ internal class CrpgDuelGameMode : MissionBasedMultiplayerGameMode
                     new CrpgChamberBehaviorServer(),
                     new ServerMetricsBehavior(),
                     new NotAllPlayersReadyComponent(),
+                    new BotSwimmingServer(),
                     new PopulationBasedEntityVisibilityBehavior(lobbyComponent),
 #else
                     new MultiplayerAchievementComponent(),

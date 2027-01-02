@@ -131,6 +131,7 @@ internal class CrpgTrainingGroundGameMode : MissionBasedMultiplayerGameMode
                     new CrpgChamberBehaviorServer(),
                     new ServerMetricsBehavior(),
                     new NotAllPlayersReadyComponent(),
+                    new BotSwimmingServer(),
                     new PopulationBasedEntityVisibilityBehavior(lobbyComponent),
 #else
                     new MultiplayerAchievementComponent(),

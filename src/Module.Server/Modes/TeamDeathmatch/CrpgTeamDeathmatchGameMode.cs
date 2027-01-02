@@ -158,7 +158,7 @@ internal class CrpgTeamDeathmatchGameMode : MissionBasedMultiplayerGameMode
                 new CrpgChamberBehaviorServer(),
                 new ServerMetricsBehavior(),
                 new NotAllPlayersReadyComponent(),
-                new DrowningBehavior(),
+                new BotSwimmingServer(),
                 new BotShootingServer(_constants),
                 new PopulationBasedEntityVisibilityBehavior(lobbyComponent),
                 new BreakableWeaponsBehaviorServer(),

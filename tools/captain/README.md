@@ -61,8 +61,9 @@ python selftest.py orders deployment formations topdown solo unarmed weapons
 ```
 
 Each section has its own server with fake players, on ports 7281 and up. `load` and `cavalry` measure the speed of the
-server with 800 bots: run them alone. `CRPG_TEST_SCENE` changes the map. When a section has no check that passed, its
-server didn't manage to start: launch it again.
+server with 800 bots: run them alone. `swimming1` to `swimming12` make armies cross deep water, see
+`SelfTest/CaptainSwimmingTest.cs`. `CRPG_TEST_SCENE` changes the map. When a section has no check that passed, its server
+didn't manage to start: launch it again.
 
 ## Measure the network
 

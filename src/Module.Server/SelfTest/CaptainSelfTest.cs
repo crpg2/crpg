@@ -34,7 +34,7 @@ namespace Crpg.Module.SelfTest;
 /// <summary>
 /// Plays captain mode with fake players when the server is launched with <c>/crpg_captain_test section port results.txt</c>,
 /// writes what works to that file, then quits. Sections: orders, weapons, load, cavalry, solo,
-/// formations, deployment, topdown, unarmed, network, shooting1 to shooting11, see <see cref="CaptainShootingTest"/>, dtv followed by a round and 1, or 2 without the limits, see <see cref="DtvShootingTest"/>, and simulation, see <see cref="CaptainSimulation"/>. Doesn't need a token, the cRPG API
+/// formations, deployment, topdown, unarmed, network, shooting1 to shooting11, see <see cref="CaptainShootingTest"/>, swimming1 to swimming12, see <see cref="CaptainSwimmingTest"/>, dtv followed by a round and 1, or 2 without the limits, see <see cref="DtvShootingTest"/>, and simulation, see <see cref="CaptainSimulation"/>. Doesn't need a token, the cRPG API
 /// or any client.
 /// </summary>
 internal static class CaptainSelfTest
@@ -76,7 +76,7 @@ internal static class CaptainSelfTest
     private static readonly string Section = Arguments.FirstOrDefault()?.TrimEnd('0', '1', '2', '3', '4', '5', '6', '7', '8', '9') ?? string.Empty;
     private static readonly string Scene = Environment.GetEnvironmentVariable("CRPG_TEST_SCENE") ?? Section switch
     {
-        "orders" or "deployment" or "topdown" or "network" => "crpg_captain_howlingmeadow",
+        "orders" or "deployment" or "topdown" or "network" or "swimming" => "crpg_captain_howlingmeadow",
         "solo" => "crpg_captain_chauxforest",
         "dtv" => "crpg_dtv_nirvana",
         "simulation" => int.Parse(Arguments[1]) % 2 == 0 ? "mp_battle_map_001" : "mp_battle_map_003",
@@ -286,6 +286,7 @@ internal static class CaptainSelfTest
             "deployment" => TestDeployment(mission),
             "topdown" => TestTopDown(mission),
             "unarmed" => TestUnarmed(mission),
+            "swimming" => TestSwimming(mission, int.Parse(Arguments[0].Substring(Section.Length))),
             "shooting" => new CaptainShootingTest(mission, Loadouts.Select((l, i) => (l.name, Captains[i])), Report, Write)
                 .Run(int.Parse(Arguments[0].Substring(Section.Length))),
             _ => throw new ArgumentException($"Unknown section {Section}"),
@@ -507,6 +508,28 @@ internal static class CaptainSelfTest
             && Math.Abs(armies.Sum(a => (float)a["Damage"]!) - armies.Sum(a => (float)a["DamageTaken"]!)) < armies.Count(),
             "round is logged with its fights",
             $"{armies.Sum(a => (int)a["Shots"]!)} shots, {armies.Sum(a => (float)a["Damage"]!)} damage dealt, {armies.Sum(a => (float)a["DamageTaken"]!)} taken");
+    }
+
+    private static IEnumerable<bool> TestSwimming(Mission mission, int variant)
+    {
+        if (variant % 100 is 9 or 10)
+        {
+            GameNetwork.HandleConsoleCommand($"crpg_controlled_bots_count {(variant % 100 == 9 ? LoadTestBots : WeaponTestBots)}");
+            foreach (NetworkCommunicator captain in Captains)
+            {
+                Equip(captain, new[] { "crpg_fine_steel_leaf_spear_v2_h0", "crpg_adarga_v4_h0" }, variant % 100 == 10 ? GetHorseId() : null);
+            }
+
+            foreach (bool wait in StartNewRound(mission).Concat(WaitUntil("captains spawned", 60, () => Captains.All(c => c.ControlledAgent != null))))
+            {
+                yield return wait;
+            }
+        }
+
+        foreach (bool wait in new CaptainSwimmingTest(mission, Captains.Select(c => c.GetComponent<MissionPeer>()), Report, Write).Run(variant))
+        {
+            yield return wait;
+        }
     }
 
     private static IEnumerable<bool> TestLoad(Mission mission, bool mounted)

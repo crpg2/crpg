@@ -75,7 +75,12 @@ internal class MainCaptainAi
             _isBehindShelter = enemyDistance < (_isBehindShelter ? ReturnDistance : FleeDistance);
             if (!_isBehindShelter)
             {
-                _agent.DisableScriptedMovement();
+                // BotSwimmingServer moves swimmers.
+                if (!_agent.IsInWater())
+                {
+                    _agent.DisableScriptedMovement();
+                }
+
                 _destination = _agent.GetWorldPosition();
                 return;
             }
