@@ -10,22 +10,25 @@ using TaleWorlds.PlayerServices;
 namespace Crpg.Module.Modes.Captain;
 
 /// <summary>
-/// Keeps captains with an unarmed formation in spectator, because its bots would be lost for their team. They are told why, and
-/// join a team by themselves once they have equipped a weapon on the website: users are updated at the end of each round.
+/// Keeps captains in spectator when one of their formations has no weapon or didn't spend its points, because its bots would be
+/// lost for their team. They are told why, and join a team by themselves once they have fixed it on the website: users are
+/// updated at the end of each round.
 /// </summary>
 internal class CrpgCaptainTeamSelectServer : CrpgTeamSelectServerComponent
 {
     private const float CheckInterval = 1f;
 
+    private readonly CrpgConstants _constants;
     private readonly MultiplayerRoundController _roundController;
 
-    /// <summary>Players who want to play but can't, with the unarmed formations they were told about.</summary>
-    private readonly Dictionary<PlayerId, int[]> _benchedPlayers = new();
+    /// <summary>Players who want to play but can't, with the formations they were told about.</summary>
+    private readonly Dictionary<PlayerId, CaptainUnfitFormations> _benchedPlayers = new();
     private MissionTimer? _checkTimer;
 
-    public CrpgCaptainTeamSelectServer(MultiplayerWarmupComponent warmupComponent, MultiplayerRoundController roundController)
+    public CrpgCaptainTeamSelectServer(CrpgConstants constants, MultiplayerWarmupComponent warmupComponent, MultiplayerRoundController roundController)
         : base(warmupComponent, roundController, MultiplayerGameType.Captain)
     {
+        _constants = constants;
         _roundController = roundController;
     }
 
@@ -36,7 +39,7 @@ internal class CrpgCaptainTeamSelectServer : CrpgTeamSelectServerComponent
         if (_checkTimer.Check(reset: true))
         {
             // During a round, a captain keeps the army they spawned with.
-            CheckWeapons(includeSpawnedPlayers: _roundController.CurrentRoundState == MultiplayerRoundState.WaitingForPlayers);
+            CheckFormations(includeSpawnedPlayers: _roundController.CurrentRoundState == MultiplayerRoundState.WaitingForPlayers);
         }
     }
 
@@ -52,7 +55,7 @@ internal class CrpgCaptainTeamSelectServer : CrpgTeamSelectServerComponent
         {
             if (_benchedPlayers.Remove(peer.VirtualPlayer.Id))
             {
-                SendUnarmedFormations(peer, Array.Empty<int>());
+                SendUnfitFormations(peer, CaptainUnfitFormations.None);
             }
 
             return base.HandleTeamChange(peer, message);
@@ -60,10 +63,12 @@ internal class CrpgCaptainTeamSelectServer : CrpgTeamSelectServerComponent
 
         // Players whose user isn't loaded yet are checked once it is.
         CrpgUser? user = peer.GetComponent<CrpgPeer>()?.User;
-        int[] unarmedFormations = user == null ? Array.Empty<int>() : CrpgCaptainSpawningBehavior.GetUnarmedFormations(user);
-        if (unarmedFormations.Length != 0)
+        CaptainUnfitFormations unfitFormations = user == null
+            ? CaptainUnfitFormations.None
+            : CrpgCaptainSpawningBehavior.GetUnfitFormations(user, _constants);
+        if (!unfitFormations.IsEmpty)
         {
-            Bench(peer, unarmedFormations);
+            Bench(peer, unfitFormations);
             return true;
         }
 
@@ -72,18 +77,18 @@ internal class CrpgCaptainTeamSelectServer : CrpgTeamSelectServerComponent
 
     protected override void BalanceTeams(bool firstBalance)
     {
-        CheckWeapons(includeSpawnedPlayers: true);
+        CheckFormations(includeSpawnedPlayers: true);
         base.BalanceTeams(firstBalance);
     }
 
-    private static void SendUnarmedFormations(NetworkCommunicator networkPeer, int[] unarmedFormations)
+    private static void SendUnfitFormations(NetworkCommunicator networkPeer, CaptainUnfitFormations unfitFormations)
     {
         GameNetwork.BeginModuleEventAsServer(networkPeer);
-        GameNetwork.WriteMessage(new UpdateCaptainUnarmedFormations { FormationNumbers = unarmedFormations });
+        GameNetwork.WriteMessage(new UpdateCaptainUnfitFormations { Formations = unfitFormations });
         GameNetwork.EndModuleEventAsServer();
     }
 
-    private void CheckWeapons(bool includeSpawnedPlayers)
+    private void CheckFormations(bool includeSpawnedPlayers)
     {
         foreach (NetworkCommunicator networkPeer in GameNetwork.NetworkPeers)
         {
@@ -95,41 +100,41 @@ internal class CrpgCaptainTeamSelectServer : CrpgTeamSelectServerComponent
             }
 
             bool isInTeam = missionPeer.Team != null && missionPeer.Team.Side != BattleSideEnum.None;
-            bool isBenched = _benchedPlayers.TryGetValue(networkPeer.VirtualPlayer.Id, out int[]? knownFormations);
+            bool isBenched = _benchedPlayers.TryGetValue(networkPeer.VirtualPlayer.Id, out CaptainUnfitFormations? knownFormations);
             if (!isBenched && (!isInTeam || (!includeSpawnedPlayers && missionPeer.ControlledAgent != null)))
             {
                 continue;
             }
 
-            int[] unarmedFormations = CrpgCaptainSpawningBehavior.GetUnarmedFormations(crpgPeer.User);
-            if (unarmedFormations.Length == 0)
+            CaptainUnfitFormations unfitFormations = CrpgCaptainSpawningBehavior.GetUnfitFormations(crpgPeer.User, _constants);
+            if (unfitFormations.IsEmpty)
             {
                 if (isBenched)
                 {
                     Unbench(networkPeer);
                 }
             }
-            else if (!isBenched || !unarmedFormations.SequenceEqual(knownFormations!))
+            else if (!isBenched || !unfitFormations.HasSameFormations(knownFormations!))
             {
-                Bench(networkPeer, unarmedFormations);
+                Bench(networkPeer, unfitFormations);
             }
         }
     }
 
-    private void Bench(NetworkCommunicator networkPeer, int[] unarmedFormations)
+    private void Bench(NetworkCommunicator networkPeer, CaptainUnfitFormations unfitFormations)
     {
-        Debug.Print($"Captain {networkPeer.UserName} can't play, unarmed formations: {string.Join(", ", unarmedFormations)}");
-        _benchedPlayers[networkPeer.VirtualPlayer.Id] = unarmedFormations;
+        Debug.Print($"Captain {networkPeer.UserName} can't play, formations {unfitFormations}");
+        _benchedPlayers[networkPeer.VirtualPlayer.Id] = unfitFormations;
         PlayersWaitingForTeam.Remove(networkPeer.VirtualPlayer.Id);
         networkPeer.ControlledAgent?.FadeOut(true, true);
         ChangeTeamServer(networkPeer, Mission.SpectatorTeam);
-        SendUnarmedFormations(networkPeer, unarmedFormations);
+        SendUnfitFormations(networkPeer, unfitFormations);
     }
 
     private void Unbench(NetworkCommunicator networkPeer)
     {
         _benchedPlayers.Remove(networkPeer.VirtualPlayer.Id);
-        SendUnarmedFormations(networkPeer, Array.Empty<int>());
+        SendUnfitFormations(networkPeer, CaptainUnfitFormations.None);
         AutoAssignTeam(networkPeer);
     }
 }
