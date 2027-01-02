@@ -49,8 +49,8 @@ internal class CrpgCaptainClient : CrpgBattleClient
     /// </summary>
     public IReadOnlyDictionary<int, int> FormationIndexesByNumber => _formationIndexesByNumber;
 
-    /// <summary>On the client, what keeps the player in spectator, see <see cref="UpdateCaptainUnarmedFormations"/>.</summary>
-    public IList<int> UnarmedFormationNumbers { get; private set; } = Array.Empty<int>();
+    /// <summary>On the client, what keeps the player in spectator.</summary>
+    public CaptainUnfitFormations UnfitFormations { get; private set; } = CaptainUnfitFormations.None;
 
     public override void OnBehaviorInitialize()
     {
@@ -111,7 +111,7 @@ internal class CrpgCaptainClient : CrpgBattleClient
             registerer.Register<SetAgentOwningMissionPeer>(HandleSetAgentOwningMissionPeer);
             registerer.Register<UpdateCaptainBotNames>(HandleUpdateCaptainBotNames);
             registerer.Register<UpdateCaptainFormations>(HandleUpdateCaptainFormations);
-            registerer.Register<UpdateCaptainUnarmedFormations>(HandleUpdateCaptainUnarmedFormations);
+            registerer.Register<UpdateCaptainUnfitFormations>(HandleUpdateCaptainUnfitFormations);
         }
     }
 
@@ -136,9 +136,9 @@ internal class CrpgCaptainClient : CrpgBattleClient
         }
     }
 
-    private void HandleUpdateCaptainUnarmedFormations(UpdateCaptainUnarmedFormations message)
+    private void HandleUpdateCaptainUnfitFormations(UpdateCaptainUnfitFormations message)
     {
-        UnarmedFormationNumbers = message.FormationNumbers;
+        UnfitFormations = message.Formations;
     }
 
     private void HandleUpdateCaptainBotNames(UpdateCaptainBotNames message)

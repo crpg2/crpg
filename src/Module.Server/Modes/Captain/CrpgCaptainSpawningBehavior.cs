@@ -62,19 +62,20 @@ internal class CrpgCaptainSpawningBehavior : CrpgBattleSpawningBehavior
     /// <summary>The mount of a captain says nothing about their bots, and would delay all their formations.</summary>
     protected override bool IsCavalryDelayed => false;
 
-    /// <summary>The character of a captain can go without a weapon if their soldiers have one, see <see cref="GetUnarmedFormations"/>.</summary>
+    /// <summary>The character of a captain can go without a weapon if their soldiers have one, see <see cref="GetUnfitFormations"/>.</summary>
     protected override bool IsWeaponRequired => false;
 
-    /// <summary>
-    /// Formations whose soldiers would have no usable weapon, by their position in the order bar. For a captain who made no
-    /// formation, 0 stands for their character, that their bots copy.
-    /// </summary>
-    public static int[] GetUnarmedFormations(CrpgUser user)
+    /// <summary>Formations that the captain has to fix before they can play.</summary>
+    public static CaptainUnfitFormations GetUnfitFormations(CrpgUser user, CrpgConstants constants)
     {
-        return GetTroops(user)
-            .Where(t => !CaptainBotStrength.HasUsableWeapon(CrpgCharacterBuilder.CreateCharacterEquipment(t.EquippedItems)))
-            .Select(t => user.CaptainFormations.Count == 0 ? 0 : t.Number)
-            .ToArray();
+        int[] GetNumbers(Func<CrpgCaptainFormation, bool> isUnfit)
+        {
+            return GetTroops(user).Where(isUnfit).Select(t => user.CaptainFormations.Count == 0 ? 0 : t.Number).ToArray();
+        }
+
+        return new CaptainUnfitFormations(
+            GetNumbers(t => !CaptainBotStrength.HasUsableWeapon(CrpgCharacterBuilder.CreateCharacterEquipment(t.EquippedItems))),
+            GetNumbers(t => !CaptainUnfitFormations.HasSpentPoints(t.Characteristics, constants)));
     }
 
     /// <summary>Formations led by a player this round, by their position in the order bar. Empty until the player spawns.</summary>
@@ -188,7 +189,7 @@ internal class CrpgCaptainSpawningBehavior : CrpgBattleSpawningBehavior
 
         // Players who joined after the bots were shared out fight alone this round, so they need a weapon themselves.
         CrpgUser user = networkPeer.GetComponent<CrpgPeer>().User!;
-        return GetUnarmedFormations(user).Length == 0
+        return GetUnfitFormations(user, _constants).IsEmpty
                && (hasArmy || CaptainBotStrength.HasUsableWeapon(CrpgCharacterBuilder.CreateCharacterEquipment(user.Character.EquippedItems)));
     }
 
@@ -458,7 +459,7 @@ internal class CrpgCaptainSpawningBehavior : CrpgBattleSpawningBehavior
             if (!networkPeer.IsSynchronized
                 || missionPeer?.Team != team
                 || user?.Character == null
-                || GetUnarmedFormations(user).Length != 0)
+                || !GetUnfitFormations(user, _constants).IsEmpty)
             {
                 continue;
             }

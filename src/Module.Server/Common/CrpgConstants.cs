@@ -52,6 +52,7 @@ internal class CrpgConstants
     public float ArmorSetRequirementPowerMeanPValue { get; set; }
     public float BotLowAmmoShare { get; set; }
     public float BotLowAmmoDistanceMultiplier { get; set; }
+    public int CaptainMaxUnspentPoints { get; set; }
     public int CaptainBotsCount { get; set; }
     public float CaptainGoldMultiplier { get; set; }
     public int CaptainDeploymentReadyPercentage { get; set; }

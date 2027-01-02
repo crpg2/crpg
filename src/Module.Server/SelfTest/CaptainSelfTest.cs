@@ -1112,7 +1112,10 @@ internal static class CaptainSelfTest
         Report(peer.Team != mission.SpectatorTeam && peer.IsControlledAgentActive, "captain who got a weapon plays the warmup again");
     }
 
-    /// <summary>Captains who would lead unarmed soldiers wait in spectator until all their formations have a weapon.</summary>
+    /// <summary>
+    /// Captains who would lead unarmed soldiers, or soldiers whose points aren't spent, wait in spectator until all their formations are
+    /// fixed.
+    /// </summary>
     private static IEnumerable<bool> TestUnarmed(Mission mission)
     {
         var round = mission.GetMissionBehavior<MultiplayerRoundController>();
@@ -1122,7 +1125,9 @@ internal static class CaptainSelfTest
         NetworkCommunicator withArmedFormations = Captains[2];
         NetworkCommunicator withoutArrows = Captains[3];
         NetworkCommunicator spectator = Captains[4];
-        NetworkCommunicator[] benched = { unarmed, withUnarmedFormation, withoutArrows };
+        NetworkCommunicator withUnspentPoints = Captains[5];
+        NetworkCommunicator withFewUnspentPoints = Captains[6];
+        NetworkCommunicator[] benched = { unarmed, withUnarmedFormation, withoutArrows, withUnspentPoints };
         string[] sword = Loadouts[0].weapons;
         string[] bow = Loadouts[1].weapons;
 
@@ -1133,8 +1138,10 @@ internal static class CaptainSelfTest
         void AskToWatch(NetworkCommunicator player) => ReflectionHelper.InvokeMethod(teamSelect, "HandleTeamChange", new object[] { player, new TeamChange(false, mission.SpectatorTeam.TeamIndex) });
         string GetMessage(NetworkCommunicator player)
         {
-            var messages = (Dictionary<PlayerId, int[]>)ReflectionHelper.GetField(teamSelect, "_benchedPlayers")!;
-            return messages.TryGetValue(player.VirtualPlayer.Id, out int[]? numbers) ? string.Join(",", numbers) : "none";
+            var messages = (Dictionary<PlayerId, CaptainUnfitFormations>)ReflectionHelper.GetField(teamSelect, "_benchedPlayers")!;
+            return messages.TryGetValue(player.VirtualPlayer.Id, out CaptainUnfitFormations? formations)
+                ? string.Join(",", formations.Unarmed.Select(n => n.ToString()).Concat(formations.Unspent.Select(n => $"{n} points")))
+                : "none";
         }
 
         void SetFormations(NetworkCommunicator player, params string[][] weapons)
@@ -1148,6 +1155,16 @@ internal static class CaptainSelfTest
                 Characteristics = user.Character.Characteristics,
                 EquippedItems = CreateItems(w),
             }).ToArray();
+        }
+
+        void SetUnspentPoints(NetworkCommunicator player, int attributePoints, int skillPoints)
+        {
+            CrpgCaptainFormation formation = player.GetComponent<CrpgPeer>().User!.CaptainFormations.Last();
+            formation.Characteristics = new CrpgCharacterCharacteristics
+            {
+                Attributes = new CrpgCharacterAttributes { Points = attributePoints, Strength = 3, Agility = 3 },
+                Skills = new CrpgCharacterSkills { Points = skillPoints },
+            };
         }
 
         // Kills a team, then changes the equipment when the API would: between the end of the round and the balancing.
@@ -1177,6 +1194,10 @@ internal static class CaptainSelfTest
         Equip(withArmedFormations, Array.Empty<string>());
         SetFormations(withArmedFormations, sword, bow);
         Equip(withoutArrows, bow.Take(1).ToArray());
+        SetFormations(withUnspentPoints, sword, sword);
+        SetUnspentPoints(withUnspentPoints, attributePoints: 30, skillPoints: 32);
+        SetFormations(withFewUnspentPoints, sword, sword);
+        SetUnspentPoints(withFewUnspentPoints, attributePoints: 5, skillPoints: 5);
         foreach (bool wait in Wait(3))
         {
             yield return wait;
@@ -1229,6 +1250,8 @@ internal static class CaptainSelfTest
         Report(benched.All(IsWatching), "unarmed captains are in spectator", string.Join(", ", benched.Select(b => $"{GetPeer(b).Team.Side} {GetBots(GetPeer(b)).Count} bots")));
         Report(GetMessage(unarmed) == "0" && GetMessage(withoutArrows) == "0", "message about the character", $"{GetMessage(unarmed)} and {GetMessage(withoutArrows)}");
         Report(GetMessage(withUnarmedFormation) == "2", "message about the unarmed formation", GetMessage(withUnarmedFormation));
+        Report(GetMessage(withUnspentPoints) == "2 points", "message about the formation whose points aren't spent", GetMessage(withUnspentPoints));
+        Report(IsPlaying(withFewUnspentPoints) && GetBots(GetPeer(withFewUnspentPoints)).Count != 0, "captain with a few points left plays");
         var armedBots = GetBots(GetPeer(withArmedFormations));
         Report(IsPlaying(withArmedFormations) && GetWeaponClasses(withArmedFormations.ControlledAgent).Count == 0, "unarmed captain with armed formations plays");
         Report(armedBots.Count != 0 && armedBots.All(b => GetWeaponClasses(b).Count != 0), "their soldiers are armed", $"{armedBots.Count} bots");
@@ -1255,6 +1278,7 @@ internal static class CaptainSelfTest
                  {
                      Equip(unarmed, sword);
                      SetFormations(withUnarmedFormation, sword, sword);
+                     SetFormations(withUnspentPoints, sword, sword);
                      Equip(withoutArrows, bow);
                      Equip(spectator, sword);
                  }))
@@ -1262,7 +1286,7 @@ internal static class CaptainSelfTest
             yield return wait;
         }
 
-        Report(benched.All(b => IsPlaying(b) && GetBots(GetPeer(b)).Count != 0), "captains who got a weapon play the next round",
+        Report(benched.All(b => IsPlaying(b) && GetBots(GetPeer(b)).Count != 0), "captains who fixed their formations play the next round",
             string.Join(", ", benched.Select(b => $"{GetPeer(b).Team.Side} {GetBots(GetPeer(b)).Count} bots")));
         Report(benched.All(b => GetMessage(b) == "none"), "their message is removed");
         Report(new[] { late, lateWithoutUser }.All(IsWatching), "the others still wait");
