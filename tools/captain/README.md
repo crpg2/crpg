@@ -51,8 +51,7 @@ won by the AI and its margin: its share of health left minus the one of the capt
 - A battle can go either way: the same 55 battles, fought twice with the same AI, gave 42 and 48 wins. Compare versions
   on several draws.
 - No flag shows up, since the battles are fought during the warmup. `selftest.py solo` checks that part.
-- A server needs about 1 GB of memory and half a processor thread. Below 18 ticks per second the results can't be
-  trusted: use fewer servers.
+- A server needs about 1 GB of memory. Below 18 ticks per second the results can't be trusted: use fewer servers.
 
 ## Check captain mode
 
@@ -94,11 +93,41 @@ The log of a server is `rgl_log_<process id>.txt`, in `C:\ProgramData\Mount and 
 
 ## Strength of captain bots
 
-These battles measure how strong bots are with their equipment. They write `captainBotStrengthPerArmor` and
-`captainBotStrengthByFightingStyle` in `data/constants.json`. The other `captain...` constants don't come from here.
-They are fought on `crpg_battle_ruinedbattlement`.
+A bot costs its strength, and both teams get the same budget, see `CaptainBotStrength.cs`. The numbers are
+`captainBotStrengthPerArmor` and `captainBotStrengthByFightingStyle` in `data/constants.json`. The other `captain...`
+constants don't come from battles.
+
+### What is balanced
+
+- Only equipment: fighting style, tier of the main and backup weapons, and armor points. Gold value was tried and is a bad
+  proxy.
+- Never the player. Health, athletics, training and unspent points don't give more bots: a bad build or a bad captain losing
+  is a feature. Fair means equal chances for every kind of equipment in the hands of a sane build.
+- Cheap equipment gives more bots, and some styles counter others: both are intended. So are horses that don't count: a
+  captain could take the extra bots and dismount.
+
+### What makes the results wrong
+
+- **Less than 800 bots.** That's the size of a round. With 200, riders beat the infantry that beats them with 800.
+- **Less than 50 ticks per second**, the speed of the real servers. At 20, shields and polearms do better against two handed
+  weapons than they should.
+- **Servers that share processor threads.** The workers of the engine wait for each other without sleeping, so they get
+  several times slower. Battles of 800 bots need two threads per server: 16 servers on 32 threads, and no more.
+- **Other settings than the real servers.** A test server doesn't read their config: set friendly fire to 50%, and place
+  armies 4 ranks deep like the deployment does.
+- **Trash loadouts**: points not spent, no training with any weapon carried, or a horse without Riding. They make new numbers
+  look better than they are. Cheap and naked loadouts aren't trash.
+- **Numbers judged on the battles that made them.** Keep some apart, then fight new matchups where the numbers share the
+  bots, and only ship the exact numbers that passed.
+- **"Before" numbers read from the `constants.json` you have just changed.** Take them from git.
+
+Even then, armies only charge, or their shooters hold until the enemy is close: no flanking, heights, flags or captains.
 
 ### Redo the numbers
+
+**These scripts break the rules above: don't use them for new numbers as they are.** They fight with 200 bots
+(`BOTS` in `settings.py`), 80 m apart, without friendly fire, and accept 18 ticks per second. The current numbers don't come
+from them.
 
 Run these in this order. Survey and team fights under 18 ticks per second are left out of the fits.
 
@@ -109,10 +138,6 @@ Run these in this order. Survey and team fights under 18 ticks per second are le
 | `python exam3.py <servers> 36` | Teams shared by the strengths of the first two steps, or by price | `exam3.jsonl` |
 | `python exam4.py <servers> 40` | Teams shared by a formula with one straight line per tier, or by price | `exam4.jsonl` |
 | `python export_formula.py` | Fits the formula on all these fights | `data/constants.json` |
-
-Those are the numbers of battles and matchups behind the current constants. In `survey.jsonl`, 79 of the 1472 battles
-had lancers, while `survey.py` draws them in about one battle out of six. Troops are random and so are fights: new
-battles give close numbers, not the same ones.
 
 `survey.py` and `teams.py` add battles when they are launched again. Delete `exam3.jsonl` or `exam4.jsonl` before
 launching its script again.
